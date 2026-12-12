@@ -1,3 +1,76 @@
-# New repo
+# Bears Bootcamp
 
-This repo was created by a Cursor cloud agent.
+**PT/EN** · Open-source Roblox experience · MIT License
+
+School campus **roleplay missions** + **Capture the Flag**, on a recognizable Alto de Pinheiros (Leopoldina)–inspired map (red / white / black). Kid-safe action for ages ~11 and friends — solo or parties of **2–4**, with public matchmaking on the roadmap.
+
+> **Idioma / Language:** UI and docs target **Portuguese + English**. Default in-game copy leans PT; English strings ship in the same i18n tables.
+
+This is **inspired by** a real campus look (colors, massing, vibe) — **not** an official Maple Bear product. Trademarks/logos stay out unless permission is confirmed.
+
+**Greybox reference:** [Campus Vila Leopoldina expansion](https://mbap-ampliacao.netlify.app) (Alto de Pinheiros) — massing/colors notes in [`docs/REFERENCE.md`](docs/REFERENCE.md).
+
+## Who builds this
+
+| Role | Who |
+| --- | --- |
+| Producers / builders | **Cleber** + **son** (Team Create in Studio) |
+| Feedback | Friends / classmates |
+| End-to-end delivery | Cursor agents (scaffold → publish path) |
+
+Workflow: edit Luau in this repo with **Rojo**, build the map in **Roblox Studio** (Team Create), sync scripts, playtest, iterate.
+
+## Stack
+
+- **Rojo** — file ↔ Studio sync (`default.project.json`)
+- **Luau** — `src/client`, `src/server`, `src/shared`
+- **Aftman** or **Rokit** — pin `rojo`, `selene`, `stylua`
+- **Roblox Studio** — greybox campus, Team Create, publish
+
+## Quick start
+
+### 1. Toolchain
+
+```bash
+# Rokit (preferred)
+curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
+rokit install
+
+# or Aftman
+# aftman install
+```
+
+### 2. Serve + Studio
+
+```bash
+rojo serve default.project.json
+```
+
+In Roblox Studio: install the [Rojo plugin](https://rojo.space/docs/v7/getting-started/installation/), connect to the serve session, then follow [`docs/STUDIO_SETUP.md`](docs/STUDIO_SETUP.md).
+
+### 3. Layout
+
+```text
+src/
+  client/          StarterPlayerScripts
+  server/          ServerScriptService
+  shared/          ReplicatedStorage (i18n, Config, Hub, CTF, Teams)
+docs/
+  PRODUCT_ROADMAP.md
+  STUDIO_SETUP.md
+  REFERENCE.md       Campus massing / colors (inspired only)
+default.project.json
+aftman.toml / rokit.toml
+```
+
+Stubs today: **PT/EN i18n**, hub missions, CTF scoring hooks, teams **2–4**, paintball blaster service (server-side).
+
+## Product docs
+
+- MVP + post-MVP roadmap → [`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md)
+- Studio / Team Create / Rojo → [`docs/STUDIO_SETUP.md`](docs/STUDIO_SETUP.md)
+- Campus greybox reference → [`docs/REFERENCE.md`](docs/REFERENCE.md)
+
+## License
+
+[MIT](LICENSE) — Copyright (c) 2026 Cleber Visconti and contributors.

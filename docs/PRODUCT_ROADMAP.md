@@ -1,0 +1,59 @@
+# Bears Bootcamp — Product roadmap
+
+Working title: **Bears Bootcamp**  
+Languages: **Portuguese + English**  
+Tone: kid-safe **action** · Sessions: **longer** with progression · Solo or friends (**2–4** per CTF team) + public strangers later.
+
+Visual identity: campus inspired by Maple Bear **Alto de Pinheiros (Leopoldina)** — **red / white / black** details; recognizable, not photoreal. Public branding stays “inspired by” unless trademark permission exists.
+
+Greybox massing cues: [mbap-ampliacao.netlify.app](https://mbap-ampliacao.netlify.app) · builder notes in [`REFERENCE.md`](REFERENCE.md).
+
+---
+
+## MVP (ship first)
+
+| Slice | Goal |
+| --- | --- |
+| Open-source scaffold | Rojo/Luau repo, MIT, bilingual stubs, Studio setup docs |
+| Greybox campus | School centerpiece + CTF bases + mission hubs + cover |
+| Hub missions | **One** short solo/co-op school roleplay mission + progression hook |
+| CTF loop | Public-ready playtests: teams 2–4, paintball-style tools, flags, score, longer rounds; **server-authoritative** |
+| Safety | Mild/Minimal content, platform chat, no personal-data prompts; Early Testers → All-ages path documented |
+
+**MVP success:** 11-year-olds feel the school vibe; fun alone (missions) and with 2–4 friends in CTF; PT/EN UI works.
+
+---
+
+## Post-MVP (iterate)
+
+1. **More missions** + longer progression / unlocks  
+2. **Matchmaking & party** size tuning (fill 2–4, strangers OK)  
+3. **Façade likeness** polish (Leopoldina cues; photos stay private reference)  
+4. **Free cosmetics / seasons** — no pay-to-win in early roadmap  
+5. Optional **second competitive modes** only after CTF is sticky  
+
+---
+
+## Mode priority (locked)
+
+1. School **roleplay missions** (hub / progression, solo-friendly)  
+2. **Capture the Flag** (competitive loop)
+
+Shared combat fantasy: **paintball markers / blasters** (bright paint, no gore, no realistic guns).
+
+---
+
+## Publishing path (reminder)
+
+- Family playtests: Team Create + **Early Testers** (≤10) and/or free **private servers**  
+- Public discovery for under-16: Creator Hub **All-ages / Kids+Select** (age check, 2FA, maturity, fee or Plus/Premium path — re-check Hub before paying)
+
+---
+
+## Out of scope for MVP
+
+- Full CAD of the real school  
+- Monetization / Game Passes  
+- Custom unfiltered chat  
+- Cops/robbers or BedWars-like economies  
+- Official Maple Bear logos/trademarks without permission  
