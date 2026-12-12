@@ -1,0 +1,639 @@
+--!strict
+--[[
+	At most 30 bodies. The rest of a wave is data.
+	MoveTo is reissued so the 8 second timeout does not strand them.
+	Death is a short slide and gray cubes, not a ragdoll.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local PathfindingService = game:GetService("PathfindingService")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
+local Config = require(Shared:WaitForChild("Config"))
+local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
+
+local BuildService = require(script.Parent.BuildService)
+local CollisionGroups = require(script.Parent.CollisionGroups)
+local PlayerState = require(script.Parent.PlayerState)
+
+type ZombieType = "Shambler" | "Runner" | "Batter" | "Breaker" | "Brute"
+type Queued = { typeName: ZombieType, wave: number }
+
+type Agent = {
+	model: Model,
+	root: BasePart,
+	humanoid: Humanoid,
+	typeName: ZombieType,
+	wave: number,
+	health: number,
+	nextSwing: number,
+	nextMove: number,
+	nextRepath: number,
+	computing: boolean,
+	waypoints: { PathWaypoint },
+	wpIndex: number,
+	blockConn: RBXScriptConnection?,
+	stunUntil: number,
+	alive: boolean,
+	id: number,
+}
+
+local ZombieService = {}
+
+local queue: { Queued } = {}
+local agents: { Agent } = {}
+local pool: { Model } = {}
+local nextId = 0
+local lastPop = 0
+local popsThisSecond = 0
+local popWindow = 0
+local started = false
+
+local function poolFolder(): Folder
+	local existing = ServerStorage:FindFirstChild("ZombiePool")
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "ZombiePool"
+	folder.Parent = ServerStorage
+	return folder
+end
+
+local function liveFolder(): Folder
+	local existing = Workspace:FindFirstChild(Names.Zombies)
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = Names.Zombies
+	folder.Parent = Workspace
+	return folder
+end
+
+local function weld(a: BasePart, b: BasePart)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = a
+end
+
+local function makeRig(typeName: ZombieType): Model
+	local spec = Balance.Zombies[typeName]
+	local scale = spec.scale
+	local model = Instance.new("Model")
+	model.Name = typeName
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(2 * scale, 5 * scale, 2 * scale)
+	root.Transparency = 1
+	root.CanCollide = true
+	root.Anchored = false
+	root.Parent = model
+	model.PrimaryPart = root
+	local torso = Instance.new("Part")
+	torso.Name = "Torso"
+	torso.Size = Vector3.new(2 * scale, 2.2 * scale, 1 * scale)
+	torso.Color = if typeName == "Runner"
+		then Color3.fromRGB(120, 48, 48)
+		elseif typeName == "Batter" then Color3.fromRGB(70, 78, 120)
+		elseif typeName == "Breaker" then Color3.fromRGB(90, 70, 48)
+		else Config.Colors.ZombieShirt
+	torso.CanCollide = false
+	torso.Massless = true
+	torso.CFrame = root.CFrame
+	torso.Parent = model
+	weld(root, torso)
+	local head = Instance.new("Part")
+	head.Name = "Head"
+	head.Shape = Enum.PartType.Ball
+	head.Size = Vector3.new(1.4, 1.4, 1.4) * scale
+	head.Color = Config.Colors.ZombieSkin
+	head.CanCollide = false
+	head.Massless = true
+	head.CFrame = root.CFrame * CFrame.new(0, 1.6 * scale, 0)
+	head.Parent = model
+	weld(root, head)
+	for _, side in { -0.25, 0.25 } do
+		local eye = Instance.new("Part")
+		eye.Name = "Eye"
+		eye.Shape = Enum.PartType.Ball
+		eye.Size = Vector3.new(0.18, 0.18, 0.18)
+		eye.Color = Config.Colors.SchoolBlack
+		eye.CanCollide = false
+		eye.CanQuery = false
+		eye.Massless = true
+		eye.CFrame = head.CFrame * CFrame.new(side, 0.05, -0.55)
+		eye.Parent = model
+		weld(head, eye)
+	end
+	local scarf = Instance.new("Part")
+	scarf.Name = "Scarf"
+	scarf.Size = Vector3.new(1.6 * scale, 0.28, 1.1 * scale)
+	scarf.Color = Config.Colors.Scar
+	scarf.CanCollide = false
+	scarf.CanQuery = false
+	scarf.Massless = true
+	scarf.CFrame = root.CFrame * CFrame.new(0, 0.7 * scale, 0)
+	scarf.Parent = model
+	weld(root, scarf)
+	local weapon = Instance.new("Part")
+	weapon.Name = "Weapon"
+	weapon.CanCollide = false
+	weapon.CanQuery = false
+	weapon.Massless = true
+	weapon.Color = Config.Colors.SchoolBlack
+	if spec.weapon == "Bat" then
+		weapon.Size = Vector3.new(0.35, 2.6 * scale, 0.35)
+		weapon.CFrame = root.CFrame * CFrame.new(1.1 * scale, 0.2, -0.4)
+	else
+		weapon.Size = Vector3.new(0.2, 1.1, 0.45)
+		weapon.CFrame = root.CFrame * CFrame.new(1 * scale, 0, -0.6)
+	end
+	weapon.Parent = model
+	weld(root, weapon)
+	local hum = Instance.new("Humanoid")
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	hum.BreakJointsOnDeath = false
+	hum.HipHeight = 0
+	hum.WalkSpeed = spec.speed
+	hum.JumpPower = 0
+	hum.JumpHeight = 0
+	hum.MaxHealth = spec.health
+	hum.Health = spec.health
+	hum.Parent = model
+	for _, state in
+		{
+			Enum.HumanoidStateType.Climbing,
+			Enum.HumanoidStateType.Swimming,
+			Enum.HumanoidStateType.Seated,
+			Enum.HumanoidStateType.Dead,
+		}
+	do
+		hum:SetStateEnabled(state, false)
+	end
+	CollisionGroups.apply(model, CollisionGroups.Zombies)
+	CollectionService:AddTag(model, Names.Tags.Zombie)
+	return model
+end
+
+local function entranceCFrame(id: string): CFrame
+	local fallback = CFrame.new(0, 4, 60)
+	for _, inst in CollectionService:GetTagged(Names.Tags.Entrance) do
+		if
+			inst:IsA("BasePart")
+			and inst.Name:find("Spawn")
+			and inst:GetAttribute("EntranceId") == id
+		then
+			local jitter = Vector3.new(math.random(-3, 3), 0, math.random(-3, 3))
+			return inst.CFrame + jitter
+		end
+	end
+	return fallback
+end
+
+local function dissolve(position: Vector3, look: Vector3)
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 0.1 then
+		flat = Vector3.new(0, 0, 1)
+	end
+	local slide = position + flat.Unit * 6
+	for i = 1, 5 do
+		local cube = Instance.new("Part")
+		cube.Name = "Dissolve"
+		cube.Anchored = true
+		cube.CanCollide = false
+		cube.CanQuery = false
+		cube.Size = Vector3.new(0.7, 0.7, 0.7)
+		cube.Color = Color3.fromRGB(140, 140, 140)
+		cube.CFrame = CFrame.new(slide + Vector3.new((i - 3) * 0.6, 0.6, 0))
+		cube.Parent = Workspace
+		task.delay(0.4, function()
+			if cube.Parent then
+				cube:Destroy()
+			end
+		end)
+	end
+end
+
+local function dropAgent(agent: Agent)
+	agent.alive = false
+	if agent.blockConn then
+		agent.blockConn:Disconnect()
+		agent.blockConn = nil
+	end
+	agent.humanoid.WalkSpeed = 0
+	local pos = agent.root.Position
+	local look = agent.root.CFrame.LookVector
+	agent.model.Parent = poolFolder()
+	for _, p in agent.model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+		end
+	end
+	table.insert(pool, agent.model)
+	dissolve(pos, look)
+end
+
+function ZombieService.remaining(): number
+	local bodies = 0
+	for _, agent in agents do
+		if agent.alive then
+			bodies += 1
+		end
+	end
+	return bodies + #queue
+end
+
+function ZombieService.queued(): number
+	return #queue
+end
+
+function ZombieService.active(): number
+	local n = 0
+	for _, agent in agents do
+		if agent.alive then
+			n += 1
+		end
+	end
+	return n
+end
+
+function ZombieService.clear()
+	table.clear(queue)
+	for _, agent in agents do
+		if agent.blockConn then
+			agent.blockConn:Disconnect()
+		end
+		agent.alive = false
+		agent.model.Parent = poolFolder()
+	end
+	table.clear(agents)
+	local folder = Workspace:FindFirstChild(Names.Zombies)
+	if folder then
+		folder:ClearAllChildren()
+	end
+end
+
+local function spawnOne(item: Queued)
+	local spec = Balance.Zombies[item.typeName]
+	local model = table.remove(pool)
+	if not model then
+		model = makeRig(item.typeName)
+	else
+		model.Name = item.typeName
+	end
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = false
+		end
+	end
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	hum.WalkSpeed = spec.speed
+	hum.Health = spec.health
+	model:SetAttribute("ZombieType", item.typeName)
+	model:SetAttribute("Wave", item.wave)
+	model:SetAttribute("Health", spec.health)
+	model:SetAttribute("Alive", true)
+	model:PivotTo(entranceCFrame(Balance.entranceFor(item.typeName, item.wave)))
+	model.Parent = liveFolder()
+	nextId += 1
+	local agent: Agent = {
+		model = model,
+		root = root,
+		humanoid = hum,
+		typeName = item.typeName,
+		wave = item.wave,
+		health = spec.health,
+		nextSwing = 0,
+		nextMove = 0,
+		nextRepath = os.clock() + (nextId % 5) * 0.15,
+		computing = false,
+		waypoints = {},
+		wpIndex = 1,
+		blockConn = nil,
+		stunUntil = 0,
+		alive = true,
+		id = nextId,
+	}
+	table.insert(agents, agent)
+end
+
+function ZombieService.enqueue(typeName: ZombieType, wave: number)
+	table.insert(queue, { typeName = typeName, wave = wave })
+end
+
+local function pop()
+	local now = os.clock()
+	if now - popWindow >= 1 then
+		popWindow = now
+		popsThisSecond = 0
+	end
+	while
+		#queue > 0
+		and ZombieService.active() < Balance.ActiveCap
+		and popsThisSecond < Balance.PopPerSecond
+	do
+		local item = table.remove(queue, 1)
+		if item then
+			spawnOne(item)
+			popsThisSecond += 1
+			lastPop = now
+		end
+	end
+end
+
+local function nearestPlayer(position: Vector3): (Player?, Vector3?)
+	local best: Player? = nil
+	local bestPos: Vector3? = nil
+	local bestDist = math.huge
+	for _, player in PlayerState.targets() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local dist = (root.Position - position).Magnitude
+			if dist < bestDist then
+				best = player
+				bestPos = root.Position
+				bestDist = dist
+			end
+		end
+	end
+	return best, bestPos
+end
+
+local function repath(agent: Agent, target: Vector3)
+	if agent.computing then
+		return
+	end
+	agent.computing = true
+	local rootPos = agent.root.Position
+	task.spawn(function()
+		local path = PathfindingService:CreatePath({
+			AgentRadius = 2,
+			AgentHeight = 5,
+			AgentCanJump = false,
+			AgentCanClimb = false,
+			WaypointSpacing = 4,
+		})
+		local ok = pcall(function()
+			path:ComputeAsync(rootPos, target)
+		end)
+		if agent.alive and ok and path.Status == Enum.PathStatus.Success then
+			agent.waypoints = path:GetWaypoints()
+			agent.wpIndex = math.min(2, #agent.waypoints)
+			if agent.blockConn then
+				agent.blockConn:Disconnect()
+			end
+			agent.blockConn = path.Blocked:Connect(function(index)
+				if index >= agent.wpIndex then
+					agent.nextRepath = 0
+				end
+			end)
+		end
+		agent.computing = false
+		agent.nextRepath = os.clock() + 1.2
+	end)
+end
+
+local function coverBlocking(
+	fromPos: Vector3,
+	toPos: Vector3,
+	ignore: { Instance }
+): (BasePart?, number?)
+	local delta = toPos - fromPos
+	if delta.Magnitude < 0.2 then
+		return nil, nil
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	local hit = Workspace:Raycast(fromPos, delta, params)
+	if not hit then
+		return nil, nil
+	end
+	local inst = hit.Instance
+	if
+		inst:IsA("BasePart")
+		and inst.CanCollide
+		and CollectionService:HasTag(inst, Names.Tags.Cover)
+	then
+		return inst, hit.Distance
+	end
+	return nil, nil
+end
+
+local function stopWalking(agent: Agent)
+	agent.humanoid:MoveTo(agent.root.Position)
+end
+
+local function stepAgent(agent: Agent)
+	if not agent.alive or not agent.root.Parent then
+		return
+	end
+	local now = os.clock()
+	if now < agent.stunUntil then
+		return
+	end
+	local spec = Balance.Zombies[agent.typeName]
+	local player, target = nearestPlayer(agent.root.Position)
+	if not player or not target then
+		return
+	end
+	-- A Breaker smashes the nearest door, window, or player wall before it chases.
+	if agent.typeName == "Breaker" then
+		local cover = BuildService.nearestCover(agent.root.Position, spec.reach + 1)
+		if cover then
+			local swing = spec.coverSwing or spec.swing
+			if now >= agent.nextSwing then
+				agent.nextSwing = now + swing
+				BuildService.damage(cover, spec.cover)
+			end
+			stopWalking(agent)
+			return
+		end
+	end
+	if now >= agent.nextRepath then
+		repath(agent, target)
+	end
+	local goal: Vector3? = nil
+	local wp = agent.waypoints[agent.wpIndex]
+	if wp then
+		local throughCover = coverBlocking(agent.root.Position, wp.Position, { agent.model })
+		if throughCover then
+			agent.waypoints = {}
+			agent.wpIndex = 1
+			agent.nextRepath = 0
+		else
+			goal = wp.Position
+			if (agent.root.Position - wp.Position).Magnitude < 3 then
+				agent.wpIndex += 1
+			end
+		end
+	end
+	local offset = target - agent.root.Position
+	local dist = offset.Magnitude
+	local lineCover, lineDist = coverBlocking(agent.root.Position, target, { agent.model })
+	-- No open waypoint: the wall is the cover. Hit it. Do not walk through it.
+	if lineCover and lineDist and lineDist <= spec.reach + 1 and not goal then
+		if now >= agent.nextSwing then
+			agent.nextSwing = now + (spec.coverSwing or spec.swing)
+			BuildService.damage(lineCover, spec.cover)
+		end
+		stopWalking(agent)
+		return
+	end
+	if dist <= spec.reach and not lineCover then
+		if now >= agent.nextSwing then
+			agent.nextSwing = now + spec.swing
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { agent.model, player.Character }
+			params.RespectCanCollide = true
+			local hit = Workspace:Raycast(agent.root.Position, offset, params)
+			if not hit or hit.Distance > dist - 1 then
+				PlayerState.hurt(
+					player,
+					Balance.damageFor(agent.typeName, agent.wave),
+					agent.root.Position
+				)
+				if agent.typeName == "Batter" then
+					local hum = player.Character
+						and player.Character:FindFirstChildOfClass("Humanoid")
+					local root = player.Character
+						and player.Character:FindFirstChild("HumanoidRootPart")
+					if hum and root and root:IsA("BasePart") then
+						local away = Vector3.new(offset.X, 0, offset.Z)
+						if away.Magnitude > 0.1 then
+							task.defer(function()
+								if root.Parent then
+									local mass = root.AssemblyMass
+									if mass == mass and mass > 0 and mass < 400 then
+										root:ApplyImpulse(
+											away.Unit * mass * 12 + Vector3.new(0, mass * 4, 0)
+										)
+									end
+								end
+							end)
+						end
+					end
+				end
+			end
+		end
+		return
+	end
+	if not goal then
+		if lineCover and lineDist and offset.Magnitude > 0.1 then
+			local step = math.max(0, lineDist - 2)
+			goal = agent.root.Position + offset.Unit * step
+		else
+			goal = target
+		end
+	end
+	local moveGoal = goal
+	if moveGoal and now >= agent.nextMove then
+		agent.humanoid:MoveTo(moveGoal)
+		agent.nextMove = now + 2
+	end
+end
+
+function ZombieService.hurt(
+	model: Model,
+	amount: number,
+	attacker: Player,
+	knock: boolean?
+): boolean
+	local agent: Agent? = nil
+	for _, item in agents do
+		if item.model == model and item.alive then
+			agent = item
+			break
+		end
+	end
+	if not agent then
+		return false
+	end
+	agent.health -= amount
+	model:SetAttribute("Health", agent.health)
+	if knock and agent.typeName ~= "Breaker" then
+		local away = agent.root.Position
+			- (attacker.Character and attacker.Character:GetPivot().Position or agent.root.Position)
+		local flat = Vector3.new(away.X, 0, away.Z)
+		if flat.Magnitude > 0.1 then
+			agent.root.AssemblyLinearVelocity = flat.Unit * 16
+			agent.stunUntil = os.clock() + 0.15
+		end
+	end
+	if agent.health <= 0 then
+		local spec = Balance.Zombies[agent.typeName]
+		dropAgent(agent)
+		PlayerState.addCoins(attacker, spec.coins)
+		return true
+	end
+	return false
+end
+
+function ZombieService.stun(model: Model, seconds: number)
+	for _, agent in agents do
+		if agent.model == model and agent.alive then
+			if agent.typeName == "Shambler" or agent.typeName == "Runner" then
+				agent.stunUntil = os.clock() + seconds
+				agent.humanoid.WalkSpeed = 0
+				task.delay(seconds, function()
+					if agent.alive then
+						agent.humanoid.WalkSpeed = Balance.Zombies[agent.typeName].speed
+					end
+				end)
+			end
+		end
+	end
+end
+
+function ZombieService.modelFromHit(inst: Instance): Model?
+	local model = if inst:IsA("Model") then inst else inst:FindFirstAncestorOfClass("Model")
+	if
+		model
+		and CollectionService:HasTag(model, Names.Tags.Zombie)
+		and model:GetAttribute("Alive") == true
+	then
+		return model
+	end
+	return nil
+end
+
+function ZombieService.init()
+	if started then
+		return
+	end
+	started = true
+	RunService.Heartbeat:Connect(function()
+		pop()
+		local now = os.clock()
+		for _, agent in agents do
+			if agent.alive and (now * 10 + agent.id) % 2 < 1 then
+				stepAgent(agent)
+			end
+		end
+		local write = 1
+		for read = 1, #agents do
+			if agents[read].alive then
+				agents[write] = agents[read]
+				write += 1
+			end
+		end
+		for i = write, #agents do
+			agents[i] = nil
+		end
+	end)
+end
+
+return ZombieService

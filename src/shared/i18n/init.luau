@@ -29,4 +29,13 @@ function i18n.getDefaultLocale(): Locale
 	return DEFAULT
 end
 
+function i18n.f(key: string, locale: Locale?, ...: any): string
+	local template = i18n.t(key, locale)
+	local ok, formatted = pcall(string.format, template, ...)
+	if ok and typeof(formatted) == "string" then
+		return formatted
+	end
+	return template
+end
+
 return i18n

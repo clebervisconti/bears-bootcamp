@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Tiny HUD helpers shared by Hub / CTF chrome.
+	Tiny HUD helpers for the school defense chrome.
 ]]
 
 local HudTheme = require(script.Parent.HudTheme)

@@ -1,0 +1,151 @@
+--!strict
+--[[
+	One remote, server-known actions. Debug actions only run from the Studio bindable.
+]]
+
+local RunService = game:GetService("RunService")
+
+local BuildService = require(script.Parent.BuildService)
+local CombatService = require(script.Parent.CombatService)
+local PlayerState = require(script.Parent.PlayerState)
+local ShopService = require(script.Parent.ShopService)
+local Toast = require(script.Parent.Toast)
+local WaveService = require(script.Parent.WaveService)
+local ZombieService = require(script.Parent.ZombieService)
+
+local RemoteActions = {}
+
+local lastAt: { [string]: number } = {}
+local MIN = {
+	ready = 0.2,
+	buy = 0.25,
+	equip = 0.15,
+	swing = 0.05,
+	reload = 0.15,
+	place = 0.2,
+	retry = 1,
+}
+
+local function finiteVector(v: any): Vector3?
+	if typeof(v) ~= "Vector3" then
+		return nil
+	end
+	if v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z then
+		return nil
+	end
+	if math.abs(v.X) > 2000 or math.abs(v.Y) > 2000 or math.abs(v.Z) > 2000 then
+		return nil
+	end
+	return v
+end
+
+function RemoteActions.handle(
+	player: Player,
+	action: any,
+	a: any,
+	b: any,
+	fromStudio: boolean?
+): string?
+	if typeof(action) ~= "string" or not player or not player.Parent then
+		return nil
+	end
+	if action == "debugHurt" or action == "debugCoins" or action == "debugKill" then
+		if not fromStudio or not RunService:IsStudio() then
+			return nil
+		end
+		if action == "debugHurt" and typeof(a) == "number" then
+			PlayerState.hurt(player, a, nil)
+			return "hurt"
+		end
+		if action == "debugCoins" and typeof(a) == "number" and a > 0 and a <= 5000 then
+			PlayerState.addCoins(player, a)
+			return "coins"
+		end
+		if action == "debugKill" then
+			local Workspace = game:GetService("Workspace")
+			local folder = Workspace:FindFirstChild("Zombies")
+			if not folder then
+				return "none"
+			end
+			for _, child in folder:GetChildren() do
+				if child:IsA("Model") and child:GetAttribute("Alive") == true then
+					ZombieService.hurt(child, 10000, player, false)
+					return "killed"
+				end
+			end
+			return "none"
+		end
+		return nil
+	end
+	local waitFor = MIN[action]
+	if not waitFor then
+		return nil
+	end
+	local stamp = tostring(player.UserId) .. action
+	local now = os.clock()
+	if lastAt[stamp] and now - lastAt[stamp] < waitFor then
+		return nil
+	end
+	lastAt[stamp] = now
+	if action == "ready" then
+		WaveService.ready(player)
+		return nil
+	end
+	if action == "retry" then
+		WaveService.retry()
+		return nil
+	end
+	if action == "buy" and typeof(a) == "string" then
+		local reason = ShopService.buy(player, a)
+		if reason then
+			Toast.send(player, reason)
+		else
+			Toast.send(player, "Bought")
+			CombatService.sync(player)
+		end
+		return reason
+	end
+	if action == "equip" and typeof(a) == "string" then
+		if PlayerState.equip(player, a) then
+			CombatService.sync(player)
+		end
+		return nil
+	end
+	if action == "swing" then
+		local dir = finiteVector(a)
+		if not dir then
+			return nil
+		end
+		local reason = CombatService.swing(player, dir)
+		if reason then
+			Toast.send(player, reason)
+		end
+		return reason
+	end
+	if action == "reload" then
+		local reason = CombatService.reload(player)
+		if reason then
+			Toast.send(player, reason)
+		end
+		return reason
+	end
+	if action == "place" and typeof(a) == "string" then
+		local where = finiteVector(b)
+		if not where then
+			Toast.send(player, "Blocked")
+			return "Blocked"
+		end
+		local reason = BuildService.place(player, a, where)
+		if reason then
+			Toast.send(player, reason)
+		end
+		return reason
+	end
+	return nil
+end
+
+function RemoteActions.forget(player: Player)
+	CombatService.clearPlayer(player)
+end
+
+return RemoteActions

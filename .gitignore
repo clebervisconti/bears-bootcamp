@@ -16,6 +16,7 @@ Thumbs.db
 *.rbxmx
 sourcemap.json
 *.rbxls.lock
+*.rbxlx.lock
 
 # Toolchain caches
 .aftman/

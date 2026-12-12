@@ -1,82 +1,82 @@
 --!strict
 --[[
-	Bears Bootcamp — client bootstrap.
-	Hub + CTF HUD + paintball input + PT/EN locale toggle.
+	Bears Bootcamp client. School defense HUD, shop, building, and the knife.
 ]]
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
 local i18n = require(Shared:WaitForChild("i18n"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
 local LocaleController = require(script.LocaleController)
-local HubClient = require(script.HubClient)
-local CtfClient = require(script.CtfClient)
-local PaintballClient = require(script.PaintballClient)
-local HudTheme = require(script.Hud.HudTheme)
+local DefenseHud = require(script.DefenseHud)
+local ShopClient = require(script.ShopClient)
+local BuildClient = require(script.BuildClient)
+local CombatClient = require(script.CombatClient)
 
 local player = Players.LocalPlayer
 local locale = LocaleController.resolve(player)
 
-print(string.format(
-	"[Bears Bootcamp] Client — %s | %s",
-	i18n.t("ProductName", locale),
-	i18n.t("Tagline", locale)
-))
-
-HubClient.mount(locale)
-CtfClient.mount(locale)
-PaintballClient.mount()
-
--- Language toggle (PT ↔ EN) — clear pill for kids / parents
-do
-	local HudHelpers = require(script.Hud.HudHelpers)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "LocaleToggle"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Parent = player:WaitForChild("PlayerGui")
-
-	local btn = Instance.new("TextButton")
-	btn.Name = "Toggle"
-	btn.AnchorPoint = Vector2.new(1, 0)
-	btn.Position = UDim2.new(1, -16, 0, 12)
-	btn.Size = UDim2.fromOffset(128, 40)
-	btn.BackgroundColor3 = HudTheme.Panel
-	btn.Font = HudTheme.FontTitle
-	btn.TextSize = HudTheme.BodySize
-	btn.TextColor3 = HudTheme.Text
-	btn.AutoButtonColor = true
-	btn.Parent = gui
-	HudHelpers.corner(btn, HudTheme.ButtonCorner)
-	HudHelpers.stroke(btn, HudTheme.Accent, 2)
-
-	local function refreshLocaleBtn(loc: string)
-		-- Show both options with active language emphasized: PT | EN
-		if loc == "pt" then
-			btn.Text = "PT  ·  en"
-		else
-			btn.Text = "pt  ·  EN"
+pcall(function()
+	StarterGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+	player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+end)
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+end)
+task.spawn(function()
+	for _ = 1, 8 do
+		local ok = pcall(function()
+			StarterGui:SetCore("ResetButtonCallback", false)
+		end)
+		if ok then
+			break
 		end
+		task.wait(0.5)
 	end
+end)
 
-	refreshLocaleBtn(locale)
+print(
+	string.format(
+		"[Bears Bootcamp] Client — %s | %s",
+		i18n.t("ProductName", locale),
+		i18n.t("Tagline", locale)
+	)
+)
 
-	btn.MouseButton1Click:Connect(function()
-		local nextLocale = LocaleController.toggle(player)
-		refreshLocaleBtn(nextLocale)
-	end)
+local gui = DefenseHud.mount()
+ShopClient.mount()
+BuildClient.mount(gui)
+CombatClient.mount()
 
-	LocaleController.onChanged(function(loc)
-		refreshLocaleBtn(loc)
-	end)
+local function fire(action: string)
+	local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
+	local remote = folder and folder:FindFirstChild(Remotes.DefenseAction)
+	if remote and remote:IsA("RemoteEvent") then
+		remote:FireServer(action)
+	end
 end
 
-print(string.format(
-	"[Bears Bootcamp] Client ready (locale=%s, teams %d–%d)",
-	LocaleController.get(),
-	Config.Teams.MinPlayersPerTeam,
-	Config.Teams.MaxPlayersPerTeam
-))
+DefenseHud.on("ready", function()
+	fire("ready")
+end)
+DefenseHud.on("retry", function()
+	fire("retry")
+end)
+DefenseHud.on("reload", function()
+	fire("reload")
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.ButtonB then
+		return
+	end
+end)
+
+print("[Bears Bootcamp] Client ready (school defense, locale=" .. locale .. ")")

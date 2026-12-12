@@ -2,7 +2,7 @@
 
 Working title: **Bears Bootcamp**  
 Languages: **Portuguese + English**  
-Tone: kid-safe **action** · Sessions: **longer** with progression · Solo or friends (**2–4** per CTF team) + public strangers later.
+The playable loop is **night school defense** (three waves, shop, cover). The CTF and mission rows below are the retired first scaffold.
 
 Visual identity: campus inspired by Maple Bear **Alto de Pinheiros (Leopoldina)** — **red / white / black** details; recognizable, not photoreal. Public branding stays “inspired by” unless trademark permission exists.
 

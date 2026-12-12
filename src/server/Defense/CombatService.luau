@@ -1,0 +1,365 @@
+--!strict
+--[[
+	Server swings and shots. Friendly characters are excluded from the ray.
+	Client direction is a unit vector, not a damage number.
+]]
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
+local Config = require(Shared:WaitForChild("Config"))
+
+local PlayerState = require(script.Parent.PlayerState)
+local ZombieService = require(script.Parent.ZombieService)
+
+local CombatService = {}
+
+local lastSwing: { [Player]: number } = {}
+local reloadToken: { [Player]: {} } = {}
+
+local function unit(v: Vector3): Vector3?
+	if typeof(v) ~= "Vector3" then
+		return nil
+	end
+	if v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z then
+		return nil
+	end
+	local mag = v.Magnitude
+	if mag < 0.4 or mag > 1.6 then
+		return nil
+	end
+	return v.Unit
+end
+
+local function makeTool(id: string): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = id
+	tool.ToolTip = id
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool:SetAttribute("WeaponId", id)
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.CanCollide = false
+	handle.Color = Config.Colors.SchoolWhite
+	if id == "Knife" then
+		handle.Size = Vector3.new(0.25, 1.2, 0.4)
+		handle.Color = Config.Colors.SchoolBlack
+	elseif id == "Hammer" then
+		handle.Size = Vector3.new(0.4, 1.4, 0.8)
+		handle.Color = Config.Colors.SchoolRed
+	elseif id == "Bat" then
+		handle.Size = Vector3.new(0.35, 2.4, 0.35)
+		handle.Color = Config.Colors.SchoolWhite
+	elseif id == "Pistol" then
+		handle.Size = Vector3.new(0.45, 0.7, 1.3)
+		handle.Color = Config.Colors.SchoolRed
+	else
+		handle.Size = Vector3.new(0.55, 0.7, 2.2)
+		handle.Color = Config.Colors.SchoolBlack
+	end
+	handle.Parent = tool
+	return tool
+end
+
+local function strip(player: Player)
+	local function scan(container: Instance?)
+		if not container then
+			return
+		end
+		for _, child in container:GetChildren() do
+			if child:IsA("Tool") and child:GetAttribute("WeaponId") then
+				child:Destroy()
+			end
+		end
+	end
+	scan(player:FindFirstChild("Backpack"))
+	scan(player.Character)
+end
+
+function CombatService.sync(player: Player)
+	local rec = PlayerState.get(player)
+	local backpack = player:FindFirstChild("Backpack")
+	if not rec or not backpack or rec.downed or rec.finished then
+		if rec and (rec.downed or rec.finished) then
+			strip(player)
+		end
+		return
+	end
+	strip(player)
+	local melee = makeTool(rec.melee)
+	melee.Parent = backpack
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum:EquipTool(melee)
+	end
+	if rec.gun ~= "" then
+		local gun = makeTool(rec.gun)
+		gun.Parent = backpack
+	end
+end
+
+function CombatService.onCharacter(player: Player, _character: Model)
+	task.spawn(function()
+		player:WaitForChild("Backpack", 5)
+		CombatService.sync(player)
+	end)
+end
+
+local function excludePlayers(extra: Instance?): { Instance }
+	local list = {}
+	if extra then
+		table.insert(list, extra)
+	end
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(list, player.Character)
+		end
+	end
+	return list
+end
+
+local function puff(position: Vector3)
+	local puffPart = Instance.new("Part")
+	puffPart.Name = "MuzzlePuff"
+	puffPart.Shape = Enum.PartType.Ball
+	puffPart.Size = Vector3.new(0.6, 0.6, 0.6)
+	puffPart.Color = Config.Colors.SchoolWhite
+	puffPart.Material = Enum.Material.SmoothPlastic
+	puffPart.Anchored = true
+	puffPart.CanCollide = false
+	puffPart.CanQuery = false
+	puffPart.CFrame = CFrame.new(position)
+	puffPart.Parent = Workspace
+	task.delay(0.12, function()
+		if puffPart.Parent then
+			puffPart:Destroy()
+		end
+	end)
+end
+
+local function rayHit(
+	player: Player,
+	origin: Vector3,
+	direction: Vector3,
+	range: number,
+	damage: number,
+	knock: boolean?
+)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = excludePlayers(player.Character)
+	params.RespectCanCollide = true
+	local hit = Workspace:Raycast(origin, direction * range, params)
+	if not hit then
+		return
+	end
+	local model = ZombieService.modelFromHit(hit.Instance)
+	if model then
+		local dist = (hit.Position - origin).Magnitude
+		local scaled = damage
+		if range >= 30 and dist > 12 then
+			scaled = damage * math.clamp(1 - (dist - 12) / 28, 0.35, 1)
+		end
+		ZombieService.hurt(model, scaled, player, knock)
+	end
+end
+
+local function melee(player: Player, dir: Vector3, id: string): string?
+	local spec = Balance.Weapons[id :: any]
+	local rec = PlayerState.get(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not spec or not rec or not root or not root:IsA("BasePart") then
+		return "CantNow"
+	end
+	local now = os.clock()
+	local previous = lastSwing[player] or 0
+	if now - previous < spec.swing * 0.85 then
+		return nil
+	end
+	lastSwing[player] = now
+	reloadToken[player] = {}
+	rec.reloading = false
+	local origin = root.Position + Vector3.new(0, 1, 0)
+	local bestModel: Model? = nil
+	local bestDist = spec.reach
+	local zombies = Workspace:FindFirstChild("Zombies")
+	local bodies = if zombies then zombies:GetChildren() else {}
+	for _, inst in bodies do
+		if inst:IsA("Model") and inst:GetAttribute("Alive") == true then
+			local zroot = inst.PrimaryPart
+			if zroot then
+				local offset = zroot.Position - origin
+				local dist = offset.Magnitude
+				if
+					dist <= spec.reach
+					and dist > 0.05
+					and offset.Unit:Dot(dir) > 0.2
+					and dist < bestDist
+				then
+					local params = RaycastParams.new()
+					params.FilterType = Enum.RaycastFilterType.Exclude
+					params.FilterDescendantsInstances = { character, inst }
+					params.RespectCanCollide = true
+					local blocked = Workspace:Raycast(origin, offset, params)
+					if not blocked or blocked.Distance > dist - 1.5 then
+						bestModel = inst
+						bestDist = dist
+					end
+				end
+			end
+		end
+	end
+	if bestModel then
+		ZombieService.hurt(bestModel, spec.damage, player, spec.knock == true)
+		if id == "Hammer" then
+			ZombieService.stun(bestModel, spec.stun or 0.3)
+		end
+	end
+	return nil
+end
+
+local function spendMag(player: Player, id: string): boolean
+	local rec = PlayerState.get(player)
+	if not rec then
+		return false
+	end
+	if id == "Pistol" then
+		if rec.pistolMag <= 0 then
+			return false
+		end
+		rec.pistolMag -= 1
+		PlayerState.mirror(player)
+		return true
+	end
+	if id == "Pump" then
+		if rec.pumpMag <= 0 then
+			return false
+		end
+		rec.pumpMag -= 1
+		PlayerState.mirror(player)
+		return true
+	end
+	return true
+end
+
+function CombatService.reload(player: Player): string?
+	local rec = PlayerState.get(player)
+	if not rec or rec.downed or rec.finished or rec.gun == "" then
+		return "CantNow"
+	end
+	local id = rec.gun
+	local spec = Balance.Weapons[id :: any]
+	if not spec or spec.kind ~= "gun" then
+		return "CantNow"
+	end
+	local token = {}
+	reloadToken[player] = token
+	rec.reloading = true
+	PlayerState.mirror(player)
+	task.spawn(function()
+		if id == "Pistol" then
+			task.wait(spec.reload)
+			if reloadToken[player] ~= token then
+				return
+			end
+			local live = PlayerState.get(player)
+			if not live then
+				return
+			end
+			local need = (spec.mag :: number) - live.pistolMag
+			local take = math.min(need, live.pistolReserve)
+			live.pistolMag += take
+			live.pistolReserve -= take
+			live.reloading = false
+			PlayerState.mirror(player)
+		else
+			while reloadToken[player] == token do
+				local live = PlayerState.get(player)
+				if not live or live.pumpMag >= (spec.mag :: number) or live.pumpReserve <= 0 then
+					break
+				end
+				task.wait(spec.reload)
+				if reloadToken[player] ~= token then
+					return
+				end
+				live = PlayerState.get(player)
+				if not live then
+					return
+				end
+				if live.pumpReserve > 0 and live.pumpMag < (spec.mag :: number) then
+					live.pumpMag += 1
+					live.pumpReserve -= 1
+					PlayerState.mirror(player)
+				end
+			end
+			local live = PlayerState.get(player)
+			if live and reloadToken[player] == token then
+				live.reloading = false
+				PlayerState.mirror(player)
+			end
+		end
+	end)
+	return "Reloading"
+end
+
+function CombatService.swing(player: Player, direction: Vector3): string?
+	local dir = unit(direction)
+	local rec = PlayerState.get(player)
+	if not dir or not rec or rec.downed or rec.finished then
+		return "CantNow"
+	end
+	local character = player.Character
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	local id = tool and tool:GetAttribute("WeaponId")
+	if typeof(id) ~= "string" or not rec.owned[id] then
+		id = rec.melee
+	end
+	local spec = Balance.Weapons[id :: any]
+	if not spec then
+		return "CantNow"
+	end
+	if spec.kind == "melee" then
+		return melee(player, dir, id)
+	end
+	if rec.reloading and id == "Pistol" then
+		return "Reloading"
+	end
+	local now = os.clock()
+	if now - (lastSwing[player] or 0) < spec.swing * 0.85 then
+		return nil
+	end
+	if not spendMag(player, id) then
+		CombatService.reload(player)
+		return "NoAmmo"
+	end
+	lastSwing[player] = now
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return "CantNow"
+	end
+	local origin = root.Position + Vector3.new(0, 1.5, 0) + dir * 2
+	puff(origin)
+	if id == "Pump" then
+		for _ = 1, spec.pellets :: number do
+			local rx = math.rad((math.random() - 0.5) * 10)
+			local ry = math.rad((math.random() - 0.5) * 10)
+			local shot = (CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles(rx, ry, 0)).LookVector
+			rayHit(player, origin, shot, spec.reach, spec.damage, false)
+		end
+	else
+		rayHit(player, origin, dir, spec.reach, spec.damage, false)
+	end
+	return nil
+end
+
+function CombatService.clearPlayer(player: Player)
+	lastSwing[player] = nil
+	reloadToken[player] = nil
+end
+
+return CombatService
