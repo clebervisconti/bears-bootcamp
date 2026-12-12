@@ -8,7 +8,7 @@ School campus **roleplay missions** + **Capture the Flag**, on a recognizable Al
 
 This is **inspired by** a real campus look (colors, massing, vibe) — **not** an official Maple Bear product. Trademarks/logos stay out unless permission is confirmed.
 
-**Greybox reference:** [Campus Vila Leopoldina expansion](https://mbap-ampliacao.netlify.app) (Alto de Pinheiros) — massing/colors notes in [`docs/REFERENCE.md`](docs/REFERENCE.md).
+**Greybox reference:** [Campus Vila Leopoldina expansion](https://mbap-ampliacao.netlify.app) (Alto de Pinheiros) — massing/colors in [`docs/REFERENCE.md`](docs/REFERENCE.md); part names + Rojo play steps in [`docs/GREYBOX.md`](docs/GREYBOX.md).
 
 ## Who builds this
 
@@ -59,17 +59,19 @@ docs/
   PRODUCT_ROADMAP.md
   STUDIO_SETUP.md
   REFERENCE.md       Campus massing / colors (inspired only)
+  GREYBOX.md         Runtime greybox names + how to Play in Studio
 default.project.json
 aftman.toml / rokit.toml
 ```
 
-Stubs today: **PT/EN i18n**, hub missions, CTF scoring hooks, teams **2–4**, paintball blaster service (server-side).
+Stubs today: **PT/EN i18n**, **runtime greybox campus**, hub missions, CTF scoring hooks, teams **2–4**, paintball blaster service (server-side).
 
 ## Product docs
 
 - MVP + post-MVP roadmap → [`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md)
 - Studio / Team Create / Rojo → [`docs/STUDIO_SETUP.md`](docs/STUDIO_SETUP.md)
 - Campus greybox reference → [`docs/REFERENCE.md`](docs/REFERENCE.md)
+- Greybox naming + Play steps → [`docs/GREYBOX.md`](docs/GREYBOX.md)
 
 ## License
 

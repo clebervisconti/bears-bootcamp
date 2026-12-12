@@ -45,6 +45,6 @@ Private phone photos for builder reference stay **out of the public repo**.
 ## Workflow
 
 1. Open the Netlify reference beside Studio.  
-2. Block out footprint → height → court → courtyards → flag fields.  
-3. Paint red / white / black early so likeness reads before detail.  
+2. Run the **greybox builder** (`src/server/Greybox/GreyboxBuilder.luau`) via Rojo Play — see [`GREYBOX.md`](GREYBOX.md) for names and steps.  
+3. Paint / tweak red / white / black early so likeness reads before detail.  
 4. After playable CTF + one hub mission, do a façade polish pass (see product roadmap).
