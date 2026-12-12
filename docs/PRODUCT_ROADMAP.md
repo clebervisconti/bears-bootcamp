@@ -16,11 +16,11 @@ Greybox massing cues: [mbap-ampliacao.netlify.app](https://mbap-ampliacao.netlif
 | --- | --- | --- |
 | Open-source scaffold | Rojo/Luau repo, MIT, bilingual stubs, Studio setup docs | [x] Shipped |
 | Greybox campus | School centerpiece + CTF bases + mission hubs + cover | [x] Shipped — `GreyboxBuilder` + `docs/GREYBOX.md` (merged #1); gameplay binds via `BindToGreybox` |
-| Hub missions | **1–2** short solo/co-op school roleplay missions + progression hook | [x] Shipped — `welcome_tour` + `courtyard_delivery`, Missions/Tier leaderstats |
-| CTF loop | Teams 2–4, paintball tools, flags, score, longer rounds; **server-authoritative**; rematch/queue | [x] Shipped — pickup/capture/return, 600s rounds, queue + rematch, roster HUD, spawn anti-camp |
-| Paintball | Kid-safe blaster, server hit detect, respawn | [x] Shipped — spawn protection + randomized back-base respawns |
-| PT/EN HUD | i18n hub + CTF chrome + locale toggle | [x] Shipped — mission steps/descriptions, roster, locale label |
-| Dad+son playtest doc | First Studio session checklist | [x] [`FIRST_PLAYTEST.md`](FIRST_PLAYTEST.md) |
+| Hub missions | **1–2** short solo/co-op school roleplay missions + progression hook | [x] Shipped — `welcome_tour` + `courtyard_delivery`; waypoints + package prop; delivery leave-pad softlock fixed |
+| CTF loop | Teams 2–4, paintball tools, flags, score, longer rounds; **server-authoritative**; rematch/queue | [x] Shipped — flag labels, capture fanfare, leave→hub, honest “need a friend” (no bots), join-in-progress toast |
+| Paintball | Kid-safe blaster, server hit detect, respawn | [x] Shipped — ~4.5s spawn protect, hit marker + hit toast, snappier fire |
+| PT/EN HUD | i18n hub + CTF chrome + locale toggle | [x] Shipped — Lorenzo session strings (PT/EN pairs) |
+| Dad+son playtest doc | First Studio session checklist | [x] [`FIRST_PLAYTEST.md`](FIRST_PLAYTEST.md) — Cleber + Lorenzo checklist |
 | Safety | Mild/Minimal content, platform chat, no personal-data prompts; Early Testers → All-ages path documented | [x] Mild paint-tag combat; Roblox chat as-is; docs note All-ages path |
 
 **MVP success:** 11-year-olds feel the school vibe; fun alone (missions) and with 2–4 friends in CTF; PT/EN UI works.
