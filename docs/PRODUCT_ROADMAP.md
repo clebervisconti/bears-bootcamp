@@ -15,7 +15,7 @@ Greybox massing cues: [mbap-ampliacao.netlify.app](https://mbap-ampliacao.netlif
 | Slice | Goal | Status |
 | --- | --- | --- |
 | Open-source scaffold | Rojo/Luau repo, MIT, bilingual stubs, Studio setup docs | [x] Shipped |
-| Greybox campus | School centerpiece + CTF bases + mission hubs + cover | [ ] Parallel map worker (`Names.luau` aligned; `BindToGreybox` + test-pad fallback) |
+| Greybox campus | School centerpiece + CTF bases + mission hubs + cover | [x] Shipped — `GreyboxBuilder` + `docs/GREYBOX.md` (merged #1); gameplay binds via `BindToGreybox` |
 | Hub missions | **1–2** short solo/co-op school roleplay missions + progression hook | [x] Shipped — `welcome_tour` + `courtyard_delivery`, Missions/Tier leaderstats |
 | CTF loop | Teams 2–4, paintball tools, flags, score, longer rounds; **server-authoritative**; rematch/queue | [x] Shipped — pickup/capture/return, 600s rounds, queue + rematch pads/HUD |
 | Paintball | Kid-safe blaster, server hit detect, respawn | [x] Shipped |
