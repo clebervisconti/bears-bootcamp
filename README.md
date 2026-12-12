@@ -59,6 +59,7 @@ docs/
   PRODUCT_ROADMAP.md
   STUDIO_SETUP.md
   FIRST_PLAYTEST.md  Cleber + son first Studio session
+  ROBLOX_PUBLISH.md  Publish Experience (not a mod store)
   REFERENCE.md       Campus massing / colors (inspired only)
   GREYBOX.md         Runtime greybox names + how to Play in Studio
 default.project.json
@@ -72,6 +73,7 @@ Gameplay MVP: **runtime greybox campus**, **PT/EN HUD**, hub missions (tour + de
 - MVP + post-MVP roadmap → [`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md)
 - Studio / Team Create / Rojo / playtest → [`docs/STUDIO_SETUP.md`](docs/STUDIO_SETUP.md)
 - **First dad + son playtest** → [`docs/FIRST_PLAYTEST.md`](docs/FIRST_PLAYTEST.md)
+- **Publish on Roblox** (Experience / Early Testers / private servers / Kids+Select) → [`docs/ROBLOX_PUBLISH.md`](docs/ROBLOX_PUBLISH.md)
 - Campus greybox reference → [`docs/REFERENCE.md`](docs/REFERENCE.md)
 - Greybox naming + Play steps → [`docs/GREYBOX.md`](docs/GREYBOX.md)
 - Named pad bindings → [`docs/GREYBOX_BINDINGS.md`](docs/GREYBOX_BINDINGS.md)
