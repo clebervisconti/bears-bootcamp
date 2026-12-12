@@ -32,10 +32,10 @@ Scripts stay under `src/` (synced by Rojo). Geometry is **runtime-built** under 
         +Z  Team A (Red)   Court_A + FlagStand_A + Spawn_A_*
 ```
 
-- **School:** white main + upper storey, east/west wings, red accent tower, black window strips.
+- **School:** courtyard-facing (+Z) Leopoldina-inspired façade — white shell with door gap, dark glass band, black window grid + mullions, bold red geometric feature panel (not a logo), red parapet, red accent tower, east/west wings, upper storey + simple roof gardens. Lobby is a **playable hollow volume** (`School_MainBlock` = floor).
 - **Courtyard / mid fight:** pads between school and fields; black cover blocks for CTF fights.
 - **Courts:** blue play surfaces under translucent white covers with red posts (covered-quadra cue).
-- **Mission hub:** named volumes + `HubBind` attachments for the Hub worker to wire remotes later.
+- **Mission hub:** named volumes + `HubBind` attachments (unchanged bind names).
 
 ## Stable Instance names
 
@@ -51,12 +51,18 @@ Scripts stay under `src/` (synced by Rojo). Geometry is **runtime-built** under 
 
 | Name | Role |
 | --- | --- |
-| `School_MainBlock` | Primary Leopoldina mass |
+| `School_MainBlock` | Lobby floor / primary mass footprint (enterable) |
 | `School_UpperFloor` | Extra storey silhouette |
 | `School_WingEast` / `School_WingWest` | Side wings |
 | `School_AccentTower` | Red vertical accent |
-| `School_WindowStrip_1..3` | Black façade grids |
-| `School_Entrance` | Canopy / entry cue |
+| `School_WindowStrip_1..3` | Black façade grids (plus `_Upper` / wing strips) |
+| `School_Entrance` | Canopy / entry cue (**Hub** `welcome_tour` touch) |
+| `School_FacadeWall_*` | Courtyard white shell (L / R / Lintel) |
+| `School_FacadeGlass_*` | Ground-floor dark glass band (L / R; door clear) |
+| `School_FeaturePanel` | Bold red geometric façade accent (inspired branding only) |
+| `School_RoofParapet` | Red cornice line |
+| `School_Mullion_1..n` | Vertical black window bars (door gap skipped) |
+| `School_RoofGarden_1..2` | Simple green roof pads |
 
 ### Courtyard (`Campus.Courtyard`)
 
@@ -99,8 +105,8 @@ Scripts stay under `src/` (synced by Rojo). Geometry is **runtime-built** under 
 
 ## What this does **not** include
 
-- CTF scoring, flag pickup, or round flow (CTF worker).
-- Mission dialogue / completion logic (Hub worker).
-- Façade polish / meshes (post-greybox likeness pass).
+- CTF scoring, flag pickup, or round flow (owned by CTF services — do not rewrite here).
+- Mission dialogue / completion logic (owned by Hub services — do not rewrite here).
+- Photoreal meshes / official trademarks or logos.
 
-Coordinate only through the names and attributes above.
+Coordinate only through the names and attributes above. **Keep CTF spawns, flag stands, and mission hub bind names stable.**
