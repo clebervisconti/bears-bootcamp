@@ -19,7 +19,7 @@ Greybox massing cues: [mbap-ampliacao.netlify.app](https://mbap-ampliacao.netlif
 | Hub missions | **1–2** short solo/co-op school roleplay missions + progression hook | [x] Shipped — `welcome_tour` + `courtyard_delivery`; waypoints + package prop; delivery leave-pad softlock fixed |
 | CTF loop | Teams 2–4, paintball tools, flags, score, longer rounds; **server-authoritative**; rematch/queue | [x] Shipped — flag labels, capture fanfare, leave→hub, honest “need a friend” (no bots), join-in-progress toast |
 | Paintball | Kid-safe blaster, server hit detect, respawn | [x] Shipped — ~4.5s spawn protect, hit marker + hit toast, snappier fire |
-| PT/EN HUD | i18n hub + CTF chrome + locale toggle | [x] Shipped — Lorenzo session strings (PT/EN pairs) |
+| PT/EN HUD | i18n hub + CTF chrome + locale toggle | [x] Shipped — Lorenzo strings + kid-readable split score, mission beacons, locale PT·EN pill |
 | Dad+son playtest doc | First Studio session checklist | [x] [`FIRST_PLAYTEST.md`](FIRST_PLAYTEST.md) — Cleber + Lorenzo checklist |
 | Safety | Mild/Minimal content, platform chat, no personal-data prompts; Early Testers → All-ages path documented | [x] Mild paint-tag combat; Roblox chat as-is; docs note All-ages path |
 

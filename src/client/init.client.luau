@@ -29,35 +29,40 @@ HubClient.mount(locale)
 CtfClient.mount(locale)
 PaintballClient.mount()
 
--- Language toggle (PT ↔ EN)
+-- Language toggle (PT ↔ EN) — clear pill for kids / parents
 do
+	local HudHelpers = require(script.Hud.HudHelpers)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LocaleToggle"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local btn = Instance.new("TextButton")
 	btn.Name = "Toggle"
 	btn.AnchorPoint = Vector2.new(1, 0)
 	btn.Position = UDim2.new(1, -16, 0, 12)
-	btn.Size = UDim2.fromOffset(110, 32)
+	btn.Size = UDim2.fromOffset(128, 40)
 	btn.BackgroundColor3 = HudTheme.Panel
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 14
+	btn.Font = HudTheme.FontTitle
+	btn.TextSize = HudTheme.BodySize
 	btn.TextColor3 = HudTheme.Text
-	btn.Text = string.format("%s %s", i18n.t("LocaleToggle", locale), string.upper(locale))
+	btn.AutoButtonColor = true
 	btn.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
-	corner.Parent = btn
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = HudTheme.Accent
-	stroke.Parent = btn
+	HudHelpers.corner(btn, HudTheme.ButtonCorner)
+	HudHelpers.stroke(btn, HudTheme.Accent, 2)
 
 	local function refreshLocaleBtn(loc: string)
-		btn.Text = string.format("%s %s", i18n.t("LocaleToggle", loc :: any), string.upper(loc))
+		-- Show both options with active language emphasized: PT | EN
+		if loc == "pt" then
+			btn.Text = "PT  ·  en"
+		else
+			btn.Text = "pt  ·  EN"
+		end
 	end
+
+	refreshLocaleBtn(locale)
 
 	btn.MouseButton1Click:Connect(function()
 		local nextLocale = LocaleController.toggle(player)

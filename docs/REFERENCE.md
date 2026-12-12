@@ -18,9 +18,10 @@ From the expansion project description and campus perspective:
 | **Courtyard façade** | White body + **black window grid/mullions** + ground **dark glass** band + **red** cornice / feature panel / entrance posts — readable from courtyard mid-fight |
 | **Upper floor expansion** | Extra storey / roof mass + simple green roof pads so the silhouette reads “taller school,” not a flat box |
 | **Accent tower** | Tall thin **red** vertical with black cap (stair/elevator cue) |
-| **Sports court (quadra)** | Outdoor court volume beside/near the main building — covered in real life; keep a readable court footprint for play (cover optional for visibility, matching the site’s note that the ground court stays covered) |
-| **Convívio / play areas** | Courtyard, hangout pads, and open play strips between building and fields — hub missions + between-round lobby |
-| **Fields / ends** | Open ground on opposite sides of campus → **CTF bases + flag stands** |
+| **Sports court (quadra)** | Blue court + **white lines** + orange border; translucent white cover with **red** posts/edge (site note: ground court stays covered) |
+| **Convívio / play areas** | Courtyard pads with rings/labels, orange climbing frames, planters, awnings — hub missions + between-round lobby |
+| **Fields / ends** | Team bases with rings/chevrons; flag pedestals + decorative poles; opposite CTF ends |
+| **Cover readability** | Black bodies + **white caps** + team/red stripes; mid-map stepping cylinders (playground cue) |
 | **Circulation** | Side routes and mid courtyard as risk/reward paths between bases; school lobby is a **simple hollow playable volume** (door on courtyard face) |
 
 Kids should walk the greybox and say “that feels like our school” from **shape + color**, not from a CAD clone. Do **not** place maple-leaf marks or other trademark-like logos — use a **geometric red feature panel** instead.
@@ -30,11 +31,13 @@ Kids should walk the greybox and say “that feels like our school” from **sha
 | Role | Color | Notes |
 | --- | --- | --- |
 | Primary school | **Red** | Façade accents, team A / Red Bears |
-| Body / trim | **White** | Large wall planes, frames |
+| Body / trim | **White** | Large wall planes, frames, cover caps |
 | Details | **Black** | Window grids, edges, railings, contrast |
 | CTF Team B | Blue (readability) | Not a school trademark — competitive clarity only |
+| Play accent | Orange | Climbing frames / court borders (fun battlefield, not brand) |
+| Mission glow | Yellow | Mission-slot beacons for kids |
 
-Config constants live in `src/shared/Config.luau` (`SchoolRed` / `SchoolWhite` / `SchoolBlack`).
+Config constants live in `src/shared/Config.luau` (`SchoolRed` / `SchoolWhite` / `SchoolBlack` / `PlayOrange` / `MissionGlow`).
 
 ## What not to pull from the site
 
