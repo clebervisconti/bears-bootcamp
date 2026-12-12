@@ -75,6 +75,32 @@ local function rematchCount(): number
 	return n
 end
 
+local function queuedPlayers(): { Player }
+	local list = {}
+	for userId, on in queued do
+		if on then
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				table.insert(list, player)
+			end
+		end
+	end
+	return list
+end
+
+local function queuedTeamCounts(): (number, number)
+	local a, b = 0, 0
+	for _, player in queuedPlayers() do
+		local t = TeamService.getTeam(player)
+		if t == "A" then
+			a += 1
+		elseif t == "B" then
+			b += 1
+		end
+	end
+	return a, b
+end
+
 local function snapshot()
 	local flagSnaps = {}
 	for _, flag in flags do
@@ -89,6 +115,7 @@ local function snapshot()
 	if phase == "Countdown" then
 		displayTime = countdownLeft
 	end
+	local teamA, teamB = queuedTeamCounts()
 	return {
 		phase = phase,
 		scoreA = scoreA,
@@ -99,6 +126,9 @@ local function snapshot()
 		queuedUserIds = queuedList(),
 		winner = winner,
 		rematchVotes = rematchCount(),
+		teamCountA = teamA,
+		teamCountB = teamB,
+		maxPerTeam = Config.Teams.MaxPlayersPerTeam,
 	}
 end
 
@@ -403,6 +433,8 @@ end
 function CtfService.beginActive()
 	phase = "Active"
 	timeLeft = Config.CTF.RoundSeconds
+	-- Re-seat queued roster so 2–4 parties land balanced before the whistle
+	TeamService.rebalancePlayers(queuedPlayers())
 	for userId, on in queued do
 		if on then
 			local player = Players:GetPlayerByUserId(userId)
@@ -412,10 +444,12 @@ function CtfService.beginActive()
 				teleportToSpawn(player)
 				PaintballService.resetHealth(player)
 				PaintballService.giveBlaster(player)
+				PaintballService.grantSpawnProtection(player)
 			end
 		end
 	end
 	toastAll("CtfActive", {})
+	toastAll("CtfHowTo", {})
 	broadcast()
 end
 
@@ -443,11 +477,33 @@ function CtfService.resetToWaiting()
 end
 
 function CtfService.requestJoin(player: Player)
-	queued[player.UserId] = true
-	if not TeamService.getTeam(player) then
-		TeamService.assign(player)
+	if phase ~= "Waiting" and phase ~= "RoundEnd" then
+		return
 	end
+	local maxP = Config.Teams.MaxPlayersPerTeam
+	local players = queuedPlayers()
+	if not queued[player.UserId] then
+		if #players >= maxP * 2 then
+			toastPlayer(player, "CtfQueueFull", {})
+			return
+		end
+		table.insert(players, player)
+	end
+	if not TeamService.rebalancePlayers(players) then
+		toastPlayer(player, "CtfQueueFull", {})
+		return
+	end
+	local teamId = TeamService.getTeam(player)
+	if teamId then
+		local onTeam = TeamService.countQueuedOnTeam(players, teamId)
+		if onTeam > maxP then
+			toastPlayer(player, "CtfTeamFull", {})
+			return
+		end
+	end
+	queued[player.UserId] = true
 	toastPlayer(player, "CtfQueued", {})
+	toastPlayer(player, "WaitingPlayers", {})
 	broadcast()
 	if phase == "Waiting" and canStart() then
 		CtfService.beginCountdown()
@@ -557,21 +613,25 @@ function CtfService.init()
 		broadcast()
 	end)
 
-	-- Touch pads for queue / rematch (gameplay pads; ProgressionPad also queues)
-	local function hookQueue(pad: BasePart?)
+	-- Touch pads for queue / rematch (dedicated queue pad; ProgressionPad only if not on a mission)
+	local function hookQueue(pad: BasePart?, requireNoMission: boolean)
 		if not pad then
 			return
 		end
 		pad.Touched:Connect(function(hit)
 			local character = hit:FindFirstAncestorOfClass("Model")
 			local player = character and Players:GetPlayerFromCharacter(character)
-			if player and not queued[player.UserId] and phase == "Waiting" then
-				CtfService.requestJoin(player)
+			if not player or queued[player.UserId] or phase ~= "Waiting" then
+				return
 			end
+			if requireNoMission and HubService.getActiveMissionId(player) then
+				return
+			end
+			CtfService.requestJoin(player)
 		end)
 	end
-	hookQueue(BindToGreybox.getPart(Names.CTF.QueuePad))
-	hookQueue(BindToGreybox.getPart(Names.MissionHub.ProgressionPad))
+	hookQueue(BindToGreybox.getPart(Names.CTF.QueuePad), false)
+	hookQueue(BindToGreybox.getPart(Names.MissionHub.ProgressionPad), true)
 	local rematchPad = BindToGreybox.getPart(Names.CTF.RematchPad)
 	if rematchPad then
 		rematchPad.Touched:Connect(function(hit)

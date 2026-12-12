@@ -58,18 +58,20 @@ src/
 docs/
   PRODUCT_ROADMAP.md
   STUDIO_SETUP.md
+  FIRST_PLAYTEST.md  Cleber + son first Studio session
   REFERENCE.md       Campus massing / colors (inspired only)
   GREYBOX.md         Runtime greybox names + how to Play in Studio
 default.project.json
 aftman.toml / rokit.toml
 ```
 
-Gameplay MVP: **runtime greybox campus**, **PT/EN HUD**, hub missions (tour + delivery) with progression, **server-authoritative CTF** (flags, score, longer rounds, rematch/queue), paintball blaster (server hits + respawn), teams **2–4** soft-balance. Greybox names in [`docs/GREYBOX.md`](docs/GREYBOX.md); gameplay binds in [`docs/GREYBOX_BINDINGS.md`](docs/GREYBOX_BINDINGS.md).
+Gameplay MVP: **runtime greybox campus**, **PT/EN HUD**, hub missions (tour + delivery) with progression, **server-authoritative CTF** (flags, score, longer rounds, rematch/queue, 2–4 roster), paintball blaster (server hits + spawn-protected respawn). Greybox names in [`docs/GREYBOX.md`](docs/GREYBOX.md); gameplay binds in [`docs/GREYBOX_BINDINGS.md`](docs/GREYBOX_BINDINGS.md).
 
 ## Product docs
 
 - MVP + post-MVP roadmap → [`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md)
 - Studio / Team Create / Rojo / playtest → [`docs/STUDIO_SETUP.md`](docs/STUDIO_SETUP.md)
+- **First dad + son playtest** → [`docs/FIRST_PLAYTEST.md`](docs/FIRST_PLAYTEST.md)
 - Campus greybox reference → [`docs/REFERENCE.md`](docs/REFERENCE.md)
 - Greybox naming + Play steps → [`docs/GREYBOX.md`](docs/GREYBOX.md)
 - Named pad bindings → [`docs/GREYBOX_BINDINGS.md`](docs/GREYBOX_BINDINGS.md)

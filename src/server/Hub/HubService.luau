@@ -34,7 +34,10 @@ local function pushState(player: Player)
 	RemoteBootstrap.get(Remotes.HubState):FireClient(player, {
 		catalog = MissionTypes.Catalog,
 		activeMissionId = if active then active.missionId else nil,
+		activeTitleKey = if def then def.titleKey else nil,
+		activeDescKey = if def then def.descriptionKey else nil,
 		objectiveIndex = if active then active.objectiveIndex else nil,
+		objectiveCount = if def then #def.objectives else nil,
 		objectiveId = if obj then obj.id else nil,
 		objectiveKey = if obj then obj.titleKey else nil,
 		carrying = if active then active.carrying else false,
@@ -73,14 +76,25 @@ function HubService.startMission(player: Player, missionId: string): boolean
 	pushMissionEvent(player, "Started", { missionId = missionId })
 	pushState(player)
 
-	-- Soft teleport near hub / first pad for solo clarity
+	-- Soft teleport near the first objective pad so the next step is obvious
 	local character = player.Character
-	local pad = BindToGreybox.getHubSpawnCFrame()
+	local firstObj = def.objectives[1]
+	local pad = if firstObj then BindToGreybox.getCFrame(firstObj.padName) else nil
+	pad = pad or BindToGreybox.getHubSpawnCFrame()
 	if character and pad then
 		local hrp = character:FindFirstChild("HumanoidRootPart")
 		if hrp and hrp:IsA("BasePart") then
-			hrp.CFrame = pad
+			-- Offset slightly so the player stands on / beside the pad, not inside geometry
+			hrp.CFrame = pad * CFrame.new(0, 0, 6)
 		end
+	end
+	local firstKey = if firstObj then firstObj.titleKey else nil
+	if firstKey then
+		pushMissionEvent(player, "Objective", {
+			missionId = missionId,
+			objectiveIndex = 1,
+			objectiveKey = firstKey,
+		})
 	end
 	return true
 end
@@ -122,6 +136,7 @@ local function advanceObjective(player: Player, active: ActiveMission, completed
 	-- Keep package after pickup objective
 	if completedObjId == "pickup" then
 		active.carrying = true
+		pushMissionEvent(player, "Carrying", { missionId = active.missionId })
 	end
 	active.objectiveIndex += 1
 	if active.objectiveIndex > #def.objectives then
@@ -135,6 +150,7 @@ local function advanceObjective(player: Player, active: ActiveMission, completed
 	pushMissionEvent(player, "Objective", {
 		missionId = active.missionId,
 		objectiveIndex = active.objectiveIndex,
+		objectiveCount = #def.objectives,
 		objectiveKey = nextObj.titleKey,
 	})
 	pushState(player)

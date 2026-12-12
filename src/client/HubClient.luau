@@ -18,8 +18,10 @@ local HubClient = {}
 local player = Players.LocalPlayer
 local rootFrame: Frame? = nil
 local welcomeLabel: TextLabel? = nil
+local hintLabel: TextLabel? = nil
 local progressLabel: TextLabel? = nil
 local objectiveLabel: TextLabel? = nil
+local descLabel: TextLabel? = nil
 local missionButtons: { TextButton } = {}
 local cancelBtn: TextButton? = nil
 local lastState: any = nil
@@ -39,6 +41,9 @@ local function refresh()
 	if welcomeLabel then
 		welcomeLabel.Text = t("HubWelcome")
 	end
+	if hintLabel then
+		hintLabel.Text = t("HubHint")
+	end
 	if progressLabel and lastState and lastState.progression then
 		progressLabel.Text = string.format(
 			"%s: %d · %s: %d",
@@ -52,9 +57,30 @@ local function refresh()
 	end
 
 	local activeId = lastState and lastState.activeMissionId
+	if descLabel then
+		if activeId and lastState.activeDescKey then
+			descLabel.Text = t(lastState.activeDescKey)
+			descLabel.Visible = true
+		elseif not activeId then
+			descLabel.Text = t("SoloFriendly")
+			descLabel.Visible = true
+		else
+			descLabel.Visible = false
+		end
+	end
 	if objectiveLabel then
 		if activeId and lastState.objectiveKey then
-			objectiveLabel.Text = string.format("%s: %s", t("MissionProgress"), t(lastState.objectiveKey))
+			local step = lastState.objectiveIndex or 1
+			local total = lastState.objectiveCount or step
+			local carryingNote = if lastState.carrying then (" · " .. t("CarryingPackage")) else ""
+			objectiveLabel.Text = string.format(
+				"%s %d/%d: %s%s",
+				t("MissionStep"),
+				step,
+				total,
+				t(lastState.objectiveKey),
+				carryingNote
+			)
 			objectiveLabel.Visible = true
 		elseif activeId then
 			objectiveLabel.Text = t("MissionProgress")
@@ -87,7 +113,7 @@ function HubClient.mount(locale: string)
 	local panel = Instance.new("Frame")
 	panel.Name = "HubPanel"
 	panel.Position = UDim2.fromOffset(16, 12)
-	panel.Size = UDim2.fromOffset(280, 220)
+	panel.Size = UDim2.fromOffset(300, 280)
 	panel.BackgroundColor3 = HudTheme.Panel
 	panel.BackgroundTransparency = 0.12
 	panel.BorderSizePixel = 0
@@ -114,8 +140,8 @@ function HubClient.mount(locale: string)
 
 	local welcome = Instance.new("TextLabel")
 	welcome.BackgroundTransparency = 1
-	welcome.Size = UDim2.new(1, -16, 0, 40)
-	welcome.Position = UDim2.fromOffset(8, 32)
+	welcome.Size = UDim2.new(1, -16, 0, 36)
+	welcome.Position = UDim2.fromOffset(8, 30)
 	welcome.Font = Enum.Font.Gotham
 	welcome.TextSize = 13
 	welcome.TextColor3 = HudTheme.Text
@@ -126,10 +152,22 @@ function HubClient.mount(locale: string)
 	welcome.Parent = panel
 	welcomeLabel = welcome
 
+	local hint = Instance.new("TextLabel")
+	hint.BackgroundTransparency = 1
+	hint.Size = UDim2.new(1, -16, 0, 18)
+	hint.Position = UDim2.fromOffset(8, 66)
+	hint.Font = Enum.Font.Gotham
+	hint.TextSize = 11
+	hint.TextColor3 = HudTheme.Muted
+	hint.TextXAlignment = Enum.TextXAlignment.Left
+	hint.Text = t("HubHint")
+	hint.Parent = panel
+	hintLabel = hint
+
 	local progress = Instance.new("TextLabel")
 	progress.BackgroundTransparency = 1
 	progress.Size = UDim2.new(1, -16, 0, 18)
-	progress.Position = UDim2.fromOffset(8, 74)
+	progress.Position = UDim2.fromOffset(8, 86)
 	progress.Font = Enum.Font.Gotham
 	progress.TextSize = 12
 	progress.TextColor3 = HudTheme.Muted
@@ -138,20 +176,35 @@ function HubClient.mount(locale: string)
 	progress.Parent = panel
 	progressLabel = progress
 
+	local desc = Instance.new("TextLabel")
+	desc.BackgroundTransparency = 1
+	desc.Size = UDim2.new(1, -16, 0, 32)
+	desc.Position = UDim2.fromOffset(8, 106)
+	desc.Font = Enum.Font.Gotham
+	desc.TextSize = 12
+	desc.TextColor3 = HudTheme.Muted
+	desc.TextWrapped = true
+	desc.TextXAlignment = Enum.TextXAlignment.Left
+	desc.TextYAlignment = Enum.TextYAlignment.Top
+	desc.Text = t("SoloFriendly")
+	desc.Parent = panel
+	descLabel = desc
+
 	local objective = Instance.new("TextLabel")
 	objective.BackgroundTransparency = 1
-	objective.Size = UDim2.new(1, -16, 0, 36)
-	objective.Position = UDim2.fromOffset(8, 96)
+	objective.Size = UDim2.new(1, -16, 0, 44)
+	objective.Position = UDim2.fromOffset(8, 140)
 	objective.Font = Enum.Font.GothamBold
 	objective.TextSize = 13
 	objective.TextColor3 = HudTheme.Text
 	objective.TextWrapped = true
 	objective.TextXAlignment = Enum.TextXAlignment.Left
+	objective.TextYAlignment = Enum.TextYAlignment.Top
 	objective.Visible = false
 	objective.Parent = panel
 	objectiveLabel = objective
 
-	local listY = 140
+	local listY = 188
 	for i, mission in MissionTypes.Catalog do
 		local btn = Instance.new("TextButton")
 		btn.Name = "Mission_" .. mission.id
@@ -173,8 +226,7 @@ function HubClient.mount(locale: string)
 		table.insert(missionButtons, btn)
 	end
 
-	-- Resize panel for mission count
-	panel.Size = UDim2.fromOffset(280, listY + #MissionTypes.Catalog * 36 + 48)
+	panel.Size = UDim2.fromOffset(300, listY + #MissionTypes.Catalog * 36 + 48)
 
 	local cancel = Instance.new("TextButton")
 	cancel.Name = "Cancel"
@@ -198,7 +250,6 @@ function HubClient.mount(locale: string)
 	getRemote(Remotes.HubState).OnClientEvent:Connect(function(state)
 		lastState = state
 		refresh()
-		-- Hide hub chrome lightly while in CTF
 		if player:GetAttribute("InCtf") == true and rootFrame then
 			rootFrame.Visible = false
 		elseif rootFrame then
@@ -206,11 +257,28 @@ function HubClient.mount(locale: string)
 		end
 	end)
 
-	getRemote(Remotes.HubMissionEvent).OnClientEvent:Connect(function(kind)
+	getRemote(Remotes.HubMissionEvent).OnClientEvent:Connect(function(kind, payload)
 		if kind == "Completed" then
-			-- brief flash via objective label
 			if objectiveLabel then
 				objectiveLabel.Text = t("MissionComplete")
+				objectiveLabel.Visible = true
+			end
+		elseif kind == "Carrying" then
+			if objectiveLabel then
+				objectiveLabel.Text = t("CarryingPackage")
+				objectiveLabel.Visible = true
+			end
+		elseif kind == "Objective" and typeof(payload) == "table" and payload.objectiveKey then
+			if objectiveLabel then
+				local step = payload.objectiveIndex or 1
+				local total = payload.objectiveCount or step
+				objectiveLabel.Text = string.format(
+					"%s %d/%d: %s",
+					t("MissionStep"),
+					step,
+					total,
+					t(payload.objectiveKey)
+				)
 				objectiveLabel.Visible = true
 			end
 		end

@@ -41,12 +41,12 @@ do
 	btn.Name = "Toggle"
 	btn.AnchorPoint = Vector2.new(1, 0)
 	btn.Position = UDim2.new(1, -16, 0, 12)
-	btn.Size = UDim2.fromOffset(72, 32)
+	btn.Size = UDim2.fromOffset(110, 32)
 	btn.BackgroundColor3 = HudTheme.Panel
 	btn.Font = Enum.Font.GothamBold
 	btn.TextSize = 14
 	btn.TextColor3 = HudTheme.Text
-	btn.Text = string.upper(locale)
+	btn.Text = string.format("%s %s", i18n.t("LocaleToggle", locale), string.upper(locale))
 	btn.Parent = gui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 6)
@@ -55,13 +55,17 @@ do
 	stroke.Color = HudTheme.Accent
 	stroke.Parent = btn
 
+	local function refreshLocaleBtn(loc: string)
+		btn.Text = string.format("%s %s", i18n.t("LocaleToggle", loc :: any), string.upper(loc))
+	end
+
 	btn.MouseButton1Click:Connect(function()
 		local nextLocale = LocaleController.toggle(player)
-		btn.Text = string.upper(nextLocale)
+		refreshLocaleBtn(nextLocale)
 	end)
 
 	LocaleController.onChanged(function(loc)
-		btn.Text = string.upper(loc)
+		refreshLocaleBtn(loc)
 	end)
 end
 

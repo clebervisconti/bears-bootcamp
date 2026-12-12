@@ -122,21 +122,76 @@ local PAD_SPECS: { PadSpec } = {
 		role = "FlagStand",
 		teamId = "B",
 	},
+	-- Spawns sit behind each base (away from mid) so respawns are harder to camp
 	{
 		name = Names.Spawns.PrefixA .. "1",
-		position = Vector3.new(-16, 3, 100),
+		position = Vector3.new(-22, 3, 178),
 		size = Vector3.new(8, 1, 8),
 		color = Config.Colors.TeamA,
-		label = "Spawn A",
+		label = "Spawn A1",
+		role = "Spawn",
+		teamId = "A",
+	},
+	{
+		name = Names.Spawns.PrefixA .. "2",
+		position = Vector3.new(22, 3, 178),
+		size = Vector3.new(8, 1, 8),
+		color = Config.Colors.TeamA,
+		label = "Spawn A2",
+		role = "Spawn",
+		teamId = "A",
+	},
+	{
+		name = Names.Spawns.PrefixA .. "3",
+		position = Vector3.new(-28, 3, 168),
+		size = Vector3.new(8, 1, 8),
+		color = Config.Colors.TeamA,
+		label = "Spawn A3",
+		role = "Spawn",
+		teamId = "A",
+	},
+	{
+		name = Names.Spawns.PrefixA .. "4",
+		position = Vector3.new(28, 3, 168),
+		size = Vector3.new(8, 1, 8),
+		color = Config.Colors.TeamA,
+		label = "Spawn A4",
 		role = "Spawn",
 		teamId = "A",
 	},
 	{
 		name = Names.Spawns.PrefixB .. "1",
-		position = Vector3.new(16, 3, -100),
+		position = Vector3.new(-22, 3, -178),
 		size = Vector3.new(8, 1, 8),
 		color = Config.Colors.TeamB,
-		label = "Spawn B",
+		label = "Spawn B1",
+		role = "Spawn",
+		teamId = "B",
+	},
+	{
+		name = Names.Spawns.PrefixB .. "2",
+		position = Vector3.new(22, 3, -178),
+		size = Vector3.new(8, 1, 8),
+		color = Config.Colors.TeamB,
+		label = "Spawn B2",
+		role = "Spawn",
+		teamId = "B",
+	},
+	{
+		name = Names.Spawns.PrefixB .. "3",
+		position = Vector3.new(-28, 3, -168),
+		size = Vector3.new(8, 1, 8),
+		color = Config.Colors.TeamB,
+		label = "Spawn B3",
+		role = "Spawn",
+		teamId = "B",
+	},
+	{
+		name = Names.Spawns.PrefixB .. "4",
+		position = Vector3.new(28, 3, -168),
+		size = Vector3.new(8, 1, 8),
+		color = Config.Colors.TeamB,
+		label = "Spawn B4",
 		role = "Spawn",
 		teamId = "B",
 	},
@@ -285,15 +340,25 @@ function BindToGreybox.getPart(name: string): BasePart?
 	return nil
 end
 
-function BindToGreybox.getSpawnPart(teamId: "A" | "B"): BasePart?
+function BindToGreybox.getSpawnParts(teamId: "A" | "B"): { BasePart }
 	local prefix = if teamId == "B" then Names.Spawns.PrefixB else Names.Spawns.PrefixA
+	local list: { BasePart } = {}
 	for i = 1, Names.Spawns.CountPerTeam do
 		local part = BindToGreybox.getPart(prefix .. tostring(i))
 		if part then
-			return part
+			table.insert(list, part)
 		end
 	end
-	return nil
+	return list
+end
+
+function BindToGreybox.getSpawnPart(teamId: "A" | "B"): BasePart?
+	local list = BindToGreybox.getSpawnParts(teamId)
+	if #list == 0 then
+		return nil
+	end
+	-- Rotate / randomize so enemies can't pre-aim one pad
+	return list[math.random(1, #list)]
 end
 
 function BindToGreybox.getCFrame(name: string): CFrame?
@@ -307,7 +372,10 @@ end
 function BindToGreybox.getSpawnCFrame(teamId: "A" | "B"): CFrame?
 	local part = BindToGreybox.getSpawnPart(teamId)
 	if part then
-		return part.CFrame + Vector3.new(0, 3, 0)
+		-- Face toward midfield (school / Z=0) so players leave the base, not camp
+		local pos = part.Position + Vector3.new(0, 3, 0)
+		local lookAt = Vector3.new(0, pos.Y, 0)
+		return CFrame.lookAt(pos, lookAt)
 	end
 	return BindToGreybox.getCFrame(Names.MissionHub.ProgressionPad)
 		or BindToGreybox.getCFrame(Names.MissionHub.WelcomeBoard)

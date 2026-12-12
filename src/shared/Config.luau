@@ -37,9 +37,11 @@ local Config = {
 		CountdownSeconds = 5,
 		FlagReturnSeconds = 20,
 		RespawnSeconds = 5,
+		-- Brief immunity after respawn so base camping is less oppressive
+		SpawnProtectionSeconds = 3,
 		FlagPickupRadius = 8,
 		CaptureRadius = 12,
-		-- Solo / Studio playtests: allow start with 1 player total
+		-- Studio / dad+son: allow thin lobbies; ideal party is 2–4 per side
 		AllowThinLobbyStart = true,
 		MinPlayersToStart = 1,
 		RematchVoteSeconds = 30,
