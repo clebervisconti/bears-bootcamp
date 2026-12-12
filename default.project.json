@@ -39,12 +39,21 @@
       }
     },
 
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
+    },
+
     "Lighting": {
       "$properties": {
-        "Ambient": [0.4, 0.4, 0.45],
-        "Brightness": 2,
+        "Ambient": [0.35, 0.38, 0.48],
+        "Brightness": 1.1,
+        "ClockTime": 20.5,
+        "EnvironmentDiffuseScale": 0.35,
+        "EnvironmentSpecularScale": 0.25,
         "GlobalShadows": true,
-        "OutdoorsAmbient": [0.5, 0.5, 0.55],
+        "OutdoorAmbient": [0.28, 0.31, 0.44],
         "Technology": "ShadowMap"
       }
     },

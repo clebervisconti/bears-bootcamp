@@ -2,7 +2,7 @@
 
 **PT/EN** · Open-source Roblox experience · MIT License
 
-School campus **roleplay missions** + **Capture the Flag**, on a recognizable Alto de Pinheiros (Leopoldina)–inspired map (red / white / black). Kid-safe action for ages ~11 and friends — solo or parties of **2–4**, with public matchmaking on the roadmap.
+Night **school defense** on a recognizable Alto de Pinheiros (Leopoldina)–inspired campus (red / white / black). Kid-safe action for ages **9–14** — 1 to 5 friends hold the school for three waves. The place stays private until Cleber and Lorenzo have played it.
 
 > **Idioma / Language:** UI and docs target **Portuguese + English**. Default in-game copy leans PT; English strings ship in the same i18n tables.
 
@@ -25,7 +25,8 @@ Workflow: edit Luau in this repo with **Rojo**, build the map in **Roblox Studio
 - **Rojo** — file ↔ Studio sync (`default.project.json`)
 - **Luau** — `src/client`, `src/server`, `src/shared`
 - **Aftman** or **Rokit** — pin `rojo`, `selene`, `stylua`
-- **Roblox Studio** — greybox campus, Team Create, publish
+- **Roblox Studio** — play the school, save the place locally. Do not publish until Cleber says so.
+- **Roblox skills** — `.cursor/skills/` and `AGENTS.md`. Load the matching `roblox-*` skill before changing this project.
 
 ## Quick start
 
@@ -54,7 +55,7 @@ In Roblox Studio: install the [Rojo plugin](https://rojo.space/docs/v7/getting-s
 src/
   client/          StarterPlayerScripts
   server/          ServerScriptService
-  shared/          ReplicatedStorage (i18n, Config, Hub, CTF, Teams)
+  shared/          ReplicatedStorage (i18n, Config, Defense)
 docs/
   PRODUCT_ROADMAP.md
   STUDIO_SETUP.md
@@ -66,7 +67,7 @@ default.project.json
 aftman.toml / rokit.toml
 ```
 
-Gameplay MVP: **runtime greybox campus**, **PT/EN HUD**, hub missions (tour + delivery) with progression, **server-authoritative CTF** (flags, score, longer rounds, rematch/queue, 2–4 roster), paintball blaster (server hits + spawn-protected respawn). Greybox names in [`docs/GREYBOX.md`](docs/GREYBOX.md); gameplay binds in [`docs/GREYBOX_BINDINGS.md`](docs/GREYBOX_BINDINGS.md).
+Playable loop: **night school defense**. The server builds `Workspace.School` on Play (lobby, classrooms, cafeteria, courtyard, fence, shop desk, crates). Players start with a knife, spend **Coins**, and place cover from crate pieces. Three waves. PT/EN HUD. How to Play is in [`docs/FIRST_PLAYTEST.md`](docs/FIRST_PLAYTEST.md). The older CTF greybox notes in [`docs/GREYBOX.md`](docs/GREYBOX.md) are retired.
 
 ## Product docs
 

@@ -1,5 +1,7 @@
 # Greybox campus — naming & Studio
 
+**Retired.** The playable loop is night school defense (`SchoolBuilder`, `docs/FIRST_PLAYTEST.md`). This page describes the old CTF greybox and is not what Play builds now.
+
 Playable **greybox** for Bears Bootcamp. Massing and colors are **inspired by** the Leopoldina / Alto de Pinheiros campus ([reference site](https://mbap-ampliacao.netlify.app)); no official logos or trademarks in-game. See also [`REFERENCE.md`](REFERENCE.md).
 
 ## How Cleber opens it (Rojo + Studio)

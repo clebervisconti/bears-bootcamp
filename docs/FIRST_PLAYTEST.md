@@ -1,88 +1,43 @@
-# First Studio playtest — Cleber + Lorenzo (~11)
+# First Studio playtest — school night
 
-Short checklist for the **dad + son Lorenzo-ready** session after the gameplay pass. Keep it fun; fix only what blocks play.
+Cleber and Lorenzo, ages 9–14. Night school, no gore, friendly fire off. Portuguese and English.
 
-Languages: **PT + EN** (top-right toggle). Tone: kid-safe paintball action.
+Do not publish the Experience. Save the place in Studio (File → Save) so the two of you can open it again. Stay signed in as **Lbviscontigamer**.
 
-**Honest solo note:** Hub missions work alone. CTF has **no bots** in MVP — Join alone is fine for pad/blaster practice, but a real capture fight needs **dad or a friend** (ideal **2–4 per team**).
+## Boot
 
----
-
-## Before you open Studio (5 minutes)
-
-1. Pull latest `main` on the machine with the repo.
-2. Install tools once: `rokit install` (or `aftman install`).
-3. Cleber signed into Studio as experience owner; Lorenzo invited to **Team Create** with Edit (see [`STUDIO_SETUP.md`](STUDIO_SETUP.md)).
-4. Agree roles for the hour: **Lorenzo drives camera / walking missions**; Cleber watches Output + toggles language once.
-
-## Boot the place
+From the repo:
 
 ```bash
 rojo serve default.project.json
 ```
 
-Studio → Rojo plugin **Connect** → **Play** (or Play Solo first, then Start Server + 2 Players for CTF).
+Studio → Rojo plugin → Connect → **Play**.
 
-On Play, the server builds `Workspace.Campus` (greybox). Named pads are listed in [`GREYBOX_BINDINGS.md`](GREYBOX_BINDINGS.md).
+On Play the server builds `Workspace.School` (lobby, classrooms, cafeteria, courtyard, fence, shop desk, ten crates). You spawn in the lobby with a knife, 100 health, and 0 Coins.
 
-## Session A — Hub missions (solo-friendly, ~10–12 min)
+The HUD uses the safe area. The locale pill reads **PT · en** or **pt · EN**.
 
-Goal: both of you understand the **left Campus panel** + red neon waypoint ball.
-
-| Step | What to do | What “good” looks like |
-| --- | --- | --- |
-| 1 | Read welcome + hint on the left | PT/EN copy readable; hint mentions missions + CTF with a friend |
-| 2 | Start **Welcome tour** | Teleport near school door; objective shows `1/3`; **red waypoint** floats on the next pad |
-| 3 | Touch door → court → courtyard | Objective advances with “Objective done!” flash; Missions/Tier bump at end with **Missão concluída!** |
-| 4 | Start **Courtyard delivery** | Pickup at welcome board → **red PKG box** welded on character → walk **out** of courtyard → walk **back in** to deliver (must leave pad; no instant finish) |
-| 5 | Toggle **Idioma / Language** | All HUD strings switch; no raw keys like `ObjVisitDoor` |
-
-If a pad is missing, check Output for `[BindToGreybox]` and the name table in `GREYBOX_BINDINGS.md`.
-
-## Session B — Capture the Flag (2 players ideal, ~15 min)
-
-Use **Start Server** + two clients (Cleber + Lorenzo), or Team Create friends.
+## What to try (one player)
 
 | Step | What to do | What “good” looks like |
 | --- | --- | --- |
-| 1 | Both click **Join CTF** (or touch red `CtfQueuePad`) | Solo Join shows **need a friend** toast; with 2+, roster shows Red/Blue `n/4`; thin lobby still starts in Studio |
-| 2 | Countdown → blaster in backpack | Spawn faces midfield; **~4.5s spawn protection** (can’t shoot / can’t be painted); flag stands show **FLAG A / FLAG B** labels |
-| 3 | Steal enemy flag → return while your flag is home | Toast + **capture fanfare** burst; score updates; first to **3** wins |
-| 4 | Get painted | Hit marker `+` for shooter; respawn on a **random back-base spawn**; brief protect again |
-| 5 | Mid-match **Leave** | Teleport **back to campus hub** (not stranded midfield); blaster stripped |
-| 6 | Join while a match is Active | Toast: match in progress (not a silent no-op) |
-| 7 | Round end → **Rematch** | Queue kept; next countdown |
+| 1 | Look around the lobby | Red, white, and black school. Night. Rooms readable. You cannot walk out through the fence. |
+| 2 | Open **Loja / Shop** at the secretariat desk | Hammer is 80 Coins and looks unaffordable. The line “Coins são as moedas do jogo.” / “Coins are the game’s money.” shows once. |
+| 3 | Hold the crate prompt | **+4** pieces. The crate goes gray. |
+| 4 | Tap **Construir / Build**, pick **Muro / Wall**, click the ground inside the fence | A wall snaps to the 4-stud grid and costs 3 pieces. |
+| 5 | Tap **Pronto / Ready** | The 60 second build ends early and wave 1 starts. Five shamblers if you are alone. The count shows the full wave, including any still in line. |
+| 6 | Knife a shambler | It falls and turns into gray cubes that disappear. You gain Coins. |
+| 7 | Clear the wave | **+40 Coins**. After one solo wave that is 5 kills × 8 plus 40, which is exactly one hammer (80). Buy it at the desk. |
 
-Ideal party size later: **2–4 per team**. Studio allows fewer so dad can smoke-test alone.
+A solo player who reaches 0 health loses the place. **Downed + revive needs two players** (Test → Start Server → 2 Players). The downed player holds still. The friend holds the prompt for 2.5 seconds within 10 studs. They get up at 50 health. Another 30 damage finishes them. There is no bleed-out timer.
 
-**Do not** stand on `Hub_ProgressionPad` during a mission expecting CTF — that pad only queues if you are **not** on a mission. Use the Join button or `CtfQueuePad`.
+## Two players
 
-## What to write down after the session
+Same school. Wave size is the multiplier times the squad (5, 10, 30) capped at five players. Both of you tap Ready to start early. Breaks last 45 seconds, health returns to 100, and cover stays.
 
-- Fun? Frustrating? (one sentence each from Lorenzo)
-- Any HUD string still showing a raw key?
-- Delivery still feel too fast / unclear?
-- Spawn camping still feel unfair?
-- CTF more fun with two than solo practice?
+Zombies win only if every player is dead. There is no lose-by-timer. After the clock hits 0 the banner says to finish the ones still here, including any that were waiting in line.
 
-Then compare with [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md). Façade / HUD chrome polish may land from a parallel designer pass — skip big art changes in this playtest.
+## If something is missing
 
-## Quick map of HUD
-
-| UI | Where |
-| --- | --- |
-| Campus missions | Left panel |
-| Mission waypoint | Red neon ball + label above next pad |
-| Package while carrying | Red `PKG` box on character |
-| CTF score / roster / timer | Top center |
-| Join / Leave / Rematch | Bottom right |
-| Paint HP (+ spawn protect) | Bottom left |
-| Hit marker | Center briefly on paint hit |
-| Language | Top right |
-
-## Related docs
-
-- [`STUDIO_SETUP.md`](STUDIO_SETUP.md) — accounts, Rojo, Team Create, publish path  
-- [`GREYBOX_BINDINGS.md`](GREYBOX_BINDINGS.md) — pad names Hub/CTF bind to  
-- [`GREYBOX.md`](GREYBOX.md) — campus layout / rebuild notes  
-- [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md) — MVP vs post-MVP  
+Output should contain `[Bears Bootcamp] Server ready — school defense` and `opening build`. If the map is empty, Play again so the server script runs. Do not publish to fix it.

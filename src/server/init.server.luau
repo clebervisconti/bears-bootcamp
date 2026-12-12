@@ -1,40 +1,88 @@
 --!strict
 --[[
-	Bears Bootcamp — server bootstrap.
-	Greybox campus first, then hub / CTF / teams / paintball (server-authoritative).
+	Bears Bootcamp server. The playable loop is the school night.
+	One join owner. CharacterAutoLoads stays off so a downed player is not respawned.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
-local GreyboxBuilder = require(script.Greybox.GreyboxBuilder)
+local CollisionGroups = require(script.Defense.CollisionGroups)
 local RemoteBootstrap = require(script.Remotes.RemoteBootstrap)
-local BindToGreybox = require(script.Greybox.BindToGreybox)
-local TeamService = require(script.Teams.TeamService)
-local PaintballService = require(script.Tools.PaintballService)
-local HubService = require(script.Hub.HubService)
-local CtfService = require(script.CTF.CtfService)
+local PlayerState = require(script.Defense.PlayerState)
+local CombatService = require(script.Defense.CombatService)
+local BuildService = require(script.Defense.BuildService)
+local WaveService = require(script.Defense.WaveService)
+local ZombieService = require(script.Defense.ZombieService)
+local RemoteActions = require(script.Defense.RemoteActions)
 
-print(string.format("[Bears Bootcamp] Server starting — %s", Config.ProductName))
+Players.CharacterAutoLoads = false
+pcall(function()
+	Workspace.PlayerCharacterDestroyBehavior = Enum.PlayerCharacterDestroyBehavior.Enabled
+end)
 
--- Playable greybox campus (stable Instance names for Hub / CTF hooks).
-GreyboxBuilder.build()
-
+CollisionGroups.init()
 RemoteBootstrap.init()
-BindToGreybox.init()
-TeamService.init()
-PaintballService.init()
-HubService.init()
-CtfService.init()
+PlayerState.bindCharacter(CombatService.onCharacter)
+ZombieService.init()
+BuildService.init()
 
--- Locale attribute sync from client toggle
+local admitted: { [Player]: boolean } = {}
+
+local function joinFixed(player: Player)
+	if admitted[player] then
+		return
+	end
+	admitted[player] = true
+	local started = WaveService.starterJoin()
+	PlayerState.onJoin(player, started)
+	if started then
+		PlayerState.markStarted(player)
+	end
+end
+
+Players.PlayerAdded:Connect(joinFixed)
+Players.PlayerRemoving:Connect(function(player)
+	if not admitted[player] then
+		return
+	end
+	admitted[player] = nil
+	RemoteActions.forget(player)
+	PlayerState.onLeave(player)
+end)
+
+WaveService.start()
+
+for _, player in Players:GetPlayers() do
+	task.spawn(joinFixed, player)
+end
+
+RemoteBootstrap.get(Remotes.DefenseAction).OnServerEvent:Connect(function(player, action, a, b)
+	RemoteActions.handle(player, action, a, b, false)
+end)
+
 RemoteBootstrap.get(Remotes.LocaleChanged).OnServerEvent:Connect(function(player, locale)
 	if locale == "pt" or locale == "en" then
 		player:SetAttribute("Locale", locale)
 	end
 end)
 
-print("[Bears Bootcamp] Server ready (Greybox / Hub / CTF / Teams / Paintball)")
+local api = Instance.new("BindableFunction")
+api.Name = "DefenseApi"
+api.Parent = ServerScriptService
+api.OnInvoke = function(action, player, a, b)
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then
+		player = Players:GetPlayers()[1]
+	end
+	if not player then
+		return "no-player"
+	end
+	return RemoteActions.handle(player, action, a, b, true)
+end
+
+print("[Bears Bootcamp] Server ready — school defense")
