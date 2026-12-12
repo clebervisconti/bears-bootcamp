@@ -265,11 +265,17 @@ function PaintballService.applyPaintHit(attacker: Player, target: Player, hitPos
 	if pos then
 		paintSplat(pos, Config.Colors.Paint)
 		RemoteBootstrap.get(Remotes.PaintballFx):FireAllClients({
+			kind = "hit",
 			position = pos,
 			attackerUserId = attacker.UserId,
 			targetUserId = target.UserId,
+			hpLeft = hp,
 		})
 	end
+
+	-- Attacker feedback (toast + hit marker via PaintballFx)
+	local toast = RemoteBootstrap.get(Remotes.CtfToast)
+	toast:FireClient(attacker, "PaintballHit", {})
 
 	print(string.format(
 		"[Paintball] %s hit %s for %d (hp=%d) — %s",
@@ -281,6 +287,7 @@ function PaintballService.applyPaintHit(attacker: Player, target: Player, hitPos
 	))
 
 	if hp <= 0 then
+		toast:FireClient(attacker, "PaintballTaggedEnemy", {})
 		PaintballService.tagOut(target)
 	end
 	return true

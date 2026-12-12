@@ -260,11 +260,35 @@ function HubClient.mount(locale: string)
 	getRemote(Remotes.HubMissionEvent).OnClientEvent:Connect(function(kind, payload)
 		if kind == "Completed" then
 			if objectiveLabel then
-				objectiveLabel.Text = t("MissionComplete")
+				objectiveLabel.Text = "★ " .. t("MissionComplete")
+				objectiveLabel.TextColor3 = HudTheme.Accent
+				objectiveLabel.Visible = true
+			end
+			if progressLabel and lastState and lastState.progression then
+				-- State refresh follows; flash complete copy first
+			end
+		elseif kind == "ObjectiveDone" then
+			if objectiveLabel then
+				objectiveLabel.Text = t("ObjectiveComplete")
+				objectiveLabel.TextColor3 = HudTheme.Text
 				objectiveLabel.Visible = true
 			end
 		elseif kind == "Carrying" then
-			if objectiveLabel then
+			-- Keep step line; append package note (avoid flicker overwrite)
+			if objectiveLabel and lastState and lastState.objectiveKey then
+				local step = lastState.objectiveIndex or 1
+				local total = lastState.objectiveCount or step
+				objectiveLabel.Text = string.format(
+					"%s %d/%d: %s · %s",
+					t("MissionStep"),
+					step,
+					total,
+					t(lastState.objectiveKey),
+					t("CarryingPackage")
+				)
+				objectiveLabel.TextColor3 = HudTheme.Text
+				objectiveLabel.Visible = true
+			elseif objectiveLabel then
 				objectiveLabel.Text = t("CarryingPackage")
 				objectiveLabel.Visible = true
 			end
@@ -279,6 +303,13 @@ function HubClient.mount(locale: string)
 					total,
 					t(payload.objectiveKey)
 				)
+				objectiveLabel.TextColor3 = HudTheme.Text
+				objectiveLabel.Visible = true
+			end
+		elseif kind == "Started" then
+			if objectiveLabel then
+				objectiveLabel.Text = t("MissionStart")
+				objectiveLabel.TextColor3 = HudTheme.Text
 				objectiveLabel.Visible = true
 			end
 		end

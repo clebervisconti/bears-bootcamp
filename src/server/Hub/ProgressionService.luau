@@ -92,7 +92,7 @@ function ProgressionService.awardMission(player: Player, _points: number)
 		player.Name,
 		missions,
 		tier,
-		points
+		_points
 	))
 end
 

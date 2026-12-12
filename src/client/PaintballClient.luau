@@ -85,10 +85,48 @@ function PaintballClient.mount()
 	end
 	player.CharacterAdded:Connect(hookCharacter)
 
+	-- Minimal hit-marker overlay (gameplay feel; designer may restyle chrome later)
+	local markerGui = Instance.new("ScreenGui")
+	markerGui.Name = "PaintballHitMarker"
+	markerGui.ResetOnSpawn = false
+	markerGui.IgnoreGuiInset = true
+	markerGui.Parent = player:WaitForChild("PlayerGui")
+	local marker = Instance.new("TextLabel")
+	marker.Name = "Marker"
+	marker.AnchorPoint = Vector2.new(0.5, 0.5)
+	marker.Position = UDim2.fromScale(0.5, 0.48)
+	marker.Size = UDim2.fromOffset(28, 28)
+	marker.BackgroundTransparency = 1
+	marker.Font = Enum.Font.GothamBold
+	marker.TextSize = 28
+	marker.TextColor3 = Config.Colors.Paint
+	marker.Text = "+"
+	marker.Visible = false
+	marker.Parent = markerGui
+
+	-- Sound placeholders (mute-safe; swap asset ids in Studio later)
+	local hitSound = Instance.new("Sound")
+	hitSound.Name = "HitPlaceholder"
+	hitSound.Volume = 0.35
+	hitSound.PlaybackSpeed = 1.15
+	hitSound.SoundId = "rbxasset://sounds/impact_water.mp3"
+	hitSound.Parent = markerGui
+
 	local fx = ReplicatedStorage:WaitForChild(Remotes.Folder):WaitForChild(Remotes.PaintballFx)
 	if fx:IsA("RemoteEvent") then
-		fx.OnClientEvent:Connect(function(_payload)
-			-- Server already spawns splat parts; reserved for local juice later.
+		fx.OnClientEvent:Connect(function(payload)
+			if typeof(payload) ~= "table" then
+				return
+			end
+			if payload.attackerUserId ~= player.UserId then
+				return
+			end
+			marker.Visible = true
+			hitSound:Play()
+			local secs = Config.Paintball.HitMarkerSeconds or 0.35
+			task.delay(secs, function()
+				marker.Visible = false
+			end)
 		end)
 	end
 

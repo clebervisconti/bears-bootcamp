@@ -136,6 +136,64 @@ local function broadcast()
 	RemoteBootstrap.get(Remotes.CtfState):FireAllClients(snapshot())
 end
 
+local function ensureFlagBillboard(part: BasePart, teamId: TeamId)
+	local existing = part:FindFirstChild("FlagClarity")
+	if existing then
+		existing:Destroy()
+	end
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "FlagClarity"
+	bb.Size = UDim2.fromOffset(160, 36)
+	bb.StudsOffset = Vector3.new(0, Config.CTF.FlagBillboardStuds, 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 220
+	bb.Parent = part
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 0.25
+	label.BackgroundColor3 = Config.Colors.SchoolBlack
+	label.TextColor3 = if teamId == "A" then Config.Colors.TeamA else Config.Colors.TeamB
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Text = if teamId == "A" then "FLAG A" else "FLAG B"
+	label.Parent = bb
+end
+
+local function setFlagClarityLabel(flag: FlagRuntime)
+	local bb = flag.part:FindFirstChild("FlagClarity")
+	local label = bb and bb:FindFirstChild("Label")
+	if not label or not label:IsA("TextLabel") then
+		return
+	end
+	local teamTag = if flag.teamId == "A" then "A" else "B"
+	if flag.state == "Home" then
+		label.Text = "FLAG " .. teamTag
+	elseif flag.state == "Carried" then
+		label.Text = "TAKEN " .. teamTag
+	else
+		label.Text = "DROP " .. teamTag
+	end
+end
+
+local function captureFanfare(position: Vector3, teamId: TeamId)
+	-- Lightweight placeholder VFX (designer may replace); gameplay hook for capture juice
+	local burst = Instance.new("Part")
+	burst.Name = "CaptureFanfare"
+	burst.Shape = Enum.PartType.Ball
+	burst.Size = Vector3.new(4, 4, 4)
+	burst.Anchored = true
+	burst.CanCollide = false
+	burst.Material = Enum.Material.Neon
+	burst.Color = if teamId == "A" then Config.Colors.TeamA else Config.Colors.TeamB
+	burst.Transparency = 0.2
+	burst.Position = position
+	burst.Parent = Workspace
+	task.delay(0.85, function()
+		burst:Destroy()
+	end)
+end
+
 local function ensureFlagPart(teamId: TeamId, flagName: string): FlagRuntime
 	local home = BindToGreybox.getFlagStandCFrame(teamId) or CFrame.new(0, 8, if teamId == "A" then 120 else -120)
 
@@ -146,10 +204,10 @@ local function ensureFlagPart(teamId: TeamId, flagName: string): FlagRuntime
 	else
 		part = Instance.new("Part")
 		part.Name = flagName
-		part.Size = Vector3.new(1.2, 4, 0.3)
+		part.Size = Vector3.new(1.4, 5, 0.35)
 		part.Anchored = true
 		part.CanCollide = false
-		part.Material = Enum.Material.SmoothPlastic
+		part.Material = Enum.Material.Neon
 		part.Color = if teamId == "A" then Config.Colors.TeamA else Config.Colors.TeamB
 		local campus = Workspace:FindFirstChild(Names.Root)
 		part.Parent = if campus then campus else Workspace
@@ -157,6 +215,7 @@ local function ensureFlagPart(teamId: TeamId, flagName: string): FlagRuntime
 
 	part.CFrame = home
 	part.Anchored = true
+	ensureFlagBillboard(part, teamId)
 
 	return {
 		teamId = teamId,
@@ -177,6 +236,7 @@ local function resetFlagsHome()
 		flag.part.CFrame = flag.homeCFrame
 		local campus = Workspace:FindFirstChild(Names.Root)
 		flag.part.Parent = if campus then campus else Workspace
+		setFlagClarityLabel(flag)
 	end
 end
 
@@ -209,6 +269,7 @@ local function dropFlagFromCarrier(userId: number)
 			if root and root:IsA("BasePart") then
 				flag.part.CFrame = CFrame.new(root.Position + Vector3.new(0, 2, 0))
 			end
+			setFlagClarityLabel(flag)
 			toastAll("CtfDrop", { teamId = flag.teamId })
 		end
 	end
@@ -220,6 +281,7 @@ local function returnFlag(flag: FlagRuntime)
 	flag.droppedAt = nil
 	flag.part.Anchored = true
 	flag.part.CFrame = flag.homeCFrame
+	setFlagClarityLabel(flag)
 	toastAll("CtfReturn", { teamId = flag.teamId })
 end
 
@@ -285,6 +347,7 @@ local function tryPickup(player: Player, flag: FlagRuntime)
 		flag.carrierUserId = player.UserId
 		flag.droppedAt = nil
 		attachFlagVisual(flag, player)
+		setFlagClarityLabel(flag)
 		toastAll("CtfPickup", { teamId = flag.teamId, carrier = player.Name })
 		toastPlayer(player, "CtfCarrying", {})
 		broadcast()
@@ -311,18 +374,22 @@ local function tryCapture(player: Player)
 		return
 	end
 
+	local capturePos = enemyFlag.part.Position
 	detachFlagVisual(enemyFlag)
 	enemyFlag.state = "Home"
 	enemyFlag.carrierUserId = nil
 	enemyFlag.part.CFrame = enemyFlag.homeCFrame
 	enemyFlag.part.Anchored = true
+	setFlagClarityLabel(enemyFlag)
 
 	if teamId == "A" then
 		scoreA += 1
 	else
 		scoreB += 1
 	end
+	captureFanfare(capturePos, teamId)
 	toastAll("CtfCapture", { teamId = teamId, scoreA = scoreA, scoreB = scoreB })
+	toastAll("CtfCaptureFanfare", { teamId = teamId })
 	print(string.format("[CTF] Capture by %s — A:%d B:%d", teamId, scoreA, scoreB))
 
 	if scoreA >= Config.CTF.ScoreToWin or scoreB >= Config.CTF.ScoreToWin then
@@ -453,6 +520,19 @@ function CtfService.beginActive()
 	broadcast()
 end
 
+local function returnPlayerToHub(player: Player)
+	PaintballService.stripBlaster(player)
+	setInCtf(player, false)
+	local hub = BindToGreybox.getHubSpawnCFrame()
+	local character = player.Character
+	if character and hub then
+		local hrp = character:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			hrp.CFrame = hub
+		end
+	end
+end
+
 function CtfService.resetToWaiting()
 	phase = "Waiting"
 	timeLeft = Config.CTF.RoundSeconds
@@ -461,22 +541,17 @@ function CtfService.resetToWaiting()
 	resetFlagsHome()
 	for _, player in Players:GetPlayers() do
 		if player:GetAttribute("InCtf") then
-			PaintballService.stripBlaster(player)
-			setInCtf(player, false)
-			local hub = BindToGreybox.getHubSpawnCFrame()
-			local character = player.Character
-			if character and hub then
-				local hrp = character:FindFirstChild("HumanoidRootPart")
-				if hrp and hrp:IsA("BasePart") then
-					hrp.CFrame = hub
-				end
-			end
+			returnPlayerToHub(player)
 		end
 	end
 	broadcast()
 end
 
 function CtfService.requestJoin(player: Player)
+	if phase == "Countdown" or phase == "Active" then
+		toastPlayer(player, "CtfMatchInProgress", {})
+		return
+	end
 	if phase ~= "Waiting" and phase ~= "RoundEnd" then
 		return
 	end
@@ -503,7 +578,12 @@ function CtfService.requestJoin(player: Player)
 	end
 	queued[player.UserId] = true
 	toastPlayer(player, "CtfQueued", {})
-	toastPlayer(player, "WaitingPlayers", {})
+	-- Honest solo messaging: no CTF bots — thin lobby is practice; real fun needs a friend
+	if #queuedPlayers() <= 1 then
+		toastPlayer(player, "CtfNeedFriend", {})
+	else
+		toastPlayer(player, "WaitingPlayers", {})
+	end
 	broadcast()
 	if phase == "Waiting" and canStart() then
 		CtfService.beginCountdown()
@@ -515,8 +595,9 @@ function CtfService.requestLeave(player: Player)
 	rematchVotes[player.UserId] = nil
 	if player:GetAttribute("InCtf") then
 		dropFlagFromCarrier(player.UserId)
-		PaintballService.stripBlaster(player)
-		setInCtf(player, false)
+		PaintballService.resetHealth(player)
+		returnPlayerToHub(player)
+		toastPlayer(player, "CtfReturnedHub", {})
 	end
 	broadcast()
 end

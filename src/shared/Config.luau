@@ -34,34 +34,39 @@ local Config = {
 	CTF = {
 		ScoreToWin = 3,
 		RoundSeconds = 600, -- longer sessions
-		CountdownSeconds = 5,
-		FlagReturnSeconds = 20,
-		RespawnSeconds = 5,
+		CountdownSeconds = 4,
+		FlagReturnSeconds = 18,
+		RespawnSeconds = 3.5, -- snappier re-entry for ~11yo action feel
 		-- Brief immunity after respawn so base camping is less oppressive
-		SpawnProtectionSeconds = 3,
-		FlagPickupRadius = 8,
-		CaptureRadius = 12,
+		SpawnProtectionSeconds = 4.5,
+		FlagPickupRadius = 10,
+		CaptureRadius = 14,
 		-- Studio / dad+son: allow thin lobbies; ideal party is 2–4 per side
+		-- No CTF bots in MVP — solo queue is practice / pad check; real fun needs a friend
 		AllowThinLobbyStart = true,
 		MinPlayersToStart = 1,
 		RematchVoteSeconds = 30,
+		FlagBillboardStuds = 6,
 	},
 
 	Paintball = {
 		ToolName = "PaintballBlaster",
 		MaxHealth = 100,
-		Damage = 25, -- paint tag HP chunks
-		FireRate = 0.35,
+		Damage = 25, -- paint tag HP chunks (4 hits)
+		FireRate = 0.28, -- snappier paint for action feel
 		Range = 120,
 		ProjectileSpeed = 180,
 		FriendlyFire = false,
-		PaintDuration = 2.5,
+		PaintDuration = 2.2,
+		HitMarkerSeconds = 0.35,
 	},
 
 	Hub = {
 		MissionSlots = 2, -- MVP: 1–2 short missions
 		-- Progression hook: missions completed → tier bumps (cosmetics later)
 		TierEveryMissions = 1,
+		-- Prevent instant multi-complete when pads overlap (e.g. welcome board inside courtyard)
+		ObjectiveCooldownSeconds = 1.4,
 	},
 
 	Greybox = {
