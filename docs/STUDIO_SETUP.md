@@ -53,6 +53,8 @@ Official: [Studio setup](https://create.roblox.com/docs/studio/setup) · [Kids a
 | Ongoing friends | Publish + **free private servers** |
 | Public under-16 discovery | All-ages / Kids+Select when ready |
 
+Full Cleber-facing publish guide (accounts, fees uncertainty, parent controls, checklist before Lorenzo + friends online): **[`ROBLOX_PUBLISH.md`](ROBLOX_PUBLISH.md)**.
+
 Keep maturity **Mild/Minimal**, use Roblox filtered chat, no in-game collection of real names/addresses.
 
 ## Campus reference & greybox
