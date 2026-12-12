@@ -33,9 +33,11 @@ Scripts stay under `src/` (synced by Rojo). Geometry is **runtime-built** under 
 ```
 
 - **School:** courtyard-facing (+Z) Leopoldina-inspired façade — white shell with door gap, dark glass band, black window grid + mullions, bold red geometric feature panel (not a logo), red parapet, red accent tower, east/west wings, upper storey + simple roof gardens. Lobby is a **playable hollow volume** (`School_MainBlock` = floor).
-- **Courtyard / mid fight:** pads between school and fields; black cover blocks for CTF fights.
-- **Courts:** blue play surfaces under translucent white covers with red posts (covered-quadra cue).
-- **Mission hub:** named volumes + `HubBind` attachments (unchanged bind names).
+- **Courtyard / mid fight:** pads with white/orange rings + bilingual world labels; black cover with white caps + red accents; playground stepping cylinders.
+- **Courts:** blue play surfaces with white lines + orange borders under translucent white covers (red posts + cover edge).
+- **CTF bases / flags:** team-colored base floors with white rings + chevrons; `FlagStand_*` pedestals keep binds; decorative pole/cloth beside live `Flag_A/B`.
+- **Mission hub:** named volumes + `HubBind` attachments (unchanged bind names); yellow beacons + world labels on slots; progression pad red diamond mark.
+- **Props (`Campus.Props`):** climbing frames, planters, awnings, benches — decorative only, not Hub/CTF binds.
 
 ## Stable Instance names
 
@@ -93,7 +95,11 @@ Scripts stay under `src/` (synced by Rojo). Geometry is **runtime-built** under 
 | `FlagAnchor` | Attachment on each stand (flag weld/spawn point) |
 | `Spawn_A_1..4` / `Spawn_B_1..4` | `SpawnLocation`s behind each flag (teams 2–4; CTF randomizes) |
 | `Cover_A_*` / `Cover_B_*` | Base cover |
-| `Cover_Mid_*` | Mid-map cover |
+| `Cover_Mid_*` | Mid-map cover (includes `Cover_Mid_Stone_*` play cylinders) |
+
+### Props (`Campus.Props`) — decorative only
+
+Climbing frames, planters, awnings, benches. **Do not bind Hub/CTF here.**
 
 ### Attributes
 

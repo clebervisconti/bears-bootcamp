@@ -19,6 +19,11 @@ local Config = {
 		TeamA = Color3.fromRGB(196, 30, 58), -- Red Bears
 		TeamB = Color3.fromRGB(40, 90, 180), -- Blue Bears
 		Paint = Color3.fromRGB(255, 105, 180), -- bright kid-safe paint
+		-- Fun battlefield accents (playground vibe; not school trademarks)
+		PlayOrange = Color3.fromRGB(232, 118, 40),
+		CourtBlue = Color3.fromRGB(48, 118, 186),
+		MissionGlow = Color3.fromRGB(255, 214, 70),
+		HubPad = Color3.fromRGB(236, 236, 240),
 	},
 
 	Teams = {

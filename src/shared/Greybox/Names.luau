@@ -19,6 +19,7 @@ local Names = {
 		Spawns = "Spawns",
 		BaseA = "Base_A",
 		BaseB = "Base_B",
+		Props = "Props", -- decorative only; Hub/CTF do not bind here
 	},
 
 	Ground = {

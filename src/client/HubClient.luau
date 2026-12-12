@@ -1,6 +1,7 @@
 --!strict
 --[[
 	Hub UI — mission picker + objective / progression (PT/EN).
+	Layout tuned for ~11-year-old readability: big buttons, clear steps.
 ]]
 
 local Players = game:GetService("Players")
@@ -11,12 +12,14 @@ local MissionTypes = require(Shared:WaitForChild("Hub"):WaitForChild("MissionTyp
 local i18n = require(Shared:WaitForChild("i18n"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local HudTheme = require(script.Parent.Hud.HudTheme)
+local HudHelpers = require(script.Parent.Hud.HudHelpers)
 local LocaleController = require(script.Parent.LocaleController)
 
 local HubClient = {}
 
 local player = Players.LocalPlayer
 local rootFrame: Frame? = nil
+local titleLabel: TextLabel? = nil
 local welcomeLabel: TextLabel? = nil
 local hintLabel: TextLabel? = nil
 local progressLabel: TextLabel? = nil
@@ -38,6 +41,9 @@ local function getRemote(name: string): RemoteEvent
 end
 
 local function refresh()
+	if titleLabel then
+		titleLabel.Text = t("ModeHub")
+	end
 	if welcomeLabel then
 		welcomeLabel.Text = t("HubWelcome")
 	end
@@ -46,14 +52,14 @@ local function refresh()
 	end
 	if progressLabel and lastState and lastState.progression then
 		progressLabel.Text = string.format(
-			"%s: %d · %s: %d",
+			"%s %d   ·   %s %d",
 			t("MissionsDone"),
 			lastState.progression.missionsCompleted or 0,
 			t("ProgressionTier"),
 			lastState.progression.campusTier or 0
 		)
 	elseif progressLabel then
-		progressLabel.Text = string.format("%s: 0 · %s: 0", t("MissionsDone"), t("ProgressionTier"))
+		progressLabel.Text = string.format("%s 0   ·   %s 0", t("MissionsDone"), t("ProgressionTier"))
 	end
 
 	local activeId = lastState and lastState.activeMissionId
@@ -74,7 +80,7 @@ local function refresh()
 			local total = lastState.objectiveCount or step
 			local carryingNote = if lastState.carrying then (" · " .. t("CarryingPackage")) else ""
 			objectiveLabel.Text = string.format(
-				"%s %d/%d: %s%s",
+				"%s %d/%d\n%s%s",
 				t("MissionStep"),
 				step,
 				total,
@@ -108,42 +114,46 @@ function HubClient.mount(locale: string)
 	screen.Name = "HubHud"
 	screen.ResetOnSpawn = false
 	screen.IgnoreGuiInset = true
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screen.Parent = player:WaitForChild("PlayerGui")
 
 	local panel = Instance.new("Frame")
 	panel.Name = "HubPanel"
 	panel.Position = UDim2.fromOffset(16, 12)
-	panel.Size = UDim2.fromOffset(300, 280)
+	panel.Size = UDim2.fromOffset(320, 300)
 	panel.BackgroundColor3 = HudTheme.Panel
-	panel.BackgroundTransparency = 0.12
+	panel.BackgroundTransparency = 0.08
 	panel.BorderSizePixel = 0
 	panel.Parent = screen
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = panel
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = HudTheme.Stroke
-	stroke.Thickness = 1
-	stroke.Parent = panel
+	HudHelpers.corner(panel)
+	HudHelpers.stroke(panel, HudTheme.Stroke, 2)
+	-- Red accent bar (school cue)
+	local accent = Instance.new("Frame")
+	accent.Name = "AccentBar"
+	accent.Size = UDim2.new(1, 0, 0, 5)
+	accent.BackgroundColor3 = HudTheme.Accent
+	accent.BorderSizePixel = 0
+	accent.Parent = panel
 	rootFrame = panel
 
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, -16, 0, 22)
-	title.Position = UDim2.fromOffset(8, 8)
-	title.Font = Enum.Font.GothamBold
-	title.TextSize = 16
+	title.Size = UDim2.new(1, -20, 0, 26)
+	title.Position = UDim2.fromOffset(10, 12)
+	title.Font = HudTheme.FontTitle
+	title.TextSize = HudTheme.TitleSize
 	title.TextColor3 = HudTheme.Accent
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Text = t("ModeHub")
 	title.Parent = panel
+	titleLabel = title
 
 	local welcome = Instance.new("TextLabel")
 	welcome.BackgroundTransparency = 1
-	welcome.Size = UDim2.new(1, -16, 0, 36)
-	welcome.Position = UDim2.fromOffset(8, 30)
-	welcome.Font = Enum.Font.Gotham
-	welcome.TextSize = 13
+	welcome.Size = UDim2.new(1, -20, 0, 40)
+	welcome.Position = UDim2.fromOffset(10, 40)
+	welcome.Font = HudTheme.FontBody
+	welcome.TextSize = HudTheme.BodySize
 	welcome.TextColor3 = HudTheme.Text
 	welcome.TextWrapped = true
 	welcome.TextXAlignment = Enum.TextXAlignment.Left
@@ -154,10 +164,10 @@ function HubClient.mount(locale: string)
 
 	local hint = Instance.new("TextLabel")
 	hint.BackgroundTransparency = 1
-	hint.Size = UDim2.new(1, -16, 0, 18)
-	hint.Position = UDim2.fromOffset(8, 66)
-	hint.Font = Enum.Font.Gotham
-	hint.TextSize = 11
+	hint.Size = UDim2.new(1, -20, 0, 20)
+	hint.Position = UDim2.fromOffset(10, 82)
+	hint.Font = HudTheme.FontSmall
+	hint.TextSize = HudTheme.SmallSize
 	hint.TextColor3 = HudTheme.Muted
 	hint.TextXAlignment = Enum.TextXAlignment.Left
 	hint.Text = t("HubHint")
@@ -166,10 +176,10 @@ function HubClient.mount(locale: string)
 
 	local progress = Instance.new("TextLabel")
 	progress.BackgroundTransparency = 1
-	progress.Size = UDim2.new(1, -16, 0, 18)
-	progress.Position = UDim2.fromOffset(8, 86)
-	progress.Font = Enum.Font.Gotham
-	progress.TextSize = 12
+	progress.Size = UDim2.new(1, -20, 0, 20)
+	progress.Position = UDim2.fromOffset(10, 104)
+	progress.Font = HudTheme.FontBody
+	progress.TextSize = HudTheme.SmallSize
 	progress.TextColor3 = HudTheme.Muted
 	progress.TextXAlignment = Enum.TextXAlignment.Left
 	progress.Text = ""
@@ -178,10 +188,10 @@ function HubClient.mount(locale: string)
 
 	local desc = Instance.new("TextLabel")
 	desc.BackgroundTransparency = 1
-	desc.Size = UDim2.new(1, -16, 0, 32)
-	desc.Position = UDim2.fromOffset(8, 106)
-	desc.Font = Enum.Font.Gotham
-	desc.TextSize = 12
+	desc.Size = UDim2.new(1, -20, 0, 34)
+	desc.Position = UDim2.fromOffset(10, 126)
+	desc.Font = HudTheme.FontSmall
+	desc.TextSize = HudTheme.SmallSize
 	desc.TextColor3 = HudTheme.Muted
 	desc.TextWrapped = true
 	desc.TextXAlignment = Enum.TextXAlignment.Left
@@ -191,57 +201,62 @@ function HubClient.mount(locale: string)
 	descLabel = desc
 
 	local objective = Instance.new("TextLabel")
-	objective.BackgroundTransparency = 1
-	objective.Size = UDim2.new(1, -16, 0, 44)
-	objective.Position = UDim2.fromOffset(8, 140)
-	objective.Font = Enum.Font.GothamBold
-	objective.TextSize = 13
+	objective.BackgroundColor3 = HudTheme.PanelSoft
+	objective.BackgroundTransparency = 0.15
+	objective.Size = UDim2.new(1, -20, 0, 56)
+	objective.Position = UDim2.fromOffset(10, 162)
+	objective.Font = HudTheme.FontTitle
+	objective.TextSize = HudTheme.BodySize
 	objective.TextColor3 = HudTheme.Text
 	objective.TextWrapped = true
 	objective.TextXAlignment = Enum.TextXAlignment.Left
-	objective.TextYAlignment = Enum.TextYAlignment.Top
+	objective.TextYAlignment = Enum.TextYAlignment.Center
 	objective.Visible = false
 	objective.Parent = panel
+	HudHelpers.corner(objective, 8)
+	HudHelpers.stroke(objective, HudTheme.Warn, 1.5)
+	local objPad = Instance.new("UIPadding")
+	objPad.PaddingLeft = UDim.new(0, 10)
+	objPad.PaddingRight = UDim.new(0, 10)
+	objPad.Parent = objective
 	objectiveLabel = objective
 
-	local listY = 188
+	local listY = 228
 	for i, mission in MissionTypes.Catalog do
 		local btn = Instance.new("TextButton")
 		btn.Name = "Mission_" .. mission.id
 		btn:SetAttribute("MissionId", mission.id)
-		btn.Size = UDim2.new(1, -16, 0, 32)
-		btn.Position = UDim2.fromOffset(8, listY + (i - 1) * 36)
+		btn.Size = UDim2.new(1, -20, 0, 40)
+		btn.Position = UDim2.fromOffset(10, listY + (i - 1) * 46)
 		btn.BackgroundColor3 = HudTheme.Accent
-		btn.Font = Enum.Font.GothamBold
-		btn.TextSize = 13
+		btn.Font = HudTheme.FontTitle
+		btn.TextSize = HudTheme.ButtonSize
 		btn.TextColor3 = HudTheme.Text
 		btn.Text = t(mission.titleKey)
+		btn.AutoButtonColor = true
 		btn.Parent = panel
-		local btnCorner = Instance.new("UICorner")
-		btnCorner.CornerRadius = UDim.new(0, 6)
-		btnCorner.Parent = btn
+		HudHelpers.corner(btn, HudTheme.ButtonCorner)
+		HudHelpers.stroke(btn, HudTheme.Stroke, 1)
 		btn.MouseButton1Click:Connect(function()
 			getRemote(Remotes.HubStartMission):FireServer(mission.id)
 		end)
 		table.insert(missionButtons, btn)
 	end
 
-	panel.Size = UDim2.fromOffset(300, listY + #MissionTypes.Catalog * 36 + 48)
+	panel.Size = UDim2.fromOffset(320, listY + #MissionTypes.Catalog * 46 + 56)
 
 	local cancel = Instance.new("TextButton")
 	cancel.Name = "Cancel"
-	cancel.Size = UDim2.new(1, -16, 0, 30)
-	cancel.Position = UDim2.new(0, 8, 1, -38)
+	cancel.Size = UDim2.new(1, -20, 0, 36)
+	cancel.Position = UDim2.new(0, 10, 1, -46)
 	cancel.BackgroundColor3 = HudTheme.Stroke
-	cancel.Font = Enum.Font.Gotham
-	cancel.TextSize = 13
+	cancel.Font = HudTheme.FontBody
+	cancel.TextSize = HudTheme.BodySize
 	cancel.TextColor3 = HudTheme.Text
 	cancel.Text = t("MissionCancel")
 	cancel.Visible = false
 	cancel.Parent = panel
-	local cancelCorner = Instance.new("UICorner")
-	cancelCorner.CornerRadius = UDim.new(0, 6)
-	cancelCorner.Parent = cancel
+	HudHelpers.corner(cancel, HudTheme.ButtonCorner)
 	cancel.MouseButton1Click:Connect(function()
 		getRemote(Remotes.HubCancelMission):FireServer()
 	end)
@@ -260,12 +275,9 @@ function HubClient.mount(locale: string)
 	getRemote(Remotes.HubMissionEvent).OnClientEvent:Connect(function(kind, payload)
 		if kind == "Completed" then
 			if objectiveLabel then
-				objectiveLabel.Text = "★ " .. t("MissionComplete")
-				objectiveLabel.TextColor3 = HudTheme.Accent
+				objectiveLabel.Text = t("MissionComplete")
+				objectiveLabel.TextColor3 = HudTheme.Success
 				objectiveLabel.Visible = true
-			end
-			if progressLabel and lastState and lastState.progression then
-				-- State refresh follows; flash complete copy first
 			end
 		elseif kind == "ObjectiveDone" then
 			if objectiveLabel then
@@ -279,30 +291,38 @@ function HubClient.mount(locale: string)
 				local step = lastState.objectiveIndex or 1
 				local total = lastState.objectiveCount or step
 				objectiveLabel.Text = string.format(
-					"%s %d/%d: %s · %s",
+					"%s %d/%d\n%s · %s",
 					t("MissionStep"),
 					step,
 					total,
 					t(lastState.objectiveKey),
 					t("CarryingPackage")
 				)
-				objectiveLabel.TextColor3 = HudTheme.Text
+				objectiveLabel.TextColor3 = HudTheme.Warn
 				objectiveLabel.Visible = true
 			elseif objectiveLabel then
 				objectiveLabel.Text = t("CarryingPackage")
+				objectiveLabel.TextColor3 = HudTheme.Warn
 				objectiveLabel.Visible = true
 			end
 		elseif kind == "Objective" and typeof(payload) == "table" and payload.objectiveKey then
 			if objectiveLabel then
 				local step = payload.objectiveIndex or 1
 				local total = payload.objectiveCount or step
+				objectiveLabel.TextColor3 = HudTheme.Text
 				objectiveLabel.Text = string.format(
-					"%s %d/%d: %s",
+					"%s %d/%d\n%s",
 					t("MissionStep"),
 					step,
 					total,
 					t(payload.objectiveKey)
 				)
+				objectiveLabel.TextColor3 = HudTheme.Text
+				objectiveLabel.Visible = true
+			end
+		elseif kind == "Started" then
+			if objectiveLabel then
+				objectiveLabel.Text = t("MissionStart")
 				objectiveLabel.TextColor3 = HudTheme.Text
 				objectiveLabel.Visible = true
 			end
@@ -322,9 +342,6 @@ function HubClient.mount(locale: string)
 	end)
 
 	LocaleController.onChanged(function()
-		if title then
-			title.Text = t("ModeHub")
-		end
 		refresh()
 	end)
 
