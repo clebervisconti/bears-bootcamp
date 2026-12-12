@@ -30,7 +30,7 @@ Greybox massing cues: [mbap-ampliacao.netlify.app](https://mbap-ampliacao.netlif
 
 1. **More missions** + longer progression / unlocks  
 2. **Matchmaking & party** size tuning (fill 2–4, strangers OK)  
-3. **Façade likeness** polish (Leopoldina cues; photos stay private reference)  
+3. **Façade likeness** — greybox courtyard shell shipped; optional mesh / detail polish next (photos stay private reference)  
 4. **Free cosmetics / seasons** — no pay-to-win in early roadmap  
 5. Optional **second competitive modes** only after CTF is sticky  
 

@@ -27,13 +27,20 @@ local Names = {
 	},
 
 	School = {
-		MainBlock = "School_MainBlock",
+		MainBlock = "School_MainBlock", -- footprint / lobby floor (playable interior)
 		UpperFloor = "School_UpperFloor",
 		WingEast = "School_WingEast",
 		WingWest = "School_WingWest",
-		Entrance = "School_Entrance",
+		Entrance = "School_Entrance", -- canopy; Hub mission touch pad
 		AccentTower = "School_AccentTower",
-		WindowStrip = "School_WindowStrip", -- suffix _1..n
+		WindowStrip = "School_WindowStrip", -- suffix _1..n (horizontal)
+		-- Façade likeness (decorative; Hub/CTF do not bind these)
+		FacadeWall = "School_FacadeWall", -- courtyard-facing white shell
+		FacadeGlass = "School_FacadeGlass", -- ground-floor dark glass band
+		FeaturePanel = "School_FeaturePanel", -- bold red geometric accent (not a logo)
+		RoofParapet = "School_RoofParapet",
+		RoofGarden = "School_RoofGarden", -- suffix _1..n
+		Mullion = "School_Mullion", -- suffix _1..n vertical window bars
 	},
 
 	Court = {
