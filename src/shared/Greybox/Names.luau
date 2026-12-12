@@ -2,7 +2,7 @@
 --[[
 	Stable Workspace instance names for the greybox campus.
 	Hub / CTF / Paintball workers should bind to these — do not rename casually.
-	See docs/GREYBOX.md.
+	See docs/GREYBOX.md (map) and docs/GREYBOX_BINDINGS.md (gameplay binds).
 ]]
 
 local Names = {
@@ -63,6 +63,11 @@ local Names = {
 		FlagAnchor = "FlagAnchor", -- Attachment on each stand
 		BaseFloorA = "Base_A_Floor",
 		BaseFloorB = "Base_B_Floor",
+		FlagA = "Flag_A",
+		FlagB = "Flag_B",
+		-- Gameplay-only pads (created by BindToGreybox if campus map omits them)
+		QueuePad = "CtfQueuePad",
+		RematchPad = "RematchPad",
 	},
 
 	Spawns = {
