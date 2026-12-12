@@ -21,6 +21,7 @@ local PaintballService = {}
 local lastFire: { [number]: number } = {}
 local health: { [number]: number } = {}
 local taggedUntil: { [number]: number } = {}
+local spawnProtectedUntil: { [number]: number } = {}
 local toolTemplate: Tool? = nil
 
 -- Optional hook so CTF can drop flags on tag-out
@@ -41,6 +42,7 @@ local function pushStatus(player: Player)
 		hp = health[player.UserId] or Config.Paintball.MaxHealth,
 		maxHp = Config.Paintball.MaxHealth,
 		tagged = PaintballService.isTagged(player),
+		spawnProtected = PaintballService.isSpawnProtected(player),
 	})
 end
 
@@ -133,8 +135,37 @@ function PaintballService.isTagged(player: Player): boolean
 	return os.clock() < untilTime
 end
 
+function PaintballService.isSpawnProtected(player: Player): boolean
+	local untilTime = spawnProtectedUntil[player.UserId]
+	if not untilTime then
+		return false
+	end
+	return os.clock() < untilTime
+end
+
+function PaintballService.grantSpawnProtection(player: Player)
+	local seconds = Config.CTF.SpawnProtectionSeconds
+	if seconds <= 0 then
+		spawnProtectedUntil[player.UserId] = nil
+		return
+	end
+	spawnProtectedUntil[player.UserId] = os.clock() + seconds
+	local toast = RemoteBootstrap.get(Remotes.CtfToast)
+	toast:FireClient(player, "SpawnProtected", {})
+	pushStatus(player)
+	task.delay(seconds, function()
+		if player.Parent and not PaintballService.isSpawnProtected(player) then
+			pushStatus(player)
+		end
+	end)
+end
+
 function PaintballService.canFire(player: Player): boolean
 	if PaintballService.isTagged(player) then
+		return false
+	end
+	-- Spawn protection blocks outgoing shots so camping the nest is less rewarding
+	if PaintballService.isSpawnProtected(player) then
 		return false
 	end
 	if isCtfCombatActive and not isCtfCombatActive() then
@@ -178,6 +209,7 @@ local function respawnPlayer(player: Player)
 			root.CFrame = cf
 		end
 		PaintballService.giveBlaster(player)
+		PaintballService.grantSpawnProtection(player)
 		pushStatus(player)
 	end)
 end
@@ -204,6 +236,9 @@ function PaintballService.applyPaintHit(attacker: Player, target: Player, hitPos
 		return false
 	end
 	if PaintballService.isTagged(attacker) or PaintballService.isTagged(target) then
+		return false
+	end
+	if PaintballService.isSpawnProtected(target) then
 		return false
 	end
 	if not Config.Paintball.FriendlyFire then
@@ -319,6 +354,7 @@ function PaintballService.init()
 		lastFire[player.UserId] = nil
 		health[player.UserId] = nil
 		taggedUntil[player.UserId] = nil
+		spawnProtectedUntil[player.UserId] = nil
 	end)
 
 	for _, player in Players:GetPlayers() do

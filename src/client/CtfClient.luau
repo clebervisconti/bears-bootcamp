@@ -19,6 +19,7 @@ local player = Players.LocalPlayer
 local gui: ScreenGui? = nil
 local scoreLabel: TextLabel? = nil
 local phaseLabel: TextLabel? = nil
+local rosterLabel: TextLabel? = nil
 local toastLabel: TextLabel? = nil
 local joinBtn: TextButton? = nil
 local rematchBtn: TextButton? = nil
@@ -48,8 +49,12 @@ local function refreshCopy()
 			phaseText = t("CtfRoundEnd")
 		elseif queued then
 			phaseText = t("CtfQueued")
+		else
+			phaseText = t("WaitingPlayers")
 		end
 		phaseLabel.Text = phaseText
+	elseif phaseLabel then
+		phaseLabel.Text = t("WaitingPlayers")
 	end
 	if scoreLabel and lastSnapshot then
 		scoreLabel.Text = string.format(
@@ -59,6 +64,21 @@ local function refreshCopy()
 			lastSnapshot.scoreA or 0,
 			lastSnapshot.scoreB or 0,
 			t("TeamBlue")
+		)
+	end
+	if rosterLabel then
+		local maxP = (lastSnapshot and lastSnapshot.maxPerTeam) or Config.Teams.MaxPlayersPerTeam
+		local a = (lastSnapshot and lastSnapshot.teamCountA) or 0
+		local b = (lastSnapshot and lastSnapshot.teamCountB) or 0
+		rosterLabel.Text = string.format(
+			"%s  %s %d/%d · %s %d/%d",
+			t("TeamRoster"),
+			t("TeamRed"),
+			a,
+			maxP,
+			t("TeamBlue"),
+			b,
+			maxP
 		)
 	end
 	if joinBtn then
@@ -104,7 +124,7 @@ function CtfClient.mount(locale: string)
 	panel.Name = "ScorePanel"
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	panel.Position = UDim2.new(0.5, 0, 0, 12)
-	panel.Size = UDim2.fromOffset(420, 72)
+	panel.Size = UDim2.fromOffset(460, 92)
 	panel.BackgroundColor3 = HudTheme.Panel
 	panel.BackgroundTransparency = 0.15
 	panel.BorderSizePixel = 0
@@ -133,20 +153,40 @@ function CtfClient.mount(locale: string)
 	local phase = Instance.new("TextLabel")
 	phase.Name = "Phase"
 	phase.BackgroundTransparency = 1
-	phase.Size = UDim2.new(1, -16, 0, 24)
-	phase.Position = UDim2.fromOffset(8, 38)
+	phase.Size = UDim2.new(1, -16, 0, 22)
+	phase.Position = UDim2.fromOffset(8, 36)
 	phase.Font = Enum.Font.Gotham
-	phase.TextSize = 14
+	phase.TextSize = 13
 	phase.TextColor3 = HudTheme.Muted
-	phase.Text = t("CtfWaiting")
+	phase.Text = t("WaitingPlayers")
 	phase.TextXAlignment = Enum.TextXAlignment.Center
 	phase.Parent = panel
 	phaseLabel = phase
 
+	local roster = Instance.new("TextLabel")
+	roster.Name = "Roster"
+	roster.BackgroundTransparency = 1
+	roster.Size = UDim2.new(1, -16, 0, 22)
+	roster.Position = UDim2.fromOffset(8, 60)
+	roster.Font = Enum.Font.GothamBold
+	roster.TextSize = 13
+	roster.TextColor3 = HudTheme.Text
+	roster.Text = string.format(
+		"%s  %s 0/%d · %s 0/%d",
+		t("TeamRoster"),
+		t("TeamRed"),
+		Config.Teams.MaxPlayersPerTeam,
+		t("TeamBlue"),
+		Config.Teams.MaxPlayersPerTeam
+	)
+	roster.TextXAlignment = Enum.TextXAlignment.Center
+	roster.Parent = panel
+	rosterLabel = roster
+
 	local toast = Instance.new("TextLabel")
 	toast.Name = "Toast"
 	toast.AnchorPoint = Vector2.new(0.5, 0)
-	toast.Position = UDim2.new(0.5, 0, 0, 96)
+	toast.Position = UDim2.new(0.5, 0, 0, 116)
 	toast.Size = UDim2.fromOffset(360, 36)
 	toast.BackgroundColor3 = HudTheme.Accent
 	toast.BackgroundTransparency = 0.2
@@ -249,10 +289,14 @@ function CtfClient.mount(locale: string)
 	getRemote(Remotes.PaintballStatus).OnClientEvent:Connect(function(status)
 		if hpLabel and typeof(status) == "table" then
 			local hpVal = status.hp or Config.Paintball.MaxHealth
-			hpLabel.Text = string.format("%s %d", t("PaintballHp"), hpVal)
-			if status.tagged then
+			if status.spawnProtected then
+				hpLabel.Text = string.format("%s %d · %s", t("PaintballHp"), hpVal, t("SpawnProtected"))
+				hpLabel.TextColor3 = HudTheme.Blue
+			elseif status.tagged then
+				hpLabel.Text = string.format("%s %d", t("PaintballHp"), hpVal)
 				hpLabel.TextColor3 = HudTheme.Accent
 			else
+				hpLabel.Text = string.format("%s %d", t("PaintballHp"), hpVal)
 				hpLabel.TextColor3 = HudTheme.Text
 			end
 		end

@@ -91,7 +91,7 @@ Scripts stay under `src/` (synced by Rojo). Geometry is **runtime-built** under 
 | `Base_A_Floor` / `Base_B_Floor` | Colored base pads |
 | `FlagStand_A` / `FlagStand_B` | Flag home placeholders |
 | `FlagAnchor` | Attachment on each stand (flag weld/spawn point) |
-| `Spawn_A_1..4` / `Spawn_B_1..4` | `SpawnLocation`s (teams 2–4) |
+| `Spawn_A_1..4` / `Spawn_B_1..4` | `SpawnLocation`s behind each flag (teams 2–4; CTF randomizes) |
 | `Cover_A_*` / `Cover_B_*` | Base cover |
 | `Cover_Mid_*` | Mid-map cover |
 

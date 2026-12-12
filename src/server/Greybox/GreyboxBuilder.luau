@@ -606,20 +606,24 @@ local function buildCourtAndBase(
 	local anchor = bindAttachment(stand, Names.CTF.FlagAnchor, CFrame.new(0, LAYOUT.FlagStand.Y / 2 + 1, 0))
 	anchor:SetAttribute(Names.Attributes.TeamId, teamId)
 
-	-- Spawns around the stand (4 per team — matches Config Teams max)
+	-- Spawns behind the flag (toward map edge) — reduces base camping vs mid approach
+	local back = if teamId == "A" then 22 else -22
 	local spawnOffsets = {
-		Vector3.new(-14, 3, 0),
-		Vector3.new(14, 3, 0),
-		Vector3.new(-8, 3, if teamId == "A" then 12 else -12),
-		Vector3.new(8, 3, if teamId == "A" then 12 else -12),
+		Vector3.new(-22, 3, back),
+		Vector3.new(22, 3, back),
+		Vector3.new(-28, 3, if teamId == "A" then 12 else -12),
+		Vector3.new(28, 3, if teamId == "A" then 12 else -12),
 	}
 	local spawnsFolder = folder(base, Names.Folders.Spawns)
+	local flagZ = centerZ + (if teamId == "A" then 52 else -52)
 	for i, offset in spawnOffsets do
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Name = spawnPrefix .. tostring(i)
 		spawn.Anchored = true
 		spawn.Size = Vector3.new(6, 1, 6)
-		spawn.CFrame = CFrame.new(offset + Vector3.new(0, y, centerZ + (if teamId == "A" then 52 else -52)))
+		local spawnPos = Vector3.new(offset.X, y + offset.Y, flagZ + offset.Z)
+		-- Face midfield so respawns leave the nest instead of staring at the flag
+		spawn.CFrame = CFrame.lookAt(spawnPos, Vector3.new(0, spawnPos.Y, 0))
 		spawn.Color = if teamId == "A" then Colors.TeamA else Colors.TeamB
 		spawn.Material = Enum.Material.Neon
 		spawn.Duration = 0

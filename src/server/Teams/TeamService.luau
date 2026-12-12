@@ -135,4 +135,48 @@ function TeamService.getPlayersOnTeam(teamId: TeamId): { Player }
 	return list
 end
 
+--[[
+	Rebalance a list of queued players into A/B with a hard max of 4 per side.
+	Returns false if the queue cannot fit (both sides full).
+]]
+function TeamService.rebalancePlayers(players: { Player }): boolean
+	local maxP = TeamConfig.getMaxPerTeam()
+	if #players > maxP * 2 then
+		return false
+	end
+	-- Clear then alternate so dad+son / 2–4 parties land on opposite sides first
+	for _, player in players do
+		assignment[player.UserId] = nil
+	end
+	local countA = 0
+	local countB = 0
+	for i, player in players do
+		local pick: TeamId
+		if countA < maxP and (countA <= countB or countB >= maxP) then
+			pick = "A"
+		elseif countB < maxP then
+			pick = "B"
+		else
+			pick = if (i % 2 == 1) then "A" else "B"
+		end
+		if pick == "A" then
+			countA += 1
+		else
+			countB += 1
+		end
+		TeamService.setTeam(player, pick)
+	end
+	return true
+end
+
+function TeamService.countQueuedOnTeam(players: { Player }, teamId: TeamId): number
+	local n = 0
+	for _, player in players do
+		if TeamService.getTeam(player) == teamId then
+			n += 1
+		end
+	end
+	return n
+end
+
 return TeamService
