@@ -63,8 +63,19 @@ Likeness cues (massing + red/white/black): see [`REFERENCE.md`](REFERENCE.md).
 - **Inspired branding only** for public release — no official logos/trademarks  
 - Team A ≈ red bears · Team B ≈ blue bears (CTF readability)
 
+## Playtest gameplay MVP (Hub + CTF)
+
+1. `rojo serve` + Connect in Studio.  
+2. **Play Solo** — server creates `Workspace.Greybox` test pads if the campus map is not present yet.  
+3. **Hub:** left panel → start **Welcome tour** or **Courtyard delivery**; walk onto glowing labeled pads; watch Missions/Tier on the leaderboard.  
+4. **CTF:** click **Join CTF** (or touch `CtfQueuePad`) → countdown → paintball blaster in backpack; steal the enemy flag, return to your base while your flag is home.  
+5. Toggle **PT/EN** with the top-right language button.  
+6. After round end, **Rematch** button or `RematchPad`.  
+
+Named pad list: [`GREYBOX_BINDINGS.md`](GREYBOX_BINDINGS.md).
+
 ## Next after sync works
 
 1. **Play** once with Rojo connected — greybox builds from [`GREYBOX.md`](GREYBOX.md) / [`REFERENCE.md`](REFERENCE.md).  
-2. Hook remotes to Hub / CTF / Paintball stubs using the stable names in `GREYBOX.md`.  
-3. Follow [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md) for MVP scope.
+2. Playtest Hub missions + CTF using the steps above (`GREYBOX_BINDINGS.md` for pad names).  
+3. Follow [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md) for remaining MVP / post-MVP scope.

@@ -6,19 +6,21 @@ Tone: kid-safe **action** · Sessions: **longer** with progression · Solo or fr
 
 Visual identity: campus inspired by Maple Bear **Alto de Pinheiros (Leopoldina)** — **red / white / black** details; recognizable, not photoreal. Public branding stays “inspired by” unless trademark permission exists.
 
-Greybox massing cues: [mbap-ampliacao.netlify.app](https://mbap-ampliacao.netlify.app) · builder notes in [`REFERENCE.md`](REFERENCE.md).
+Greybox massing cues: [mbap-ampliacao.netlify.app](https://mbap-ampliacao.netlify.app) · builder notes in [`REFERENCE.md`](REFERENCE.md) · named pads in [`GREYBOX_BINDINGS.md`](GREYBOX_BINDINGS.md).
 
 ---
 
 ## MVP (ship first)
 
-| Slice | Goal |
-| --- | --- |
-| Open-source scaffold | Rojo/Luau repo, MIT, bilingual stubs, Studio setup docs |
-| Greybox campus | School centerpiece + CTF bases + mission hubs + cover |
-| Hub missions | **One** short solo/co-op school roleplay mission + progression hook |
-| CTF loop | Public-ready playtests: teams 2–4, paintball-style tools, flags, score, longer rounds; **server-authoritative** |
-| Safety | Mild/Minimal content, platform chat, no personal-data prompts; Early Testers → All-ages path documented |
+| Slice | Goal | Status |
+| --- | --- | --- |
+| Open-source scaffold | Rojo/Luau repo, MIT, bilingual stubs, Studio setup docs | [x] Shipped |
+| Greybox campus | School centerpiece + CTF bases + mission hubs + cover | [ ] Parallel map worker (`Names.luau` aligned; `BindToGreybox` + test-pad fallback) |
+| Hub missions | **1–2** short solo/co-op school roleplay missions + progression hook | [x] Shipped — `welcome_tour` + `courtyard_delivery`, Missions/Tier leaderstats |
+| CTF loop | Teams 2–4, paintball tools, flags, score, longer rounds; **server-authoritative**; rematch/queue | [x] Shipped — pickup/capture/return, 600s rounds, queue + rematch pads/HUD |
+| Paintball | Kid-safe blaster, server hit detect, respawn | [x] Shipped |
+| PT/EN HUD | i18n hub + CTF chrome + locale toggle | [x] Shipped |
+| Safety | Mild/Minimal content, platform chat, no personal-data prompts; Early Testers → All-ages path documented | [x] Mild paint-tag combat; Roblox chat as-is; docs note All-ages path |
 
 **MVP success:** 11-year-olds feel the school vibe; fun alone (missions) and with 2–4 friends in CTF; PT/EN UI works.
 

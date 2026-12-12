@@ -42,9 +42,14 @@ Config constants live in `src/shared/Config.luau` (`SchoolRed` / `SchoolWhite` /
 
 Private phone photos for builder reference stay **out of the public repo**.
 
+## Named gameplay pads
+
+Hub/CTF bind to `Workspace.Campus` names in [`GREYBOX.md`](GREYBOX.md) / [`GREYBOX_BINDINGS.md`](GREYBOX_BINDINGS.md). The runtime builder creates the campus; `BindToGreybox` fills only missing gameplay pads (e.g. queue/rematch).
+
 ## Workflow
 
 1. Open the Netlify reference beside Studio.  
 2. Run the **greybox builder** (`src/server/Greybox/GreyboxBuilder.luau`) via Rojo Play — see [`GREYBOX.md`](GREYBOX.md) for names and steps.  
 3. Paint / tweak red / white / black early so likeness reads before detail.  
-4. After playable CTF + one hub mission, do a façade polish pass (see product roadmap).
+4. Keep pad names stable for Hub/CTF binds ([`GREYBOX_BINDINGS.md`](GREYBOX_BINDINGS.md)).  
+5. After playable CTF + hub missions, do a façade polish pass (see product roadmap).
