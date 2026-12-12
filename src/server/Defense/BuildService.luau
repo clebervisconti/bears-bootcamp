@@ -92,6 +92,9 @@ function BuildService.damage(part: BasePart, amount: number)
 	end
 	health -= amount
 	part:SetAttribute("CoverHealth", health)
+	if part:GetAttribute("PlayerBuilt") == true then
+		print(string.format("[Bears Bootcamp] cover hit %s health %d", part.Name, health))
+	end
 	if health <= 0 then
 		part.CanCollide = false
 		part.CanQuery = false

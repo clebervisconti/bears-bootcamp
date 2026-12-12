@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
+local i18n = require(Shared:WaitForChild("i18n"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
 local CollisionGroups = require(script.Parent.CollisionGroups)
@@ -133,8 +134,9 @@ local function attachPrompt(player: Player, rec: Record)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "RevivePrompt"
-	prompt.ObjectText = "Revive"
-	prompt.ActionText = "Revive"
+	local reviveText = i18n.t("Revive", "pt") .. " / " .. i18n.t("Revive", "en")
+	prompt.ObjectText = reviveText
+	prompt.ActionText = reviveText
 	prompt.HoldDuration = Balance.ReviveHold
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false

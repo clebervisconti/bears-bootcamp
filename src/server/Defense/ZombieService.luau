@@ -404,6 +404,38 @@ local function repath(agent: Agent, target: Vector3)
 	end)
 end
 
+local function coverBlocking(
+	fromPos: Vector3,
+	toPos: Vector3,
+	ignore: { Instance }
+): (BasePart?, number?)
+	local delta = toPos - fromPos
+	if delta.Magnitude < 0.2 then
+		return nil, nil
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	local hit = Workspace:Raycast(fromPos, delta, params)
+	if not hit then
+		return nil, nil
+	end
+	local inst = hit.Instance
+	if
+		inst:IsA("BasePart")
+		and inst.CanCollide
+		and CollectionService:HasTag(inst, Names.Tags.Cover)
+	then
+		return inst, hit.Distance
+	end
+	return nil, nil
+end
+
+local function stopWalking(agent: Agent)
+	agent.humanoid:MoveTo(agent.root.Position)
+end
+
 local function stepAgent(agent: Agent)
 	if not agent.alive or not agent.root.Parent then
 		return
@@ -413,6 +445,11 @@ local function stepAgent(agent: Agent)
 		return
 	end
 	local spec = Balance.Zombies[agent.typeName]
+	local player, target = nearestPlayer(agent.root.Position)
+	if not player or not target then
+		return
+	end
+	-- A Breaker smashes the nearest door, window, or player wall before it chases.
 	if agent.typeName == "Breaker" then
 		local cover = BuildService.nearestCover(agent.root.Position, spec.reach + 1)
 		if cover then
@@ -421,16 +458,41 @@ local function stepAgent(agent: Agent)
 				agent.nextSwing = now + swing
 				BuildService.damage(cover, spec.cover)
 			end
+			stopWalking(agent)
 			return
 		end
 	end
-	local player, target = nearestPlayer(agent.root.Position)
-	if not player or not target then
-		return
+	if now >= agent.nextRepath then
+		repath(agent, target)
+	end
+	local goal: Vector3? = nil
+	local wp = agent.waypoints[agent.wpIndex]
+	if wp then
+		local throughCover = coverBlocking(agent.root.Position, wp.Position, { agent.model })
+		if throughCover then
+			agent.waypoints = {}
+			agent.wpIndex = 1
+			agent.nextRepath = 0
+		else
+			goal = wp.Position
+			if (agent.root.Position - wp.Position).Magnitude < 3 then
+				agent.wpIndex += 1
+			end
+		end
 	end
 	local offset = target - agent.root.Position
 	local dist = offset.Magnitude
-	if dist <= spec.reach then
+	local lineCover, lineDist = coverBlocking(agent.root.Position, target, { agent.model })
+	-- No open waypoint: the wall is the cover. Hit it. Do not walk through it.
+	if lineCover and lineDist and lineDist <= spec.reach + 1 and not goal then
+		if now >= agent.nextSwing then
+			agent.nextSwing = now + (spec.coverSwing or spec.swing)
+			BuildService.damage(lineCover, spec.cover)
+		end
+		stopWalking(agent)
+		return
+	end
+	if dist <= spec.reach and not lineCover then
 		if now >= agent.nextSwing then
 			agent.nextSwing = now + spec.swing
 			local params = RaycastParams.new()
@@ -469,19 +531,17 @@ local function stepAgent(agent: Agent)
 		end
 		return
 	end
-	if now >= agent.nextRepath then
-		repath(agent, target)
-	end
-	local goal = target
-	local wp = agent.waypoints[agent.wpIndex]
-	if wp then
-		goal = wp.Position
-		if (agent.root.Position - wp.Position).Magnitude < 3 then
-			agent.wpIndex += 1
+	if not goal then
+		if lineCover and lineDist and offset.Magnitude > 0.1 then
+			local step = math.max(0, lineDist - 2)
+			goal = agent.root.Position + offset.Unit * step
+		else
+			goal = target
 		end
 	end
-	if now >= agent.nextMove then
-		agent.humanoid:MoveTo(goal)
+	local moveGoal = goal
+	if moveGoal and now >= agent.nextMove then
+		agent.humanoid:MoveTo(moveGoal)
 		agent.nextMove = now + 2
 	end
 end
