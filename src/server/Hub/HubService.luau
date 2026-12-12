@@ -15,7 +15,8 @@ local HubService = {}
 local activeByUser: { [number]: string } = {}
 
 function HubService.init()
-	-- Placeholder: RemoteEvents for StartMission / CompleteMission will live here.
+	-- Bind later to Workspace.Campus.MissionHub (Hub_WelcomeBoard, Hub_MissionSlot_*,
+	-- Hub_ProgressionPad + HubBind attachments). See docs/GREYBOX.md + Shared.Greybox.Names.
 	print(string.format(
 		"[Hub] %d mission stub(s) — e.g. %s",
 		#MissionTypes.Catalog,

@@ -35,7 +35,7 @@ Official: [Studio setup](https://create.roblox.com/docs/studio/setup) · [Kids a
    | `src/server` | `ServerScriptService.Server` |
    | `src/client` | `StarterPlayer.StarterPlayerScripts.Client` |
 
-5. Build greybox geometry in **Workspace** (not overwritten by Rojo unless you add paths later). Keep scripts in `src/`.
+5. Keep scripts in `src/`. The **greybox campus** is generated at runtime into `Workspace.Campus` (see [`GREYBOX.md`](GREYBOX.md)) — Rojo does not own that folder, so Studio map edits under `Campus` are safe unless you delete it and let the builder recreate it.
 
 ## Team Create (dad + son)
 
@@ -65,6 +65,6 @@ Likeness cues (massing + red/white/black): see [`REFERENCE.md`](REFERENCE.md).
 
 ## Next after sync works
 
-1. Greybox campus from [`REFERENCE.md`](REFERENCE.md) (school middle, court, CTF bases, mission hubs).  
-2. Hook remotes to Hub / CTF / Paintball stubs in `src/`.  
+1. **Play** once with Rojo connected — greybox builds from [`GREYBOX.md`](GREYBOX.md) / [`REFERENCE.md`](REFERENCE.md).  
+2. Hook remotes to Hub / CTF / Paintball stubs using the stable names in `GREYBOX.md`.  
 3. Follow [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md) for MVP scope.

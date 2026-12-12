@@ -16,6 +16,8 @@ local scoreB = 0
 local phase = "Waiting"
 
 function CtfService.init()
+	-- Bind later to Workspace.Campus.CTF (FlagStand_A/B + FlagAnchor, Spawn_*_*, Cover_*).
+	-- Scoring / flag authority stays in this service — map names only. See docs/GREYBOX.md.
 	print(string.format(
 		"[CTF] Stub ready — win at %d, round %ds — %s",
 		Config.CTF.ScoreToWin,
