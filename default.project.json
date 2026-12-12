@@ -32,7 +32,7 @@
         "$properties": {
           "Anchored": true,
           "Locked": true,
-          "Position": [0, -10, 0],
+          "CFrame": [0, -10, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
           "Size": [512, 20, 512],
           "Color": [0.388, 0.372, 0.388]
         }

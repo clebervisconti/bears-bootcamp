@@ -345,8 +345,12 @@ function SchoolBuilder.build()
 	applyNight()
 	local baseplate = Workspace:FindFirstChild("Baseplate")
 	if baseplate and baseplate:IsA("BasePart") then
+		-- Position in the place file does not move the part: Studio keeps CFrame.
+		-- A slab left at the origin fills the yard and blocks every wall.
 		baseplate.Anchored = true
 		baseplate.Locked = true
+		baseplate.Size = Vector3.new(512, 20, 512)
+		baseplate.CFrame = CFrame.new(0, -10, 0)
 		baseplate.Color = Color3.fromRGB(18, 20, 26)
 	end
 
