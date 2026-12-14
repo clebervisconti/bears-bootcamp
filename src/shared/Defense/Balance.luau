@@ -165,7 +165,7 @@ Balance.Pieces = {
 		stairs = true,
 		color = Color3.fromRGB(170, 120, 70),
 	},
-	-- Kills any zombie that steps on it, kings too. Single use (a guess).
+	-- Takes Balance.TrapDamage from every zombie on it, then breaks (Cleber, 2026-12-14).
 	Trap = {
 		material = "Trap",
 		cost = 1,
@@ -189,6 +189,9 @@ function Balance.rollMaterial(): Material
 	end
 	return "Wood"
 end
+
+-- Most spare bullets a player can carry (QA B2).
+Balance.AmmoMax = { Pistol = 120, Pump = 36 }
 
 Balance.Ammo = {
 	PistolAmmo = { price = 40, amount = 36, weapon = "Pistol" },

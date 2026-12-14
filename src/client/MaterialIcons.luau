@@ -95,8 +95,12 @@ function MaterialIcons.popup(id: string, text: string)
 	popupGui = gui
 	local card = Instance.new("Frame")
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	card.Position = UDim2.fromScale(0.5, 0.42)
-	card.Size = UDim2.fromScale(0.2, 0.3)
+	-- Low and small, out of the crosshair (QA).
+	card.Position = UDim2.fromScale(0.5, 0.7)
+	card.Size = UDim2.fromScale(0.14, 0.16)
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = 1.2
+	aspect.Parent = card
 	card.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 	card.BackgroundTransparency = 0.15
 	card.Parent = gui

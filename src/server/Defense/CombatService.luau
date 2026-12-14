@@ -130,15 +130,17 @@ function CombatService.sync(player: Player)
 		return
 	end
 	strip(player)
+	-- Fixed order: gun in slot 1, melee in slot 2. Spawn with the gun in hand (QA B1).
+	local gun: Tool? = nil
+	if rec.gun ~= "" then
+		gun = makeTool(rec.gun)
+		gun.Parent = backpack
+	end
 	local melee = makeTool(rec.melee)
 	melee.Parent = backpack
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
-		hum:EquipTool(melee)
-	end
-	if rec.gun ~= "" then
-		local gun = makeTool(rec.gun)
-		gun.Parent = backpack
+		hum:EquipTool(gun or melee)
 	end
 end
 

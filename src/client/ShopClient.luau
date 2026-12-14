@@ -22,7 +22,7 @@ local ShopClient = {}
 
 local player = Players.LocalPlayer
 local panel: Frame
-local list: Frame
+local list: ScrollingFrame
 local open = false
 
 local ROWS = {
@@ -73,7 +73,8 @@ local function fill()
 	local coins = player:GetAttribute("Coins") or 0
 	for _, row in ROWS do
 		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.fromScale(1, 0.11)
+		-- 44 px rows: big enough to tap on a phone (QA UI review).
+		btn.Size = UDim2.new(1, 0, 0, 44)
 		btn.BackgroundColor3 = HudTheme.PanelSoft
 		btn.TextColor3 = HudTheme.Text
 		btn.Font = HudTheme.FontBody
@@ -141,7 +142,7 @@ function ShopClient.mount()
 	gui.Name = "SchoolShop"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -150,7 +151,10 @@ function ShopClient.mount()
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.52)
-	panel.Size = UDim2.fromScale(0.48, 0.7)
+	panel.Size = UDim2.fromScale(0.48, 0.78)
+	local minSize = Instance.new("UISizeConstraint")
+	minSize.MinSize = Vector2.new(300, 0)
+	minSize.Parent = panel
 	panel.BackgroundColor3 = HudTheme.Bg
 	panel.Visible = false
 	panel.Active = true
@@ -187,7 +191,10 @@ function ShopClient.mount()
 	close.Name = "Close"
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.fromScale(0.98, 0.02)
-	close.Size = UDim2.fromScale(0.22, 0.08)
+	close.Size = UDim2.fromScale(0.22, 0.1)
+	local closeMin = Instance.new("UISizeConstraint")
+	closeMin.MinSize = Vector2.new(72, 40)
+	closeMin.Parent = close
 	close.BackgroundColor3 = HudTheme.Accent
 	close.TextColor3 = HudTheme.Text
 	close.Font = HudTheme.FontTitle
@@ -201,14 +208,20 @@ function ShopClient.mount()
 		setOpen(false)
 	end)
 
-	list = Instance.new("Frame")
-	list.Name = "List"
-	list.Position = UDim2.fromScale(0.04, 0.2)
-	list.Size = UDim2.fromScale(0.92, 0.76)
-	list.BackgroundTransparency = 1
-	list.Parent = panel
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "List"
+	scroll.Position = UDim2.fromScale(0.04, 0.2)
+	scroll.Size = UDim2.fromScale(0.92, 0.76)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.CanvasSize = UDim2.new()
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.ScrollBarThickness = 6
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.Parent = panel
+	list = scroll
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0.01, 0)
+	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 

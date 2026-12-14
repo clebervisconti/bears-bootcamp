@@ -21,6 +21,7 @@ local stateFolder: Folder
 local phase = "build"
 local wave = 1
 local shownQuota = 0
+local releasedCount = 0
 local generation = 0
 local failed = false
 local running = false
@@ -49,6 +50,8 @@ local function publish(clockLeft: number, releasing: boolean, banner: string)
 	node:SetAttribute("Remaining", if phase == "wave" then ZombieService.remaining() else 0)
 	node:SetAttribute("Queued", if phase == "wave" then ZombieService.queued() else 0)
 	node:SetAttribute("Quota", shownQuota)
+	-- Zombies still to beat this wave: not yet out, plus walking (HUD "X left").
+	node:SetAttribute("Left", if phase == "wave" then math.max(0, shownQuota - releasedCount) + ZombieService.remaining() else 0)
 	node:SetAttribute("Releasing", releasing)
 	node:SetAttribute("Banner", banner)
 end
@@ -89,8 +92,11 @@ local function runWave(gen: number, index: number)
 	shownQuota = quota
 	local call = Balance.rollCall(quota, index)
 	local clockSeconds = Balance.Clock.Wave[index]
-	local interval = clockSeconds / quota
+	-- Zombies come in groups of 3 to 5, not one at a time (QA M4).
+	local groups = math.max(1, math.ceil(quota / 4))
+	local interval = math.min(14, clockSeconds * 0.6 / groups)
 	local released = 0
+	releasedCount = 0
 	local nextAt = os.clock()
 	local deadline = os.clock() + clockSeconds
 	folder():SetAttribute("Quota", quota)
@@ -108,8 +114,11 @@ local function runWave(gen: number, index: number)
 	end)
 	while gen == generation and not failed and released < quota and os.clock() < deadline do
 		if os.clock() >= nextAt then
-			released += 1
-			ZombieService.enqueue(call[released] or "Zombie", index)
+			for _ = 1, math.min(quota - released, math.random(3, 5)) do
+				released += 1
+				releasedCount = released
+				ZombieService.enqueue(call[released] or "Zombie", index)
+			end
 			nextAt += interval
 		end
 		if released == quota and ZombieService.remaining() == 0 then
@@ -156,6 +165,7 @@ local function loop(gen: number)
 		if index < 3 then
 			phase = "break"
 			PlayerState.restoreAll()
+			CityBuilder.refill()
 			PlayerState.clearReady()
 			publish(Balance.Clock.Break, false, "BreakTime")
 			waitClock(gen, Balance.Clock.Break, "BreakTime")
@@ -181,6 +191,8 @@ function WaveService.fail()
 	end
 	failed = true
 	phase = "lost"
+	-- Losing stops the zombies at once (QA A1).
+	ZombieService.clear()
 	publish(0, false, "Lost")
 	print("[Bears Bootcamp] school lost")
 end
@@ -191,12 +203,14 @@ function WaveService.trophyLost()
 	end
 	failed = true
 	phase = "lost"
+	ZombieService.clear()
 	publish(0, false, "TrophyLost")
 	print("[Bears Bootcamp] zombies took the trophy")
 end
 
 function WaveService.retry()
-	if phase ~= "lost" then
+	-- After a win the same button plays again (QA A2).
+	if phase ~= "lost" and phase ~= "clear" then
 		return
 	end
 	generation += 1

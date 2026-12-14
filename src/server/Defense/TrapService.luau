@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Player traps. A zombie that steps on one dies at once, kings included,
-	and the trap is used up. Checked a few times a second with a box query,
+	Player traps. Every zombie on one loses Balance.TrapDamage health
+	(10, Cleber 2026-12-14), then the trap is used up. Checked a few times a second with a box query,
 	since traps do not collide with anything.
 ]]
 
