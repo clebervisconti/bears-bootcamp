@@ -14,6 +14,7 @@ local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local DefenseHud = require(script.Parent.DefenseHud)
+local MaterialIcons = require(script.Parent.MaterialIcons)
 local MenuGate = require(script.Parent.MenuGate)
 
 local BuildClient = {}
@@ -136,32 +137,56 @@ function BuildClient.mount(gui: ScreenGui)
 	layout.Padding = UDim.new(0.02, 0)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = bar
-	local stock = Instance.new("TextLabel")
+	-- Material counts with a picture of each material, just above the bar.
+	local stock = Instance.new("Frame")
 	stock.Name = "Materials"
 	stock.AnchorPoint = Vector2.new(0.5, 1)
-	stock.Position = UDim2.new(0.5, 0, 0, -6)
-	stock.Size = UDim2.fromScale(1, 0.6)
+	stock.Position = UDim2.fromScale(0.5, 0.855)
+	stock.Size = UDim2.fromScale(0.5, 0.07)
 	stock.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 	stock.BackgroundTransparency = 0.2
-	stock.TextColor3 = Color3.fromRGB(255, 230, 160)
-	stock.Font = Enum.Font.GothamBold
-	stock.TextScaled = true
-	stock.AutoLocalize = false
-	stock.Parent = bar
+	stock.Parent = gui
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.Padding = UDim.new(0.02, 0)
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Parent = stock
+	stock.Visible = false
+	bar:GetPropertyChangedSignal("Visible"):Connect(function()
+		stock.Visible = bar.Visible
+	end)
+	local counts: { [string]: TextLabel } = {}
+	for index, id in { "Wood", "Stone", "Metal", "Trap" } do
+		local cell = Instance.new("Frame")
+		cell.Name = id
+		cell.LayoutOrder = index
+		cell.BackgroundTransparency = 1
+		cell.Size = UDim2.fromScale(0.23, 1)
+		cell.Parent = stock
+		local icon = MaterialIcons.make(id)
+		icon.Size = UDim2.fromScale(1, 1)
+		icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		icon.Parent = cell
+		local count = Instance.new("TextLabel")
+		count.AnchorPoint = Vector2.new(1, 0.5)
+		count.Position = UDim2.fromScale(1, 0.5)
+		count.Size = UDim2.fromScale(0.6, 0.8)
+		count.BackgroundTransparency = 1
+		count.TextColor3 = Color3.fromRGB(255, 230, 160)
+		count.Font = Enum.Font.GothamBold
+		count.TextScaled = true
+		count.TextXAlignment = Enum.TextXAlignment.Left
+		count.AutoLocalize = false
+		count.Parent = cell
+		counts[id] = count
+	end
 	local buttons: { [string]: TextButton } = {}
 	local function paint()
-		local locale = DefenseHud.locale()
-		stock.Text = string.format(
-			"%s %d   %s %d   %s %d   %s %d",
-			i18n.t("Wood", locale),
-			player:GetAttribute("Wood") or 0,
-			i18n.t("Stone", locale),
-			player:GetAttribute("Stone") or 0,
-			i18n.t("Metal", locale),
-			player:GetAttribute("Metal") or 0,
-			i18n.t("Trap", locale),
-			player:GetAttribute("Trap") or 0
-		)
+		for id, count in counts do
+			count.Text = string.format("%d", player:GetAttribute(id) or 0)
+		end
 		for id, btn in buttons do
 			btn.Text = pieceLabel(id)
 			btn.BackgroundColor3 = if id == piece

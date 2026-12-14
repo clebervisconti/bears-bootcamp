@@ -4,7 +4,6 @@
 	the Health and MaxHealth attributes the server keeps on each zombie model.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -13,21 +12,7 @@ local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
 local ZombieBars = {}
 
-local player = Players.LocalPlayer
 local bars: { [Model]: BillboardGui } = {}
-
--- A plain Folder: a BillboardGui inside a ScreenGui does not draw.
-local function holder(): Folder
-	local gui = player:WaitForChild("PlayerGui")
-	local existing = gui:FindFirstChild("ZombieBars")
-	if existing and existing:IsA("Folder") then
-		return existing
-	end
-	local folder = Instance.new("Folder")
-	folder.Name = "ZombieBars"
-	folder.Parent = gui
-	return folder
-end
 
 local function track(model: Instance)
 	if not model:IsA("Model") or bars[model] then
@@ -88,7 +73,8 @@ local function track(model: Instance)
 	end
 	model.AttributeChanged:Connect(update)
 	update()
-	board.Parent = holder()
+	-- Parented to the zombie itself (on this client only), the surest place to draw.
+	board.Parent = root
 	bars[model] = board
 	model.Destroying:Connect(function()
 		board:Destroy()

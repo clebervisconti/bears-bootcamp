@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local DefenseHud = require(script.Parent.DefenseHud)
+local MaterialIcons = require(script.Parent.MaterialIcons)
 local MenuGate = require(script.Parent.MenuGate)
 
 local CombatClient = {}
@@ -171,7 +172,11 @@ function CombatClient.mount()
 				return
 			end
 			local locale = DefenseHud.locale()
-			if typeof(amount) == "number" then
+			local material = key:match("^Chest(%u%l+)$")
+			if material and typeof(amount) == "number" then
+				-- A chest gave a material: show its picture (Cleber).
+				MaterialIcons.popup(material, i18n.f(key, locale, amount))
+			elseif typeof(amount) == "number" then
 				DefenseHud.toast(i18n.f(key, locale, amount))
 			else
 				DefenseHud.toast(i18n.t(key, locale))

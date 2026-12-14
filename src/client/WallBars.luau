@@ -4,7 +4,6 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -12,21 +11,7 @@ local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
 local WallBars = {}
 
-local player = Players.LocalPlayer
 local bars: { [BasePart]: { board: BillboardGui, conn: RBXScriptConnection } } = {}
-
--- A plain Folder: a BillboardGui inside a ScreenGui does not draw.
-local function holder(): Folder
-	local gui = player:WaitForChild("PlayerGui")
-	local existing = gui:FindFirstChild("WallBars")
-	if existing and existing:IsA("Folder") then
-		return existing
-	end
-	local folder = Instance.new("Folder")
-	folder.Name = "WallBars"
-	folder.Parent = gui
-	return folder
-end
 
 local function drop(part: BasePart)
 	local entry = bars[part]
@@ -87,7 +72,7 @@ local function track(inst: Instance)
 	end
 	bars[part] = { board = board, conn = part.AttributeChanged:Connect(update) }
 	update()
-	board.Parent = holder()
+	board.Parent = part
 end
 
 function WallBars.mount()
