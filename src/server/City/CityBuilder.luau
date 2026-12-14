@@ -473,6 +473,10 @@ local function gunShop(parent: Instance, bx: number, bz: number)
 		prompt.Parent = counter
 		CollectionService:AddTag(counter, Names.Tags.Shop)
 	end
+	-- Big name over the roof, the same sign the police station has.
+	local host = part(model, "SignHost", Vector3.new(1, 1, 1), CFrame.new(center.X, TOP + size.Y + 4, bz), C.White, nil, false)
+	host.Transparency = 1
+	sign(host, "Loja de Armas / Gun Shop", 320)
 	model.Parent = parent
 	chest(parent, bx - 60, bz - 50)
 	chest(parent, bx - 60, bz + 50)
