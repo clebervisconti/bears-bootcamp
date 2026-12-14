@@ -22,7 +22,9 @@ Balance.ActiveCap = 30
 Balance.Aggro = 45
 Balance.TrophyReach = 4
 Balance.PopPerSecond = 2
-Balance.PlayerCapForQuota = 5
+-- One public server holds at most 5 players. Wave size uses the same cap.
+Balance.ServerCap = 5
+Balance.PlayerCapForQuota = Balance.ServerCap
 
 Balance.Clock = {
 	Opening = 60,

@@ -2,6 +2,8 @@
 --[[
 	Bears Bootcamp server. The playable loop is the school night.
 	One join owner. CharacterAutoLoads stays off so a downed player is not respawned.
+	Public servers only: this place does not reserve a server. A friend follows
+	Lorenzo with Roblox Join on his profile, or with the in-game invite.
 ]]
 
 local Players = game:GetService("Players")
@@ -11,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 
 local CollisionGroups = require(script.Defense.CollisionGroups)
 local RemoteBootstrap = require(script.Remotes.RemoteBootstrap)
@@ -46,11 +49,22 @@ TrapService.init()
 ClassService.init()
 
 local admitted: { [Player]: boolean } = {}
+local seats = 0
+local CAP = Balance.ServerCap
 
 local function joinFixed(player: Player)
 	if admitted[player] then
 		return
 	end
+	if seats >= CAP then
+		player:Kick(string.format(
+			"Esta sessão já tem %d jogadores. This session already has %d players.",
+			CAP,
+			CAP
+		))
+		return
+	end
+	seats += 1
 	admitted[player] = true
 	local started = WaveService.starterJoin()
 	PlayerState.onJoin(player, started)
@@ -65,9 +79,20 @@ Players.PlayerRemoving:Connect(function(player)
 		return
 	end
 	admitted[player] = nil
+	seats = math.max(0, seats - 1)
 	RemoteActions.forget(player)
 	PlayerState.onLeave(player)
 end)
+
+if game.PrivateServerId == "" then
+	print(string.format(
+		"[Bears Bootcamp] public server cap %d (MaxPlayers %d)",
+		CAP,
+		Players.MaxPlayers
+	))
+else
+	warn("[Bears Bootcamp] this server is private, so Roblox Join cannot follow into it. The public game does not reserve a server.")
+end
 
 WaveService.start()
 
