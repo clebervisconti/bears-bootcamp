@@ -15,15 +15,15 @@ local WallBars = {}
 local player = Players.LocalPlayer
 local bars: { [BasePart]: { board: BillboardGui, conn: RBXScriptConnection } } = {}
 
-local function holder(): ScreenGui
+-- A plain Folder: a BillboardGui inside a ScreenGui does not draw.
+local function holder(): Folder
 	local gui = player:WaitForChild("PlayerGui")
 	local existing = gui:FindFirstChild("WallBars")
-	if existing and existing:IsA("ScreenGui") then
+	if existing and existing:IsA("Folder") then
 		return existing
 	end
-	local folder = Instance.new("ScreenGui")
+	local folder = Instance.new("Folder")
 	folder.Name = "WallBars"
-	folder.ResetOnSpawn = false
 	folder.Parent = gui
 	return folder
 end

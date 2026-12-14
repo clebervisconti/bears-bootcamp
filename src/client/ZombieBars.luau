@@ -16,15 +16,15 @@ local ZombieBars = {}
 local player = Players.LocalPlayer
 local bars: { [Model]: BillboardGui } = {}
 
-local function holder(): ScreenGui
+-- A plain Folder: a BillboardGui inside a ScreenGui does not draw.
+local function holder(): Folder
 	local gui = player:WaitForChild("PlayerGui")
 	local existing = gui:FindFirstChild("ZombieBars")
-	if existing and existing:IsA("ScreenGui") then
+	if existing and existing:IsA("Folder") then
 		return existing
 	end
-	local folder = Instance.new("ScreenGui")
+	local folder = Instance.new("Folder")
 	folder.Name = "ZombieBars"
-	folder.ResetOnSpawn = false
 	folder.Parent = gui
 	return folder
 end
@@ -104,9 +104,10 @@ local function track(model: Instance)
 end
 
 function ZombieBars.mount()
-	task.spawn(function()
-		local folder = Workspace:WaitForChild(Names.Zombies, 60)
-		if not folder then
+	-- The server makes the Zombies folder only when the first wave spawns,
+	-- which can be minutes after join, so watch for it instead of timing out.
+	local function watch(folder: Instance)
+		if folder.Name ~= Names.Zombies or not folder:IsA("Folder") then
 			return
 		end
 		folder.ChildAdded:Connect(function(child)
@@ -115,7 +116,12 @@ function ZombieBars.mount()
 		for _, child in folder:GetChildren() do
 			task.spawn(track, child)
 		end
-	end)
+	end
+	Workspace.ChildAdded:Connect(watch)
+	local existing = Workspace:FindFirstChild(Names.Zombies)
+	if existing then
+		watch(existing)
+	end
 end
 
 return ZombieBars
