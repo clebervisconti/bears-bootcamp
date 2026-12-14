@@ -14,6 +14,7 @@ local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
+local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local DefenseHud = require(script.Parent.DefenseHud)
@@ -325,15 +326,72 @@ function GameFeel.mount(gui: ScreenGui)
 		end
 	end)
 
+	local invite = choiceButton(7, "Invite", nil, nil)
+	local inviting = false
+	invite.Activated:Connect(function()
+		if inviting then
+			return
+		end
+		inviting = true
+		task.spawn(function()
+			local SocialService = game:GetService("SocialService")
+			local ok, canInvite = pcall(function()
+				return SocialService:CanSendGameInviteAsync(player)
+			end)
+			local sent = false
+			if ok and canInvite == true then
+				sent = pcall(function()
+					local options = Instance.new("ExperienceInviteOptions")
+					options.PromptMessage = i18n.t("InvitePrompt", DefenseHud.locale())
+					SocialService:PromptGameInvite(player, options)
+				end)
+			end
+			if not sent then
+				DefenseHud.toast(i18n.t("InviteFallback", DefenseHud.locale()))
+			end
+			inviting = false
+		end)
+	end)
+
+	local hint = Instance.new("TextLabel")
+	hint.Name = "FriendJoin"
+	hint.AnchorPoint = Vector2.new(0, 1)
+	hint.Size = UDim2.new(0.62, 0, 0, 0)
+	hint.AutomaticSize = Enum.AutomaticSize.Y
+	hint.BackgroundTransparency = 1
+	hint.TextColor3 = Color3.fromRGB(255, 255, 255)
+	hint.TextStrokeTransparency = 0.45
+	hint.Font = Enum.Font.Gotham
+	hint.TextSize = 13
+	hint.TextWrapped = true
+	hint.TextXAlignment = Enum.TextXAlignment.Left
+	hint.TextYAlignment = Enum.TextYAlignment.Bottom
+	hint.AutoLocalize = false
+	hint.Parent = gui
+
+	local function placeHint()
+		local fit = gui:FindFirstChild("Fit")
+		local scale = if fit and fit:IsA("UIScale") and fit.Scale > 0 then fit.Scale else 1
+		local top = (row.AbsolutePosition.Y - gui.AbsolutePosition.Y) / scale
+		hint.Position = UDim2.new(0.02, 0, 0, math.floor(top - 4))
+	end
+
 	local function paintChoices()
 		local locale = DefenseHud.locale()
 		for _, btn in choices do
 			btn.Text = i18n.t(btn.Name, locale)
 		end
 		photo.Text = i18n.t("Photo", locale)
+		invite.Text = i18n.f("Invite", locale, #Players:GetPlayers(), Balance.ServerCap)
+		hint.Text = i18n.t("FriendJoin", locale)
+		task.defer(placeHint)
 	end
 	paintChoices()
 	player:GetAttributeChangedSignal("Locale"):Connect(paintChoices)
+	Players.PlayerAdded:Connect(paintChoices)
+	Players.PlayerRemoving:Connect(paintChoices)
+	row:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeHint)
+	row:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeHint)
 end
 
 return GameFeel
