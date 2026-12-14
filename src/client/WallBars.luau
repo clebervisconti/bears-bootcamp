@@ -1,7 +1,6 @@
 --!strict
 --[[
-	A health bar over every player-built wall, door or stair that a zombie
-	has hit. Reads CoverHealth / MaxCoverHealth, which the server keeps.
+	A health bar over every player-built wall, door and stair, always shown. Reads CoverHealth / MaxCoverHealth, which the server keeps.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -49,7 +48,7 @@ local function track(inst: Instance)
 	board.Size = UDim2.fromScale(4, 1)
 	board.StudsOffsetWorldSpace = Vector3.new(0, part.Size.Y / 2 + 1, 0)
 	board.AlwaysOnTop = true
-	board.MaxDistance = 90
+	board.MaxDistance = 70
 	board.Enabled = false
 	local back = Instance.new("Frame")
 	back.Size = UDim2.fromScale(1, 1)
@@ -77,8 +76,8 @@ local function track(inst: Instance)
 			return
 		end
 		local share = math.clamp(health / max, 0, 1)
-		-- Hidden while untouched or broken.
-		board.Enabled = share < 1 and share > 0
+		-- Always shown on every piece, of any material, until it breaks (Cleber).
+		board.Enabled = health > 0
 		fill.Size = UDim2.fromScale(share, 1)
 		label.Text = string.format("%d / %d", math.max(0, math.ceil(health)), max)
 		fill.BackgroundColor3 = if share > 0.5
