@@ -185,6 +185,77 @@ local function applyNight()
 	grade.Parent = Lighting
 end
 
+-- Ground-floor classrooms: a subject, a teacher at the board, and the room's box.
+-- ClassService pays players who sit at a desk inside one of these boxes.
+local CLASSES = {
+	{ name = "NW", subject = "Matemática / Math", teacher = "TeacherA", side = -1, z = -28, min = Vector3.new(-34, 0, -44), max = Vector3.new(0, 10, -10) },
+	{ name = "NE", subject = "Português / Portuguese", teacher = "TeacherB", side = 1, z = -28, min = Vector3.new(0, 0, -44), max = Vector3.new(34, 10, -10) },
+	{ name = "SW", subject = "Ciências / Science", teacher = "TeacherB", side = -1, z = 27, min = Vector3.new(-34, 0, 10), max = Vector3.new(0, 10, 44) },
+	{ name = "SE", subject = "História / History", teacher = "TeacherA", side = 1, z = 27, min = Vector3.new(0, 0, 10), max = Vector3.new(34, 10, 44) },
+}
+
+local function buildClasses(parent: Instance, props: Instance?)
+	local folder = Instance.new("Folder")
+	folder.Name = "Classes"
+	for _, class in CLASSES do
+		-- The boards hang on the wall at x = 0; the room lies on the class's side of it.
+		local normal = Vector3.new(class.side, 0, 0)
+		local room = Instance.new("Part")
+		room.Name = "Classroom" .. class.name
+		room.Anchored = true
+		room.CanCollide = false
+		room.CanQuery = false
+		room.CanTouch = false
+		room.Transparency = 1
+		room.Size = class.max - class.min
+		room.Position = (class.max + class.min) / 2
+		room:SetAttribute("Subject", class.subject)
+		tag(room, Names.Tags.Classroom)
+		room.Parent = folder
+
+		local sign = part(folder, "Subject" .. class.name, Vector3.new(12, 1.6, 0.1), CFrame.lookAt(Vector3.new(0.45 * class.side, FLOOR + 8.4, class.z), Vector3.new(0.45 * class.side, FLOOR + 8.4, class.z) + normal), Color3.fromRGB(245, 240, 225), { material = Enum.Material.SmoothPlastic, canCollide = false })
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextColor3 = Color3.fromRGB(30, 60, 120)
+		label.Text = class.subject
+		label.Parent = gui
+		gui.Parent = sign
+
+		local template = props and props:FindFirstChild(class.teacher)
+		if template and template:IsA("Model") then
+			local teacher = template:Clone()
+			teacher.Name = "Prof. " .. (class.subject:match("^[^/]+") or ""):gsub("%s+$", "")
+			for _, d in teacher:GetDescendants() do
+				if d:IsA("LuaSourceContainer") then
+					d:Destroy()
+				elseif d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide = false
+				end
+			end
+			local spot = Vector3.new(3.5 * class.side, FLOOR, class.z)
+			teacher:PivotTo(CFrame.lookAt(spot, spot + normal))
+			local box, size = teacher:GetBoundingBox()
+			teacher:PivotTo(teacher:GetPivot() + Vector3.new(0, FLOOR - (box.Position.Y - size.Y / 2), 0))
+			local humanoid = teacher:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.DisplayName = teacher.Name
+				humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+				humanoid.NameDisplayDistance = 40
+			end
+			teacher.Parent = folder
+		end
+	end
+	folder.Parent = parent
+end
+
 local function buildDummy(parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = Names.Dummy
@@ -398,6 +469,7 @@ function SchoolBuilder.build()
 	marker(root, "SignDefend", "Defenda a escola! / Defend the school!", Vector3.new(0, FLOOR + 28, 0))
 
 	buildDummy(root)
+	buildClasses(root, props)
 
 	local built = Workspace:FindFirstChild(Names.Cover)
 	if not built then

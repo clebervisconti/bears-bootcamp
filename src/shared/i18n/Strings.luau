@@ -94,7 +94,7 @@ local Strings = {
 		BackGate = "Fundo",
 		CourtEdge = "Borda da quadra",
 		Dummy = "5 studs",
-		BreakTime = "Pausa para construir",
+		BreakTime = "Trégua: construa e estude",
 		Price = "R$ %d",
 	},
 	en = {
@@ -186,7 +186,7 @@ local Strings = {
 		BackGate = "Back gate",
 		CourtEdge = "Court edge",
 		Dummy = "5 studs",
-		BreakTime = "Build break",
+		BreakTime = "Truce: build and study",
 		Price = "%d Coins",
 	},
 }

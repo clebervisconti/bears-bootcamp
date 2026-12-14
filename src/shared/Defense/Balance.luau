@@ -27,7 +27,7 @@ Balance.PlayerCapForQuota = 5
 Balance.Clock = {
 	Opening = 60,
 	Wave = { 70, 100, 160 },
-	Break = 45,
+	Break = 60, -- truce between waves (Cleber, 2026-12-14)
 }
 
 Balance.WaveMultiplier = { 5, 10, 30 }
@@ -126,6 +126,10 @@ Balance.ChestAmount = 5
 Balance.ChestTrapAmount = 1
 -- Guess: a trap costs a bit more than a pistol ammo pack.
 Balance.TrapPrice = 50
+-- Sitting at a desk in a classroom with a teacher pays R$ 10 every 3 to 6 s (Cleber, 2026-12-14).
+Balance.ClassPay = 10
+Balance.ClassPayMin = 3
+Balance.ClassPayMax = 6
 
 Balance.Pieces = {
 	WoodDoor = {

@@ -22,6 +22,7 @@ local Names = {
 		Zombie = "Zombie",
 		Trophy = "Trophy",
 		Trap = "ZombieTrap",
+		Classroom = "Classroom",
 	},
 }
 
