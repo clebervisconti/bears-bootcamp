@@ -46,7 +46,7 @@ Balance.CrateCount = 10
 -- Speeds, health and coins are first-playtest guesses.
 Balance.Zombies = {
 	Zombie = {
-		speed = 10,
+		speed = 12,
 		health = 40,
 		swing = 1.1,
 		reach = 5,
@@ -56,7 +56,7 @@ Balance.Zombies = {
 		scale = 1,
 	},
 	Lava = {
-		speed = 13,
+		speed = 14,
 		health = 70,
 		swing = 0.9,
 		reach = 5,
@@ -66,7 +66,7 @@ Balance.Zombies = {
 		scale = 1.1,
 	},
 	King = {
-		speed = 9,
+		speed = 10,
 		health = 220,
 		swing = 1.4,
 		reach = 7,
@@ -197,16 +197,18 @@ Balance.WaveMix = {
 	{ Zombie = 0.7, Lava = 0.2, King = 0.1 },
 }
 
--- Zombies spawn on the city ring road, far from the school, on every side.
+-- Zombies spawn on the roads around the school block, 110-170 studs of
+-- walking from the players at the west door, so they arrive in 10-15 s
+-- (Cleber, 2026-12-14).
 Balance.EdgeSpawns = {
-	{ id = "East", x = 288, z = 0 },
-	{ id = "West", x = -288, z = 0 },
-	{ id = "South", x = 0, z = 288 },
-	{ id = "North", x = 0, z = -288 },
-	{ id = "SouthEast", x = 288, z = 192 },
-	{ id = "NorthWest", x = -288, z = -192 },
-	{ id = "SouthWest", x = -192, z = 288 },
-	{ id = "NorthEast", x = 192, z = -288 },
+	{ id = "NorthWest", x = -96, z = -150 },
+	{ id = "SouthWest", x = -96, z = 150 },
+	{ id = "WestNorth", x = -150, z = -96 },
+	{ id = "WestSouth", x = -150, z = 96 },
+	{ id = "North", x = 40, z = -96 },
+	{ id = "South", x = 40, z = 96 },
+	{ id = "CornerNorth", x = -96, z = -96 },
+	{ id = "CornerSouth", x = -96, z = 96 },
 }
 
 local TYPE_ORDER: { ZombieType } = { "Zombie", "Lava", "King" }
