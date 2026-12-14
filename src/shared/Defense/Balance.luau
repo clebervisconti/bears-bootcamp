@@ -7,7 +7,7 @@
 export type ZombieType = "Zombie" | "Lava" | "King"
 export type WeaponId = "Knife" | "Hammer" | "Bat" | "Pistol" | "Pump"
 export type PieceId = "WoodDoor" | "MetalDoor" | "StoneWall" | "Stairs"
-export type ShopId = WeaponId | "PistolAmmo" | "PumpAmmo" | "Pieces"
+export type ShopId = WeaponId | "PistolAmmo" | "PumpAmmo" | "Pieces" | "Trap"
 
 local Balance = {}
 
@@ -116,10 +116,16 @@ Balance.WeaponOrder = { "Knife", "Hammer", "Bat", "Pistol", "Pump" }
 
 -- Chests give one material. Builds cost a fixed amount of one material.
 -- Amounts, odds and health are guesses for the first test (2026-12-14).
-export type Material = "Wood" | "Stone" | "Metal"
-Balance.Materials = { "Wood", "Stone", "Metal" } :: { Material }
-Balance.ChestOdds = { Wood = 0.5, Stone = 0.3, Metal = 0.2 }
+-- "Trap" is carried like a material: chests and the shop give them, and
+-- placing one from the Build menu spends one.
+export type Material = "Wood" | "Stone" | "Metal" | "Trap"
+Balance.Materials = { "Wood", "Stone", "Metal", "Trap" } :: { Material }
+-- Guesses (2026-12-14): one chest in ten holds a trap.
+Balance.ChestOdds = { Wood = 0.45, Stone = 0.27, Metal = 0.18, Trap = 0.1 }
 Balance.ChestAmount = 5
+Balance.ChestTrapAmount = 1
+-- Guess: a trap costs a bit more than a pistol ammo pack.
+Balance.TrapPrice = 50
 
 Balance.Pieces = {
 	WoodDoor = {
@@ -153,9 +159,18 @@ Balance.Pieces = {
 		stairs = true,
 		color = Color3.fromRGB(170, 120, 70),
 	},
+	-- Kills any zombie that steps on it, kings too. Single use (a guess).
+	Trap = {
+		material = "Trap",
+		cost = 1,
+		size = Vector3.new(3, 0.5, 3),
+		health = 1,
+		trap = true,
+		color = Color3.fromRGB(90, 92, 98),
+	},
 }
 
-Balance.PieceOrder = { "WoodDoor", "MetalDoor", "StoneWall", "Stairs" }
+Balance.PieceOrder = { "WoodDoor", "MetalDoor", "StoneWall", "Stairs", "Trap" }
 
 function Balance.rollMaterial(): Material
 	local r = math.random()

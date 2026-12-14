@@ -127,7 +127,7 @@ function BuildClient.mount(gui: ScreenGui)
 	bar.Name = "BuildBar"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.fromScale(0.5, 0.96)
-	bar.Size = UDim2.fromScale(0.62, 0.1)
+	bar.Size = UDim2.fromScale(0.72, 0.1)
 	bar.BackgroundTransparency = 1
 	bar.Visible = false
 	bar.Parent = gui
@@ -152,13 +152,15 @@ function BuildClient.mount(gui: ScreenGui)
 	local function paint()
 		local locale = DefenseHud.locale()
 		stock.Text = string.format(
-			"%s %d   %s %d   %s %d",
+			"%s %d   %s %d   %s %d   %s %d",
 			i18n.t("Wood", locale),
 			player:GetAttribute("Wood") or 0,
 			i18n.t("Stone", locale),
 			player:GetAttribute("Stone") or 0,
 			i18n.t("Metal", locale),
-			player:GetAttribute("Metal") or 0
+			player:GetAttribute("Metal") or 0,
+			i18n.t("Trap", locale),
+			player:GetAttribute("Trap") or 0
 		)
 		for id, btn in buttons do
 			btn.Text = pieceLabel(id)
@@ -170,7 +172,7 @@ function BuildClient.mount(gui: ScreenGui)
 	for _, id in Balance.PieceOrder do
 		local btn = Instance.new("TextButton")
 		btn.Name = id
-		btn.Size = UDim2.fromScale(0.23, 1)
+		btn.Size = UDim2.fromScale(0.18, 1)
 		btn.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 		btn.TextColor3 = Color3.fromRGB(245, 245, 245)
 		btn.Font = Enum.Font.GothamBold
@@ -184,7 +186,7 @@ function BuildClient.mount(gui: ScreenGui)
 		end)
 	end
 	player.AttributeChanged:Connect(function(name)
-		if name == "Wood" or name == "Stone" or name == "Metal" then
+		if name == "Wood" or name == "Stone" or name == "Metal" or name == "Trap" then
 			paint()
 		end
 	end)

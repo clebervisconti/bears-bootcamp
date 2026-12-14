@@ -54,7 +54,7 @@ function RemoteActions.handle(
 			return nil
 		end
 		if action == "debugMaterials" and typeof(a) == "number" and a > 0 and a <= 100 then
-			for _, m in { "Wood", "Stone", "Metal" } do
+			for _, m in { "Wood", "Stone", "Metal", "Trap" } do
 				PlayerState.addMaterial(player, m, a)
 			end
 			return "materials"

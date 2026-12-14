@@ -25,6 +25,7 @@ export type Record = {
 	wood: number,
 	stone: number,
 	metal: number,
+	traps: number,
 	owned: { [string]: boolean },
 	melee: string,
 	gun: string,
@@ -55,6 +56,7 @@ local function mirror(player: Player, rec: Record)
 	player:SetAttribute("Wood", rec.wood)
 	player:SetAttribute("Stone", rec.stone)
 	player:SetAttribute("Metal", rec.metal)
+	player:SetAttribute("Trap", rec.traps)
 	player:SetAttribute("MeleeId", rec.melee)
 	player:SetAttribute("GunId", rec.gun)
 	player:SetAttribute("PistolAmmo", rec.pistolReserve)
@@ -251,11 +253,13 @@ function PlayerState.onJoin(player: Player, started: boolean)
 		wood = 0,
 		stone = 0,
 		metal = 0,
-		owned = { Knife = true },
+		traps = 0,
+		-- Everyone starts with the pistol (Cleber, 2026-12-14).
+		owned = { Knife = true, Pistol = true },
 		melee = "Knife",
-		gun = "",
-		pistolReserve = 0,
-		pistolMag = 0,
+		gun = "Pistol",
+		pistolReserve = Balance.Weapons.Pistol.grant,
+		pistolMag = Balance.Weapons.Pistol.mag,
 		pumpReserve = 0,
 		pumpMag = 0,
 		lastHit = 0,
@@ -335,6 +339,7 @@ function PlayerState.beginAttempt()
 			rec.wood = 0
 			rec.stone = 0
 			rec.metal = 0
+			rec.traps = 0
 			mirror(player, rec)
 		end
 	end
@@ -503,6 +508,8 @@ local function field(material: string): string?
 		return "stone"
 	elseif material == "Metal" then
 		return "metal"
+	elseif material == "Trap" then
+		return "traps"
 	end
 	return nil
 end

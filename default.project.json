@@ -15,6 +15,9 @@
         "Zombie": { "$path": "assets/zombies/Zombie.rbxmx" },
         "Lava": { "$path": "assets/zombies/Lava.rbxmx" },
         "King": { "$path": "assets/zombies/King.rbxmx" }
+      },
+      "PropTemplates": {
+        "$className": "Folder"
       }
     },
 

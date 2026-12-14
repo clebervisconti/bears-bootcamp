@@ -33,6 +33,7 @@ local ROWS = {
 	{ id = "Pump", price = Balance.Weapons.Pump.price },
 	{ id = "PistolAmmo", price = Balance.Ammo.PistolAmmo.price },
 	{ id = "PumpAmmo", price = Balance.Ammo.PumpAmmo.price },
+	{ id = "Trap", price = Balance.TrapPrice },
 }
 
 local function owned(id: string): boolean
@@ -84,6 +85,7 @@ local function fill()
 			row.id == "Knife"
 			or (
 				row.id ~= "Pieces"
+				and row.id ~= "Trap"
 				and row.id ~= "PistolAmmo"
 				and row.id ~= "PumpAmmo"
 				and owned(row.id)
@@ -113,6 +115,7 @@ local function fill()
 				and row.id ~= "PistolAmmo"
 				and row.id ~= "PumpAmmo"
 				and row.id ~= "Pieces"
+				and row.id ~= "Trap"
 			then
 				return
 			end

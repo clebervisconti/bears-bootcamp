@@ -18,7 +18,7 @@ local Toast = require(script.Parent.Toast)
 
 local BuildService = {}
 
-local PIECES = { WoodDoor = true, MetalDoor = true, StoneWall = true, Stairs = true }
+local PIECES = { WoodDoor = true, MetalDoor = true, StoneWall = true, Stairs = true, Trap = true }
 
 local function finite(v: Vector3): boolean
 	return v.X == v.X and v.Y == v.Y and v.Z == v.Z and math.abs(v.X) < 1000 and math.abs(v.Z) < 1000
@@ -75,6 +75,9 @@ local function hookCrate(box: Instance)
 		local amount = box:GetAttribute("Pieces")
 		if typeof(amount) ~= "number" then
 			amount = Balance.ChestAmount
+		end
+		if material == "Trap" then
+			amount = Balance.ChestTrapAmount
 		end
 		PlayerState.addMaterial(player, material, amount)
 		Toast.send(player, "Chest" .. material, amount)
@@ -139,6 +142,56 @@ local function nearestSnap(position: Vector3): BasePart?
 	return best
 end
 
+-- A trap lies flat on the floor. Players walk over it; TrapService kills the
+-- first zombie that steps on it.
+local function placeTrap(player: Player, cf: CFrame)
+	local spec = (Balance.Pieces :: any).Trap
+	local pad = Instance.new("Part")
+	pad.Name = "Trap"
+	pad.Size = spec.size
+	pad.CFrame = cf
+	pad.Anchored = true
+	pad.CanCollide = false
+	pad.CanTouch = false
+	pad.Transparency = 1
+	pad:SetAttribute("OwnerId", player.UserId)
+	local ServerStorage = game:GetService("ServerStorage")
+	local props = ServerStorage:FindFirstChild("PropTemplates")
+	local template = props and props:FindFirstChild("Trap")
+	if template and template:IsA("Model") then
+		local model = template:Clone()
+		for _, d in model:GetDescendants() do
+			if d:IsA("LuaSourceContainer") or d:IsA("Sound") then
+				d:Destroy()
+			elseif d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CanTouch = false
+			end
+		end
+		local extents = model:GetExtentsSize()
+		local widest = math.max(extents.X, extents.Z)
+		if widest > 0.1 then
+			model:ScaleTo(model:GetScale() * spec.size.X / widest)
+		end
+		local box, boxSize = model:GetBoundingBox()
+		local floor = cf.Position - Vector3.new(0, spec.size.Y / 2, 0)
+		local bottom = box.Position - Vector3.new(0, boxSize.Y / 2, 0)
+		model:PivotTo(model:GetPivot() + (floor - bottom))
+		model.Parent = pad
+	else
+		pad.Transparency = 0
+		pad.Shape = Enum.PartType.Cylinder
+		pad.Size = Vector3.new(spec.size.Y, spec.size.X, spec.size.Z)
+		pad.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, 0, math.pi / 2)
+		pad.Color = spec.color
+		pad.Material = Enum.Material.DiamondPlate
+	end
+	pad.Parent = coverFolder()
+	CollectionService:AddTag(pad, Names.Tags.Trap)
+end
+
 -- Anywhere in the city, within reach. The piece faces the builder, snapped to 90 degrees.
 function BuildService.place(player: Player, pieceId: string, where: Vector3): string?
 	if not PIECES[pieceId] then
@@ -172,14 +225,20 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3): st
 		table.insert(exclude, player.Character)
 	end
 	params.FilterDescendantsInstances = exclude
-	local shrink = Vector3.new(size.X * 0.75, size.Y * 0.6, size.Z * 0.75)
-	for _, hit in Workspace:GetPartBoundsInBox(cf + Vector3.new(0, size.Y * 0.1, 0), shrink, params) do
-		if hit.CanCollide and hit.Transparency < 1 and not string.find(hit.Name, "Head") then
-			return "Blocked"
+	if not spec.trap then
+		local shrink = Vector3.new(size.X * 0.75, size.Y * 0.6, size.Z * 0.75)
+		for _, hit in Workspace:GetPartBoundsInBox(cf + Vector3.new(0, size.Y * 0.1, 0), shrink, params) do
+			if hit.CanCollide and hit.Transparency < 1 and not string.find(hit.Name, "Head") then
+				return "Blocked"
+			end
 		end
 	end
 	if not PlayerState.tryMaterial(player, spec.material, spec.cost) then
 		return "No" .. spec.material
+	end
+	if spec.trap then
+		placeTrap(player, cf)
+		return nil
 	end
 	local block: BasePart
 	if spec.stairs then

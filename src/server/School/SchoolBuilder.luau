@@ -1,8 +1,8 @@
 --!strict
 --[[
-	Ground-floor school, Leopoldina-inspired colors, not a measured copy
-	and not official branding. Anchored parts. A 5-stud dummy stays in the lobby.
-	Built under a detached folder, then parented once.
+	The defended school: Cleber's library school model (PropTemplates.School),
+	plus the spawn, shop desk, chests and the hidden trophy. A 5-stud dummy
+	stays in the hall. Built under a detached folder, then parented once.
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -17,9 +17,6 @@ local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 local Colors = Config.Colors
 
 local FLOOR = 0.5
-local WALL_H = 14
-local DOOR_H = 8
-local THICK = 1
 
 local SchoolBuilder = {}
 
@@ -137,126 +134,6 @@ local function marker(parent: Instance, name: string, text: string, position: Ve
 	return p
 end
 
-type Gap = { number }
-
-local function segments(a: number, b: number, gaps: { Gap }): { { number } }
-	local cuts = table.clone(gaps)
-	table.sort(cuts, function(u, v)
-		return u[1] < v[1]
-	end)
-	local out = {}
-	local cursor = a
-	for _, cut in cuts do
-		local g0 = cut[1]
-		local g1 = cut[2]
-		if g0 > cursor + 0.25 then
-			table.insert(out, { cursor, g0 })
-		end
-		cursor = math.max(cursor, g1)
-	end
-	if b > cursor + 0.25 then
-		table.insert(out, { cursor, b })
-	end
-	return out
-end
-
-local function header(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3)
-	if size.X < 0.25 or size.Y < 0.25 or size.Z < 0.25 then
-		return
-	end
-	part(parent, name, size, cframe, color)
-end
-
--- Wall running along Z (constant X). Gaps are {z0, z1} openings from the floor up to DOOR_H.
-local function wallX(
-	parent: Instance,
-	name: string,
-	x: number,
-	z0: number,
-	z1: number,
-	gaps: { Gap },
-	color: Color3
-)
-	local y = FLOOR - 0.1 + WALL_H / 2
-	for index, seg in segments(z0, z1, gaps) do
-		local length = seg[2] - seg[1]
-		part(
-			parent,
-			name .. "_" .. index,
-			Vector3.new(THICK, WALL_H, length),
-			CFrame.new(x, y, (seg[1] + seg[2]) / 2),
-			color
-		)
-	end
-	for index, gap in gaps do
-		local width = gap[2] - gap[1]
-		local top = WALL_H - DOOR_H
-		if width > 0.25 and top > 0.25 then
-			header(
-				parent,
-				name .. "_Head" .. index,
-				Vector3.new(THICK, top, width),
-				CFrame.new(x, FLOOR + DOOR_H + top / 2, (gap[1] + gap[2]) / 2),
-				color
-			)
-		end
-	end
-end
-
-local function wallZ(
-	parent: Instance,
-	name: string,
-	z: number,
-	x0: number,
-	x1: number,
-	gaps: { Gap },
-	color: Color3
-)
-	local y = FLOOR - 0.1 + WALL_H / 2
-	for index, seg in segments(x0, x1, gaps) do
-		local length = seg[2] - seg[1]
-		part(
-			parent,
-			name .. "_" .. index,
-			Vector3.new(length, WALL_H, THICK),
-			CFrame.new((seg[1] + seg[2]) / 2, y, z),
-			color
-		)
-	end
-	for index, gap in gaps do
-		local width = gap[2] - gap[1]
-		local top = WALL_H - DOOR_H
-		if width > 0.25 and top > 0.25 then
-			header(
-				parent,
-				name .. "_Head" .. index,
-				Vector3.new(width, top, THICK),
-				CFrame.new((gap[1] + gap[2]) / 2, FLOOR + DOOR_H + top / 2, z),
-				color
-			)
-		end
-	end
-end
-
-local function snapPoint(parent: Instance, name: string, cframe: CFrame, kind: string)
-	local p = part(parent, name, Vector3.new(0.4, 0.4, 0.4), cframe, Colors.SchoolRed, {
-		canCollide = false,
-		canQuery = false,
-		transparency = 1,
-	})
-	p.Anchored = true
-	p:SetAttribute("SnapKind", kind)
-	tag(p, Names.Tags.Snap)
-end
-
-local function breachWindow(parent: Instance, name: string, cframe: CFrame, size: Vector3)
-	local glass = part(parent, name, size, cframe, Colors.Glass, { material = Enum.Material.Glass })
-	glass:SetAttribute("CoverHealth", 80)
-	glass:SetAttribute("MaxCoverHealth", 80)
-	glass:SetAttribute("CoverKind", "Window")
-	tag(glass, Names.Tags.Cover)
-end
-
 local function crate(parent: Instance, name: string, position: Vector3)
 	local box = part(
 		parent,
@@ -315,7 +192,7 @@ local function buildDummy(parent: Instance)
 		local p = part(model, name, size, cf, color, { canCollide = false, canQuery = false })
 		return p
 	end
-	local base = Vector3.new(-10, FLOOR, 8)
+	local base = Vector3.new(-26, FLOOR, 7)
 	limb(
 		"Legs",
 		Vector3.new(1.6, 2.4, 0.8),
@@ -368,149 +245,43 @@ function SchoolBuilder.build()
 	local root = Instance.new("Folder")
 	root.Name = Names.School
 
-	local x0, x1 = -48, 48
-	local z0, z1 = -40, 16
-	local fenceX0, fenceX1 = -70, 70
-	local fenceZ0, fenceZ1 = -58, 76
-
+	-- Cleber's school model (from the Roblox library), centered on the block.
+	-- Classrooms sit in the four corners and a hall runs west to east between them.
+	-- The way in is the glass door at the west end of the hall (x = -34).
+	-- The hall spans z -10..10. Rooms: NW, NE (z < -10) and SW, SE (z > 10).
 	part(
 		root,
 		"Ground",
-		Vector3.new(fenceX1 - fenceX0, 1, fenceZ1 - fenceZ0),
-		CFrame.new(0, 0, (fenceZ0 + fenceZ1) / 2),
+		Vector3.new(110, 1, 130),
+		CFrame.new(0, 0, 0),
 		Colors.NightGround,
 		{ material = Enum.Material.Concrete }
 	)
 
-	local white = Colors.SchoolWhite
+	local ServerStorage = game:GetService("ServerStorage")
+	local props = ServerStorage:FindFirstChild("PropTemplates")
+	local schoolTemplate = props and props:FindFirstChild("School")
+	if schoolTemplate and schoolTemplate:IsA("Model") then
+		local building = schoolTemplate:Clone()
+		building.Name = "SchoolBuilding"
+		for _, d in building:GetDescendants() do
+			if d:IsA("LuaSourceContainer") then
+				d:Destroy()
+			elseif d:IsA("BasePart") then
+				d.Anchored = true
+			end
+		end
+		building.Parent = root
+	else
+		warn("[SchoolBuilder] PropTemplates.School is missing: run tools/inject_props.py after rojo build")
+	end
+
 	local red = Colors.SchoolRed
-
-	-- Shell. Door gaps are 6 or 8 studs wide and 8 tall, above a 5-stud character.
-	wallZ(root, "WallSouth", z1, x0, x1, { { -4, 4 } }, white)
-	wallZ(root, "WallNorth", z0, x0, x1, { { -4, 4 } }, white)
-	wallX(root, "WallWest", x0, z0, z1, { { -24, -18 } }, white)
-	wallX(root, "WallEast", x1, z0, z1, { { -24, -18 } }, white)
-
-	-- Halls and rooms.
-	wallX(root, "WestHallOuter", -22, z0, z1, { { 6, 12 }, { -28, -22 } }, white)
-	wallX(root, "WestHallInner", -14, z0, z1, { { 6, 12 }, { -28, -22 } }, white)
-	wallX(root, "EastHallInner", 14, z0, z1, { { 6, 12 }, { -28, -22 } }, white)
-	wallX(root, "EastHallOuter", 22, z0, z1, { { 6, 12 }, { -28, -22 } }, white)
-	wallZ(root, "LobbyBack", 2, -14, 14, { { -3, 3 } }, white)
-	wallZ(root, "CafeFront", -12, -14, 14, { { -4, 4 } }, white)
-	wallZ(root, "ClassSplitWest", 2, -48, -22, {}, white)
-	wallZ(root, "ClassSplitEast", 2, 22, 48, {}, white)
-
-	-- Red band sticks out 0.15 so it does not share a face with the wall.
-	part(root, "RedBandSouth", Vector3.new(90, 1.5, 0.4), CFrame.new(0, FLOOR + 8, z1 + 0.7), red)
-	part(root, "RedBandNorth", Vector3.new(90, 1.5, 0.4), CFrame.new(0, FLOOR + 8, z0 - 0.7), red)
-	part(
-		root,
-		"BlackTrimSouth",
-		Vector3.new(96, 1.2, 0.4),
-		CFrame.new(0, FLOOR + 0.8, z1 + 0.55),
-		Colors.SchoolBlack
-	)
-
-	-- Decorative tower, not a second floor.
-	part(root, "Tower", Vector3.new(8, 26, 8), CFrame.new(-56, FLOOR + 13, 22), red)
-
-	-- Roof sits 0.05 into the wall tops so the seam does not flicker.
-	part(
-		root,
-		"Roof",
-		Vector3.new(x1 - x0 + 2, 1, z1 - z0 + 2),
-		CFrame.new(0, FLOOR + WALL_H + 0.45, (z0 + z1) / 2),
-		Colors.SchoolWhite
-	)
-
-	-- Fence, 10 studs so a default jump does not leave the yard.
-	local fenceH = 10
-	local fy = FLOOR + fenceH / 2
-	local function fenceRun(name: string, size: Vector3, cf: CFrame)
-		part(root, name, size, cf, white)
-		local rail = part(
-			root,
-			name .. "Rail",
-			Vector3.new(size.X, 0.4, size.Z),
-			cf * CFrame.new(0, fenceH / 2 + 0.15, 0),
-			red
-		)
-		rail.Size = Vector3.new(math.max(0.4, size.X - 0.2), 0.35, math.max(0.4, size.Z - 0.2))
-	end
-	-- South fence with a front-gate gap, filled by a player-only boundary.
-	fenceRun("FenceSouthL", Vector3.new(64, fenceH, 1), CFrame.new(-38, fy, fenceZ1))
-	fenceRun("FenceSouthR", Vector3.new(64, fenceH, 1), CFrame.new(38, fy, fenceZ1))
-	fenceRun("FenceNorthL", Vector3.new(64, fenceH, 1), CFrame.new(-38, fy, fenceZ0))
-	fenceRun("FenceNorthR", Vector3.new(64, fenceH, 1), CFrame.new(38, fy, fenceZ0))
-	fenceRun(
-		"FenceWest",
-		Vector3.new(1, fenceH, fenceZ1 - fenceZ0),
-		CFrame.new(fenceX0, fy, (fenceZ0 + fenceZ1) / 2)
-	)
-	-- East fence with a court-edge gap.
-	fenceRun("FenceEastL", Vector3.new(1, fenceH, 60), CFrame.new(fenceX1, fy, 40))
-	fenceRun("FenceEastR", Vector3.new(1, fenceH, 60), CFrame.new(fenceX1, fy, -28))
-
-	-- The gates stay open: the city is open world now, and zombies walk in
-	-- from the ring road. Old player-only boundaries and yard spawn pads are gone.
-
-	-- Snap points for barricades, in the door gaps.
-	local function doorSnap(name: string, position: Vector3, look: Vector3)
-		snapPoint(root, name, CFrame.lookAt(position, position + look), "Door")
-	end
-	doorSnap("SnapFront", Vector3.new(0, FLOOR + 4, z1), Vector3.new(0, 0, 1))
-	doorSnap("SnapBack", Vector3.new(0, FLOOR + 4, z0), Vector3.new(0, 0, -1))
-	doorSnap("SnapWest", Vector3.new(x0, FLOOR + 4, -21), Vector3.new(-1, 0, 0))
-	doorSnap("SnapEast", Vector3.new(x1, FLOOR + 4, -21), Vector3.new(1, 0, 0))
-	doorSnap("SnapLobby", Vector3.new(0, FLOOR + 4, 2), Vector3.new(0, 0, 1))
-	doorSnap("SnapCafe", Vector3.new(0, FLOOR + 4, -12), Vector3.new(0, 0, 1))
-
-	breachWindow(root, "WindowWest", CFrame.new(x0, FLOOR + 5, 8), Vector3.new(0.4, 4, 6))
-	breachWindow(root, "WindowEast", CFrame.new(x1, FLOOR + 5, 8), Vector3.new(0.4, 4, 6))
-	snapPoint(
-		root,
-		"SnapWindowWest",
-		CFrame.lookAt(Vector3.new(x0, FLOOR + 4, 8), Vector3.new(x0 - 1, FLOOR + 4, 8)),
-		"Window"
-	)
-	snapPoint(
-		root,
-		"SnapWindowEast",
-		CFrame.lookAt(Vector3.new(x1, FLOOR + 4, 8), Vector3.new(x1 + 1, FLOOR + 4, 8)),
-		"Window"
-	)
-
-	-- Black window strips, inset from the wall face.
-	for i, z in { -30, -8, 10 } do
-		part(
-			root,
-			"StripWest" .. i,
-			Vector3.new(0.2, 3, 4),
-			CFrame.new(x0 - 0.6, FLOOR + 6, z),
-			Colors.SchoolBlack,
-			{
-				canCollide = false,
-				canQuery = false,
-			}
-		)
-		part(
-			root,
-			"StripEast" .. i,
-			Vector3.new(0.2, 3, 4),
-			CFrame.new(x1 + 0.6, FLOOR + 6, z),
-			Colors.SchoolBlack,
-			{
-				canCollide = false,
-				canQuery = false,
-			}
-		)
-	end
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = Names.Spawn
-	spawn.Size = Vector3.new(6, 1, 6)
-	spawn.CFrame = CFrame.new(0, FLOOR + 0.5, 10)
+	spawn.Size = Vector3.new(6, 0.2, 6)
+	spawn.CFrame = CFrame.new(-27, FLOOR + 0.12, 0)
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Duration = 0
@@ -520,16 +291,17 @@ function SchoolBuilder.build()
 	spawn.Parent = root
 	tag(spawn, Names.Tags.Spawn)
 
+	-- Shop desk against the north wall of the hall, next to the door.
 	local desk = part(
 		root,
 		Names.Shop,
 		Vector3.new(8, 3.5, 2.5),
-		CFrame.new(0, FLOOR + 1.75, 5),
+		CFrame.new(-20, FLOOR + 1.75, -8.2),
 		Colors.SchoolWhite
 	)
 	desk.Material = Enum.Material.SmoothPlastic
 	local deskTop =
-		part(root, "ShopTop", Vector3.new(8.2, 0.3, 2.7), CFrame.new(0, FLOOR + 3.6, 5), red)
+		part(root, "ShopTop", Vector3.new(8.2, 0.3, 2.7), CFrame.new(-20, FLOOR + 3.6, -8.2), red)
 	deskTop.CanCollide = false
 	local shopPrompt = Instance.new("ProximityPrompt")
 	shopPrompt.Name = "ShopPrompt"
@@ -543,77 +315,87 @@ function SchoolBuilder.build()
 	shopPrompt.Parent = desk
 	tag(desk, Names.Tags.Shop)
 
-	-- Ten crates, four pieces each.
+	-- Two chests per classroom, in the corners away from the desks, plus one in the hall.
 	local crates = {
-		{ "CrateC1a", Vector3.new(-36, 0, 10) },
-		{ "CrateC1b", Vector3.new(-30, 0, 6) },
-		{ "CrateC2a", Vector3.new(-36, 0, -20) },
-		{ "CrateC2b", Vector3.new(-30, 0, -32) },
-		{ "CrateC3a", Vector3.new(36, 0, 10) },
-		{ "CrateC3b", Vector3.new(30, 0, 6) },
-		{ "CrateC4a", Vector3.new(36, 0, -20) },
-		{ "CrateC4b", Vector3.new(30, 0, -32) },
-		{ "CrateCafeA", Vector3.new(-6, 0, -28) },
-		{ "CrateCafeB", Vector3.new(6, 0, -24) },
+		{ "CrateNW1", Vector3.new(-31, 0, -40) },
+		{ "CrateNW2", Vector3.new(-5, 0, -40) },
+		{ "CrateNE1", Vector3.new(31, 0, -40) },
+		{ "CrateNE2", Vector3.new(5, 0, -40) },
+		{ "CrateSW1", Vector3.new(-31, 0, 40) },
+		{ "CrateSW2", Vector3.new(-5, 0, 40) },
+		{ "CrateSE1", Vector3.new(5, 0, 40) },
+		{ "CrateSE2", Vector3.new(31, 0, 14) },
+		{ "CrateHall", Vector3.new(12, 0, -7.5) },
 	}
 	for _, item in crates do
 		crate(root, item[1] :: string, item[2] :: Vector3)
 	end
 
-	-- The trophy the zombies come for. If one reaches it, the night is lost.
-	local trophyBase = part(
+	-- The trophy hides in the far corner of the south-east classroom.
+	-- If a zombie reaches it, the night is lost.
+	local TROPHY = Vector3.new(30, FLOOR, 40)
+	part(
 		root,
 		"TrophyStand",
-		Vector3.new(4, 3, 4),
-		CFrame.new(0, FLOOR + 1.5, -30),
+		Vector3.new(2.6, 2.5, 2.6),
+		CFrame.new(TROPHY + Vector3.new(0, 1.25, 0)),
 		Colors.SchoolBlack,
 		{ material = Enum.Material.Marble }
 	)
 	local cup = part(
 		root,
 		"Trophy",
-		Vector3.new(2.4, 3, 2.4),
-		CFrame.new(0, FLOOR + 4.5, -30),
+		Vector3.new(1, 1, 1),
+		CFrame.new(TROPHY + Vector3.new(0, 4, 0)),
 		Color3.fromRGB(255, 200, 40),
-		{ material = Enum.Material.Neon, canCollide = false }
+		{ transparency = 1, canCollide = false, canQuery = false }
 	)
-	cup.Shape = Enum.PartType.Cylinder
-	cup.CFrame = CFrame.new(0, FLOOR + 4.5, -30) * CFrame.Angles(0, 0, math.rad(90))
-	cup.Size = Vector3.new(3, 2.4, 2.4)
+	-- Zombies walk to this floor spot in front of the stand.
+	cup:SetAttribute("Approach", Vector3.new(TROPHY.X - 3, 1, TROPHY.Z - 3))
 	tag(cup, Names.Tags.Trophy)
+	local template = props and props:FindFirstChild("Trophy")
+	if template and template:IsA("Model") then
+		local model = template:Clone()
+		model.Name = "TrophyModel"
+		for _, d in model:GetDescendants() do
+			if d:IsA("LuaSourceContainer") then
+				d:Destroy()
+			elseif d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+			end
+		end
+		local size = model:GetExtentsSize()
+		if size.Y > 0.1 then
+			model:ScaleTo(model:GetScale() * 2.6 / size.Y)
+		end
+		local box, boxSize = model:GetBoundingBox()
+		local bottom = box.Position - Vector3.new(0, boxSize.Y / 2, 0)
+		model:PivotTo(model:GetPivot() + (TROPHY + Vector3.new(0, 2.5, 0) - bottom))
+		model.Parent = root
+	else
+		cup.Transparency = 0
+		cup.Material = Enum.Material.Neon
+		cup.Size = Vector3.new(1.6, 2.4, 1.6)
+	end
 	local glow = Instance.new("PointLight")
 	glow.Color = Color3.fromRGB(255, 210, 90)
-	glow.Range = 16
-	glow.Brightness = 1.2
+	glow.Range = 8
+	glow.Brightness = 0.8
 	glow.Parent = cup
-	billboard(cup, "Troféu / Trophy")
-	local _ = trophyBase
 
-	lamp(root, "LampA", Vector3.new(-24, 0, 40))
-	lamp(root, "LampB", Vector3.new(24, 0, 40))
-	lamp(root, "LampC", Vector3.new(-24, 0, 58))
-	lamp(root, "LampD", Vector3.new(24, 0, 58))
-	roomLight(root, "LightLobby", Vector3.new(0, FLOOR + 12, 9))
-	roomLight(root, "LightCafe", Vector3.new(0, FLOOR + 12, -26))
-	roomLight(root, "LightC1", Vector3.new(-34, FLOOR + 12, 9))
-	roomLight(root, "LightC2", Vector3.new(-34, FLOOR + 12, -24))
-	roomLight(root, "LightC3", Vector3.new(34, FLOOR + 12, 9))
-	roomLight(root, "LightC4", Vector3.new(34, FLOOR + 12, -24))
+	lamp(root, "LampA", Vector3.new(-42, 0, -10))
+	lamp(root, "LampB", Vector3.new(-42, 0, 10))
+	roomLight(root, "LightHallW", Vector3.new(-20, FLOOR + 9, 0))
+	roomLight(root, "LightHallE", Vector3.new(16, FLOOR + 9, 0))
+	roomLight(root, "LightNW", Vector3.new(-17, FLOOR + 9, -27))
+	roomLight(root, "LightNE", Vector3.new(17, FLOOR + 9, -27))
+	roomLight(root, "LightSW", Vector3.new(-17, FLOOR + 9, 27))
+	roomLight(root, "LightSE", Vector3.new(17, FLOOR + 9, 27))
 
-	marker(root, "SignYard", "Pátio / Courtyard", Vector3.new(0, FLOOR + 2, 46))
-	marker(root, "SignFront", "Portão / Front gate", Vector3.new(0, FLOOR + 2, 70))
-	marker(root, "SignLobby", "Entrada / Lobby", Vector3.new(0, FLOOR + 4, 12))
-	marker(root, "SignShop", "Secretaria / Shop", Vector3.new(0, FLOOR + 5, 5))
-	marker(root, "SignWest", "Corredor oeste / West hall", Vector3.new(-18, FLOOR + 4, 0))
-	marker(root, "SignEast", "Corredor leste / East hall", Vector3.new(18, FLOOR + 4, 0))
-	marker(root, "SignC1", "Sala 1 / Classroom 1", Vector3.new(-34, FLOOR + 4, 12))
-	marker(root, "SignC2", "Sala 2 / Classroom 2", Vector3.new(-34, FLOOR + 4, -24))
-	marker(root, "SignC3", "Sala 3 / Classroom 3", Vector3.new(34, FLOOR + 4, 12))
-	marker(root, "SignC4", "Sala 4 / Classroom 4", Vector3.new(34, FLOOR + 4, -24))
-	marker(root, "SignCafe", "Cantina / Cafeteria", Vector3.new(0, FLOOR + 4, -26))
-	marker(root, "SignBack", "Fundo / Back gate", Vector3.new(0, FLOOR + 2, -52))
-	marker(root, "SignCourt", "Borda da quadra / Court edge", Vector3.new(62, FLOOR + 2, 6))
-	marker(root, "SignDefend", "Defenda a escola! / Defend the school!", Vector3.new(0, FLOOR + 20, -10))
+	marker(root, "SignEntrance", "Entrada / Entrance", Vector3.new(-40, FLOOR + 4, 0))
+	marker(root, "SignShop", "Secretaria / Shop", Vector3.new(-20, FLOOR + 5, -8.2))
+	marker(root, "SignDefend", "Defenda a escola! / Defend the school!", Vector3.new(0, FLOOR + 28, 0))
 
 	buildDummy(root)
 

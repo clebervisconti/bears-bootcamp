@@ -60,6 +60,10 @@ local function trophyPosition(): Vector3?
 	for _, inst in CollectionService:GetTagged(Names.Tags.Trophy) do
 		if inst:IsA("BasePart") then
 			-- Aim at the floor in front of the stand, so a path can reach it.
+			local approach = inst:GetAttribute("Approach")
+			if typeof(approach) == "Vector3" then
+				return approach
+			end
 			local p = inst.Position
 			return Vector3.new(p.X, 1, p.Z + 4)
 		end
@@ -687,7 +691,7 @@ end
 function ZombieService.hurt(
 	model: Model,
 	amount: number,
-	attacker: Player,
+	attacker: Player?,
 	knock: boolean?
 ): boolean
 	local agent: Agent? = nil
@@ -702,7 +706,7 @@ function ZombieService.hurt(
 	end
 	agent.health -= amount
 	model:SetAttribute("Health", agent.health)
-	if knock and agent.typeName ~= "King" then
+	if knock and attacker and agent.typeName ~= "King" then
 		local away = agent.root.Position
 			- (attacker.Character and attacker.Character:GetPivot().Position or agent.root.Position)
 		local flat = Vector3.new(away.X, 0, away.Z)
@@ -714,7 +718,9 @@ function ZombieService.hurt(
 	if agent.health <= 0 then
 		local spec = Balance.Zombies[agent.typeName]
 		dropAgent(agent)
-		PlayerState.addCoins(attacker, spec.coins)
+		if attacker then
+			PlayerState.addCoins(attacker, spec.coins)
+		end
 		return true
 	end
 	return false

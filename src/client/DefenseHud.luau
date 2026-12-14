@@ -143,6 +143,15 @@ local function refresh()
 		i18n.t("CoinsWord", locale),
 		tostring(coins)
 	)
+	local equipped = player.Character and player.Character:FindFirstChildOfClass("Tool")
+	if equipped and equipped:GetAttribute("WeaponId") == "Pistol" then
+		stats.Text ..= string.format(
+			"\n%s %s / %s",
+			i18n.t("Bullets", locale),
+			tostring(player:GetAttribute("PistolMag") or 0),
+			tostring(player:GetAttribute("PistolAmmo") or 0)
+		)
+	end
 	if player:GetAttribute("Downed") == true then
 		stats.Text ..= "\n" .. i18n.t("Downed", locale)
 	end
@@ -252,6 +261,15 @@ function DefenseHud.mount()
 			state.AttributeChanged:Connect(refresh)
 		end
 		player.AttributeChanged:Connect(refresh)
+		-- Show the bullet count as soon as the pistol is in hand.
+		local function watchTools(character: Model)
+			character.ChildAdded:Connect(refresh)
+			character.ChildRemoved:Connect(refresh)
+		end
+		player.CharacterAdded:Connect(watchTools)
+		if player.Character then
+			watchTools(player.Character)
+		end
 		refresh()
 	end)
 
