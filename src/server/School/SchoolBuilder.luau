@@ -13,7 +13,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
-local CollisionGroups = require(script.Parent.Parent.Defense.CollisionGroups)
 
 local Colors = Config.Colors
 
@@ -349,9 +348,11 @@ function SchoolBuilder.build()
 		-- A slab left at the origin fills the yard and blocks every wall.
 		baseplate.Anchored = true
 		baseplate.Locked = true
-		baseplate.Size = Vector3.new(512, 20, 512)
+		-- The whole city sits on this slab. Its top is the street.
+		baseplate.Size = Vector3.new(2048, 20, 2048)
 		baseplate.CFrame = CFrame.new(0, -10, 0)
-		baseplate.Color = Color3.fromRGB(18, 20, 26)
+		baseplate.Color = Color3.fromRGB(38, 40, 46)
+		baseplate.Material = Enum.Material.Asphalt
 	end
 
 	local old = Workspace:FindFirstChild(Names.School)
@@ -450,42 +451,8 @@ function SchoolBuilder.build()
 	fenceRun("FenceEastL", Vector3.new(1, fenceH, 60), CFrame.new(fenceX1, fy, 40))
 	fenceRun("FenceEastR", Vector3.new(1, fenceH, 60), CFrame.new(fenceX1, fy, -28))
 
-	local function boundary(name: string, size: Vector3, cf: CFrame)
-		local wall = part(root, name, size, cf, white, { transparency = 1, canQuery = false })
-		wall.CollisionGroup = CollisionGroups.Boundary
-		tag(wall, Names.Tags.Boundary)
-	end
-	boundary("GateFront", Vector3.new(12, fenceH, 1), CFrame.new(0, fy, fenceZ1))
-	boundary("GateBack", Vector3.new(12, fenceH, 1), CFrame.new(0, fy, fenceZ0))
-	boundary("GateCourt", Vector3.new(1, fenceH, 12), CFrame.new(fenceX1, fy, 6))
-
-	-- Entrances just inside the fence. Shamblers start at the front.
-	local function entrance(name: string, id: string, position: Vector3)
-		local pad = part(
-			root,
-			name,
-			Vector3.new(8, 0.3, 8),
-			CFrame.new(position),
-			red,
-			{ material = Enum.Material.Neon }
-		)
-		pad.Color = Color3.fromRGB(90, 20, 32)
-		pad:SetAttribute("EntranceId", id)
-		tag(pad, Names.Tags.Entrance)
-		local spawn = part(
-			root,
-			name .. "Spawn",
-			Vector3.new(1, 1, 1),
-			CFrame.new(position + Vector3.new(0, 3, 0)),
-			red,
-			{ transparency = 1, canCollide = false, canQuery = false }
-		)
-		spawn:SetAttribute("EntranceId", id)
-		tag(spawn, Names.Tags.Entrance)
-	end
-	entrance("EntranceFront", "Front", Vector3.new(0, FLOOR + 0.2, 66))
-	entrance("EntranceBack", "Back", Vector3.new(0, FLOOR + 0.2, -50))
-	entrance("EntranceCourt", "Court", Vector3.new(60, FLOOR + 0.2, 6))
+	-- The gates stay open: the city is open world now, and zombies walk in
+	-- from the ring road. Old player-only boundaries and yard spawn pads are gone.
 
 	-- Snap points for barricades, in the door gaps.
 	local function doorSnap(name: string, position: Vector3, look: Vector3)
@@ -616,6 +583,7 @@ function SchoolBuilder.build()
 	marker(root, "SignCafe", "Cantina / Cafeteria", Vector3.new(0, FLOOR + 4, -26))
 	marker(root, "SignBack", "Fundo / Back gate", Vector3.new(0, FLOOR + 2, -52))
 	marker(root, "SignCourt", "Borda da quadra / Court edge", Vector3.new(62, FLOOR + 2, 6))
+	marker(root, "SignDefend", "Defenda a escola! / Defend the school!", Vector3.new(0, FLOOR + 20, -10))
 
 	buildDummy(root)
 

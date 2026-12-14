@@ -11,6 +11,7 @@ local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
 local PlayerState = require(script.Parent.PlayerState)
 local SchoolBuilder = require(script.Parent.Parent.School.SchoolBuilder)
+local CityBuilder = require(script.Parent.Parent.City.CityBuilder)
 local Toast = require(script.Parent.Toast)
 local ZombieService = require(script.Parent.ZombieService)
 
@@ -108,7 +109,7 @@ local function runWave(gen: number, index: number)
 	while gen == generation and not failed and released < quota and os.clock() < deadline do
 		if os.clock() >= nextAt then
 			released += 1
-			ZombieService.enqueue(call[released] or "Shambler", index)
+			ZombieService.enqueue(call[released] or "Zombie", index)
 			nextAt += interval
 		end
 		if released == quota and ZombieService.remaining() == 0 then
@@ -138,6 +139,7 @@ local function loop(gen: number)
 	PlayerState.beginAttempt()
 	PlayerState.clearReady()
 	SchoolBuilder.build()
+	CityBuilder.ensure()
 	PlayerState.gather()
 	ZombieService.clear()
 	publish(Balance.Clock.Opening, false, "Hold")

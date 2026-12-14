@@ -1,10 +1,10 @@
 --!strict
 --[[
-	School night numbers from the 2026-12-12 defense scope.
-	Brute exists here as data. The school mix never spawns one.
+	Night defense numbers from the defense scope.
+	Three zombie types since 2026-12-13. They only ever attack players and cover.
 ]]
 
-export type ZombieType = "Shambler" | "Runner" | "Batter" | "Breaker" | "Brute"
+export type ZombieType = "Zombie" | "Lava" | "King"
 export type WeaponId = "Knife" | "Hammer" | "Bat" | "Pistol" | "Pump"
 export type PieceId = "Block" | "Fence" | "Barricade" | "Wall"
 export type ShopId = WeaponId | "PistolAmmo" | "PumpAmmo" | "Pieces"
@@ -39,9 +39,11 @@ Balance.ShopPiecePrice = 60
 Balance.CratePieces = 4
 Balance.CrateCount = 10
 
+-- Three types, locked 2026-12-13: Zombie (Zumbi), Lava Zombie (Zumbi de lava), King Zombie (Zumbi rei).
+-- Speeds, health and coins are first-playtest guesses.
 Balance.Zombies = {
-	Shambler = {
-		speed = 9,
+	Zombie = {
+		speed = 10,
 		health = 40,
 		swing = 1.1,
 		reach = 5,
@@ -50,56 +52,33 @@ Balance.Zombies = {
 		coins = 8,
 		scale = 1,
 	},
-	Runner = {
-		speed = 16,
-		health = 28,
-		swing = 0.7,
+	Lava = {
+		speed = 13,
+		health = 70,
+		swing = 0.9,
 		reach = 5,
 		weapon = "Knife",
-		cover = 10,
-		coins = 12,
-		scale = 1,
+		cover = 20,
+		coins = 15,
+		scale = 1.1,
 	},
-	Batter = {
-		speed = 11,
-		health = 64,
-		swing = 1.2,
-		reach = 6,
-		weapon = "Bat",
-		cover = 14,
-		coins = 16,
-		scale = 1,
-	},
-	Breaker = {
-		speed = 8,
-		health = 72,
-		swing = 1.0,
-		reach = 5,
-		weapon = "Bat",
-		cover = 25,
-		coins = 18,
-		scale = 1,
-		coverSwing = 0.5,
-	},
-	Brute = {
-		speed = 7,
-		health = 140,
+	King = {
+		speed = 9,
+		health = 220,
 		swing = 1.4,
 		reach = 7,
 		weapon = "Bat",
 		cover = 36,
-		coins = 40,
-		scale = 1.3,
+		coins = 50,
+		scale = 1.45,
 	},
 }
 
 -- Wave 1 damage. Wave 2 = x1.5, wave 3 = x2. Integers are the script values.
 Balance.Damage = {
-	Shambler = { 6, 9, 12 },
-	Runner = { 8, 12, 16 },
-	Breaker = { 10, 15, 20 },
-	Batter = { 14, 21, 28 },
-	Brute = { 18, 27, 36 },
+	Zombie = { 6, 9, 12 },
+	Lava = { 10, 15, 20 },
+	King = { 18, 27, 36 },
 }
 
 Balance.Weapons = {
@@ -144,20 +123,27 @@ Balance.Ammo = {
 	PumpAmmo = { price = 70, amount = 12, weapon = "Pump" },
 }
 
--- School teaches. Brute weight is 0. Later places can read ChurchMix.
-Balance.SchoolMix = {
-	{ Shambler = 1 },
-	{ Shambler = 0.7, Runner = 0.3 },
-	{ Shambler = 0.5, Runner = 0.3, Batter = 0.15, Breaker = 0.05 },
+-- Wave mix. Waves 2 and 3 are the locked 2026-12-13 numbers.
+-- Wave 1 was "mostly Zombie, some Lava": 90/10 is a guess.
+Balance.WaveMix = {
+	{ Zombie = 0.9, Lava = 0.1 },
+	{ Zombie = 0.8, Lava = 0.2 },
+	{ Zombie = 0.7, Lava = 0.2, King = 0.1 },
 }
 
-Balance.ChurchMix = {
-	{ Shambler = 0.7, Runner = 0.3 },
-	{ Shambler = 0.4, Runner = 0.25, Batter = 0.2, Breaker = 0.15 },
-	{ Shambler = 0.35, Runner = 0.25, Batter = 0.15, Breaker = 0.15, Brute = 0.1 },
+-- Zombies spawn on the city ring road, far from the school, on every side.
+Balance.EdgeSpawns = {
+	{ id = "East", x = 288, z = 0 },
+	{ id = "West", x = -288, z = 0 },
+	{ id = "South", x = 0, z = 288 },
+	{ id = "North", x = 0, z = -288 },
+	{ id = "SouthEast", x = 288, z = 192 },
+	{ id = "NorthWest", x = -288, z = -192 },
+	{ id = "SouthWest", x = -192, z = 288 },
+	{ id = "NorthEast", x = 192, z = -288 },
 }
 
-local TYPE_ORDER: { ZombieType } = { "Shambler", "Runner", "Batter", "Breaker", "Brute" }
+local TYPE_ORDER: { ZombieType } = { "Zombie", "Lava", "King" }
 
 function Balance.quota(playerCount: number, wave: number): number
 	local capped = math.clamp(playerCount, 1, Balance.PlayerCapForQuota)
@@ -172,11 +158,9 @@ end
 
 function Balance.allocate(quota: number, weights: { [string]: number }): { [ZombieType]: number }
 	local counts: { [ZombieType]: number } = {
-		Shambler = 0,
-		Runner = 0,
-		Batter = 0,
-		Breaker = 0,
-		Brute = 0,
+		Zombie = 0,
+		Lava = 0,
+		King = 0,
 	}
 	local sum = 0
 	for _, name in TYPE_ORDER do
@@ -185,12 +169,12 @@ function Balance.allocate(quota: number, weights: { [string]: number }): { [Zomb
 		counts[name] = n
 		sum += n
 	end
-	counts.Shambler = math.max(0, counts.Shambler + (quota - sum))
+	counts.Zombie = math.max(0, counts.Zombie + (quota - sum))
 	return counts
 end
 
 function Balance.rollCall(quota: number, wave: number): { ZombieType }
-	local weights = Balance.SchoolMix[wave] or Balance.SchoolMix[1]
+	local weights = Balance.WaveMix[wave] or Balance.WaveMix[1]
 	local counts = Balance.allocate(quota, weights)
 	local list: { ZombieType } = {}
 	for _, name in TYPE_ORDER do
@@ -205,17 +189,9 @@ function Balance.rollCall(quota: number, wave: number): { ZombieType }
 	return list
 end
 
-function Balance.entranceFor(typeName: ZombieType, wave: number): string
-	if wave == 1 then
-		return "Front"
-	end
-	if typeName == "Runner" then
-		return "Court"
-	end
-	if typeName == "Breaker" or typeName == "Brute" then
-		return "Back"
-	end
-	return "Front"
+function Balance.entranceFor(_typeName: ZombieType, _wave: number): string
+	local pick = Balance.EdgeSpawns[math.random(1, #Balance.EdgeSpawns)]
+	return pick.id
 end
 
 function Balance.nextWeapon(owned: { [string]: boolean }): WeaponId?

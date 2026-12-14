@@ -21,7 +21,7 @@ local BuildService = require(script.Parent.BuildService)
 local CollisionGroups = require(script.Parent.CollisionGroups)
 local PlayerState = require(script.Parent.PlayerState)
 
-type ZombieType = "Shambler" | "Runner" | "Batter" | "Breaker" | "Brute"
+type ZombieType = "Zombie" | "Lava" | "King"
 type Queued = { typeName: ZombieType, wave: number }
 
 type Agent = {
@@ -33,6 +33,7 @@ type Agent = {
 	health: number,
 	nextSwing: number,
 	nextMove: number,
+	lastGoal: Vector3?,
 	nextRepath: number,
 	computing: boolean,
 	waypoints: { PathWaypoint },
@@ -91,7 +92,8 @@ local function makeRig(typeName: ZombieType): Model
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
-	root.Size = Vector3.new(2 * scale, 5 * scale, 2 * scale)
+	-- Root floats on HipHeight so zombies step up curbs, lots and the school yard.
+	root.Size = Vector3.new(2 * scale, 2.2 * scale, 1.2 * scale)
 	root.Transparency = 1
 	root.CanCollide = true
 	root.Anchored = false
@@ -100,21 +102,38 @@ local function makeRig(typeName: ZombieType): Model
 	local torso = Instance.new("Part")
 	torso.Name = "Torso"
 	torso.Size = Vector3.new(2 * scale, 2.2 * scale, 1 * scale)
-	torso.Color = if typeName == "Runner"
-		then Color3.fromRGB(120, 48, 48)
-		elseif typeName == "Batter" then Color3.fromRGB(70, 78, 120)
-		elseif typeName == "Breaker" then Color3.fromRGB(90, 70, 48)
+	torso.Color = if typeName == "Lava"
+		then Color3.fromRGB(255, 90, 20)
+		elseif typeName == "King" then Color3.fromRGB(110, 40, 150)
 		else Config.Colors.ZombieShirt
+	if typeName == "Lava" then
+		torso.Material = Enum.Material.Neon
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 110, 30)
+		glow.Range = 12
+		glow.Brightness = 1.5
+		glow.Shadows = false
+		glow.Parent = torso
+	end
 	torso.CanCollide = false
 	torso.Massless = true
 	torso.CFrame = root.CFrame
 	torso.Parent = model
 	weld(root, torso)
+	local legs = Instance.new("Part")
+	legs.Name = "Legs"
+	legs.Size = Vector3.new(1.7 * scale, 1.9 * scale, 0.9 * scale)
+	legs.Color = Color3.fromRGB(50, 50, 60)
+	legs.CanCollide = false
+	legs.Massless = true
+	legs.CFrame = root.CFrame * CFrame.new(0, -2.05 * scale, 0)
+	legs.Parent = model
+	weld(root, legs)
 	local head = Instance.new("Part")
 	head.Name = "Head"
 	head.Shape = Enum.PartType.Ball
 	head.Size = Vector3.new(1.4, 1.4, 1.4) * scale
-	head.Color = Config.Colors.ZombieSkin
+	head.Color = if typeName == "Lava" then Color3.fromRGB(60, 30, 24) else Config.Colors.ZombieSkin
 	head.CanCollide = false
 	head.Massless = true
 	head.CFrame = root.CFrame * CFrame.new(0, 1.6 * scale, 0)
@@ -132,6 +151,19 @@ local function makeRig(typeName: ZombieType): Model
 		eye.CFrame = head.CFrame * CFrame.new(side, 0.05, -0.55)
 		eye.Parent = model
 		weld(head, eye)
+	end
+	if typeName == "King" then
+		local crown = Instance.new("Part")
+		crown.Name = "Crown"
+		crown.Size = Vector3.new(1.3, 0.6, 1.3) * scale
+		crown.Color = Color3.fromRGB(255, 200, 40)
+		crown.Material = Enum.Material.Neon
+		crown.CanCollide = false
+		crown.CanQuery = false
+		crown.Massless = true
+		crown.CFrame = head.CFrame * CFrame.new(0, 0.85 * scale, 0)
+		crown.Parent = model
+		weld(head, crown)
 	end
 	local scarf = Instance.new("Part")
 	scarf.Name = "Scarf"
@@ -162,7 +194,7 @@ local function makeRig(typeName: ZombieType): Model
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	hum.BreakJointsOnDeath = false
-	hum.HipHeight = 0
+	hum.HipHeight = 1.9 * scale
 	hum.WalkSpeed = spec.speed
 	hum.JumpPower = 0
 	hum.JumpHeight = 0
@@ -315,6 +347,7 @@ local function spawnOne(item: Queued)
 		health = spec.health,
 		nextSwing = 0,
 		nextMove = 0,
+		lastGoal = nil,
 		nextRepath = os.clock() + (nextId % 5) * 0.15,
 		computing = false,
 		waypoints = {},
@@ -449,19 +482,6 @@ local function stepAgent(agent: Agent)
 	if not player or not target then
 		return
 	end
-	-- A Breaker smashes the nearest door, window, or player wall before it chases.
-	if agent.typeName == "Breaker" then
-		local cover = BuildService.nearestCover(agent.root.Position, spec.reach + 1)
-		if cover then
-			local swing = spec.coverSwing or spec.swing
-			if now >= agent.nextSwing then
-				agent.nextSwing = now + swing
-				BuildService.damage(cover, spec.cover)
-			end
-			stopWalking(agent)
-			return
-		end
-	end
 	if now >= agent.nextRepath then
 		repath(agent, target)
 	end
@@ -475,8 +495,14 @@ local function stepAgent(agent: Agent)
 			agent.nextRepath = 0
 		else
 			goal = wp.Position
-			if (agent.root.Position - wp.Position).Magnitude < 3 then
+			-- Flat distance: waypoints sit on the floor, the root is ~3 studs up.
+			local flat = agent.root.Position - wp.Position
+			if Vector3.new(flat.X, 0, flat.Z).Magnitude < 4 then
 				agent.wpIndex += 1
+				local nextWp = agent.waypoints[agent.wpIndex]
+				if nextWp then
+					goal = nextWp.Position
+				end
 			end
 		end
 	end
@@ -486,7 +512,7 @@ local function stepAgent(agent: Agent)
 	-- No open waypoint: the wall is the cover. Hit it. Do not walk through it.
 	if lineCover and lineDist and lineDist <= spec.reach + 1 and not goal then
 		if now >= agent.nextSwing then
-			agent.nextSwing = now + (spec.coverSwing or spec.swing)
+			agent.nextSwing = now + spec.swing
 			BuildService.damage(lineCover, spec.cover)
 		end
 		stopWalking(agent)
@@ -506,7 +532,7 @@ local function stepAgent(agent: Agent)
 					Balance.damageFor(agent.typeName, agent.wave),
 					agent.root.Position
 				)
-				if agent.typeName == "Batter" then
+				if agent.typeName == "King" then
 					local hum = player.Character
 						and player.Character:FindFirstChildOfClass("Humanoid")
 					local root = player.Character
@@ -540,8 +566,10 @@ local function stepAgent(agent: Agent)
 		end
 	end
 	local moveGoal = goal
-	if moveGoal and now >= agent.nextMove then
+	-- Reissue on a new waypoint too, or a long city path crawls one waypoint per 2 s.
+	if moveGoal and (now >= agent.nextMove or agent.lastGoal ~= moveGoal) then
 		agent.humanoid:MoveTo(moveGoal)
+		agent.lastGoal = moveGoal
 		agent.nextMove = now + 2
 	end
 end
@@ -564,7 +592,7 @@ function ZombieService.hurt(
 	end
 	agent.health -= amount
 	model:SetAttribute("Health", agent.health)
-	if knock and agent.typeName ~= "Breaker" then
+	if knock and agent.typeName ~= "King" then
 		local away = agent.root.Position
 			- (attacker.Character and attacker.Character:GetPivot().Position or agent.root.Position)
 		local flat = Vector3.new(away.X, 0, away.Z)
@@ -585,7 +613,7 @@ end
 function ZombieService.stun(model: Model, seconds: number)
 	for _, agent in agents do
 		if agent.model == model and agent.alive then
-			if agent.typeName == "Shambler" or agent.typeName == "Runner" then
+			if agent.typeName ~= "King" then
 				agent.stunUntil = os.clock() + seconds
 				agent.humanoid.WalkSpeed = 0
 				task.delay(seconds, function()
