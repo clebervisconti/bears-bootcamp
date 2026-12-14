@@ -19,6 +19,7 @@ local ZombieBars = require(script.ZombieBars)
 local WallBars = require(script.WallBars)
 local TeleportBar = require(script.TeleportBar)
 local Controls = require(script.Controls)
+local GameFeel = require(script.GameFeel)
 
 local player = Players.LocalPlayer
 local locale = LocaleController.resolve(player)
@@ -51,6 +52,7 @@ print(
 )
 
 local gui = DefenseHud.mount()
+GameFeel.mount(gui)
 ShopClient.mount()
 BuildClient.mount(gui)
 CombatClient.mount()

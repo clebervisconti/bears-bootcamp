@@ -171,7 +171,7 @@ local function chest(parent: Instance, x: number, z: number)
 	prompt.ActionText = "Abrir baú / Open chest"
 	prompt.ObjectText = "?"
 	prompt.HoldDuration = 0.3
-	prompt.MaxActivationDistance = 8
+	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = box
 	CollectionService:AddTag(box, Names.Tags.Crate)
@@ -601,8 +601,8 @@ local function zombieSpawns(parent: Instance)
 		marker.Transparency = 1
 		marker:SetAttribute("EntranceId", id)
 		CollectionService:AddTag(marker, Names.Tags.Entrance)
-		local glow = part(parent, id .. "Glow", Vector3.new(10, 0.2, 10), CFrame.new(item.x, 0.15, item.z), Color3.fromRGB(110, 30, 40), Enum.Material.Neon, false)
-		glow.Transparency = 0.3
+		local glow = part(parent, id .. "Glow", Vector3.new(10, 0.2, 10), CFrame.new(item.x, 0.15, item.z), Color3.fromRGB(40, 80, 50), Enum.Material.SmoothPlastic, false)
+		glow.Transparency = 1
 	end
 end
 
@@ -650,7 +650,27 @@ end
 local function applyNight()
 	-- Early night, bright enough for kids to read the streets.
 	Lighting.ClockTime = 19.6
+	Lighting.Technology = Enum.Technology.Future
 	Lighting.Brightness = 2
+	if not Lighting:FindFirstChild("NightAtmosphere") then
+		local atmo = Instance.new("Atmosphere")
+		atmo.Name = "NightAtmosphere"
+		atmo.Density = 0.35
+		atmo.Offset = 0.2
+		atmo.Color = Color3.fromRGB(150, 170, 210)
+		atmo.Decay = Color3.fromRGB(50, 60, 90)
+		atmo.Glare = 0
+		atmo.Haze = 1.4
+		atmo.Parent = Lighting
+	end
+	if not Lighting:FindFirstChild("NightBloom") then
+		local bloom = Instance.new("BloomEffect")
+		bloom.Name = "NightBloom"
+		bloom.Intensity = 0.6
+		bloom.Size = 20
+		bloom.Threshold = 0.95
+		bloom.Parent = Lighting
+	end
 	Lighting.ExposureCompensation = 0.3
 	Lighting.Ambient = Color3.fromRGB(130, 136, 165)
 	Lighting.OutdoorAmbient = Color3.fromRGB(135, 142, 175)

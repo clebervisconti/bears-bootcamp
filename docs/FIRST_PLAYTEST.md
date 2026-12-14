@@ -1,6 +1,6 @@
-# First Studio playtest — school night
+# First Studio playtest — school night in Pinheiral
 
-Cleber and Lorenzo, ages 9–14. Night school, no gore, friendly fire off. Portuguese and English.
+Cleber and Lorenzo, ages 9–14. Night school in the city Pinheiral, no gore, friendly fire off. Portuguese and English.
 
 Do not publish the Experience. Save the place in Studio (File → Save) so the two of you can open it again. Stay signed in as **Lbviscontigamer**.
 
@@ -14,7 +14,7 @@ rojo serve default.project.json
 
 Studio → Rojo plugin → Connect → **Play**.
 
-On Play the server builds `Workspace.School` (lobby, classrooms, cafeteria, courtyard, fence, shop desk, ten crates). You spawn in the lobby with a knife, 100 health, and 0 Coins.
+On Play the server builds `Workspace.School` and `Workspace.City` (Pinheiral: houses, mansions, hospital, police, mall, ring-road zombie spawns). You spawn in the school hall with a knife, 100 health, and 0 Coins. Materials come from house chests.
 
 The HUD uses the safe area. The locale pill reads **PT · en** or **pt · EN**.
 

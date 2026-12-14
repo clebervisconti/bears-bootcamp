@@ -130,6 +130,9 @@ function CombatService.sync(player: Player)
 		return
 	end
 	strip(player)
+	if player:GetAttribute("Challenge") == "Knife" then
+		rec.gun = ""
+	end
 	-- Fixed order: gun in slot 1, melee in slot 2. Spawn with the gun in hand (QA B1).
 	local gun: Tool? = nil
 	if rec.gun ~= "" then
@@ -207,6 +210,56 @@ local function tracer(from: Vector3, to: Vector3)
 	end)
 end
 
+local function applyGunDamage(player: Player, model: Model, origin: Vector3, range: number, damage: number, knock: boolean?)
+	local root = model.PrimaryPart
+	local dist = if root then (root.Position - origin).Magnitude else 0
+	local scaled = damage
+	if player:GetAttribute("Role") == "Shooter" then
+		scaled *= 1.1
+	end
+	if range >= 30 and dist > 12 then
+		scaled = scaled * math.clamp(1 - (dist - 12) / 28, 0.35, 1)
+	end
+	ZombieService.hurt(model, scaled, player, knock)
+end
+
+-- A spherecast that starts inside a zombie reports nothing. Point-blank
+-- shots (playtest BB-002) look for a zombie already around the muzzle.
+local function closeZombie(player: Player, origin: Vector3, direction: Vector3): Model?
+	local folder = Workspace:FindFirstChild("Zombies")
+	if not folder then
+		return nil
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { folder }
+	local parts = Workspace:GetPartBoundsInRadius(origin + direction * 1.5, 2.5, params)
+	local best: Model? = nil
+	local bestDist = math.huge
+	for _, part in parts do
+		local model = ZombieService.modelFromHit(part)
+		local root = model and model.PrimaryPart
+		if model and root then
+			local offset = root.Position - origin
+			local dist = offset.Magnitude
+			if dist > 0.05 and dist < bestDist and offset.Unit:Dot(direction) > 0.5 then
+				local block = RaycastParams.new()
+				block.FilterType = Enum.RaycastFilterType.Exclude
+				local list = excludePlayers(player.Character)
+				table.insert(list, model)
+				block.FilterDescendantsInstances = list
+				block.RespectCanCollide = true
+				local wall = Workspace:Raycast(origin, offset, block)
+				if not wall or wall.Distance > dist - 1 then
+					best = model
+					bestDist = dist
+				end
+			end
+		end
+	end
+	return best
+end
+
 local function rayHit(
 	player: Player,
 	origin: Vector3,
@@ -215,24 +268,27 @@ local function rayHit(
 	damage: number,
 	knock: boolean?
 )
+	local close = closeZombie(player, origin, direction)
+	if close then
+		local root = close.PrimaryPart
+		tracer(origin, if root then root.Position else origin + direction * 3)
+		applyGunDamage(player, close, origin, range, damage, knock)
+		return
+	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = excludePlayers(player.Character)
 	params.RespectCanCollide = true
-	-- A thin sphere instead of a line: a shot that grazes a zombie still counts.
-	local hit = Workspace:Spherecast(origin, 0.6, direction * range, params)
+	-- Start behind the chest so a zombie overlapping the player is not the cast origin.
+	local pulled = origin - direction * 1.5
+	local hit = Workspace:Spherecast(pulled, 0.6, direction * (range + 1.5), params)
 	tracer(origin, if hit then hit.Position else origin + direction * range)
 	if not hit then
 		return
 	end
 	local model = ZombieService.modelFromHit(hit.Instance)
 	if model then
-		local dist = (hit.Position - origin).Magnitude
-		local scaled = damage
-		if range >= 30 and dist > 12 then
-			scaled = damage * math.clamp(1 - (dist - 12) / 28, 0.35, 1)
-		end
-		ZombieService.hurt(model, scaled, player, knock)
+		applyGunDamage(player, model, origin, range, damage, knock)
 	end
 end
 
@@ -402,6 +458,14 @@ function CombatService.swing(player: Player, direction: Vector3): string?
 		return nil
 	end
 	if not spendMag(player, id) then
+		local reserve = if id == "Pistol" then rec.pistolReserve else rec.pumpReserve
+		if reserve <= 0 then
+			rec.gun = ""
+			rec.reloading = false
+			PlayerState.mirror(player)
+			CombatService.sync(player)
+			return "EmptyMelee"
+		end
 		CombatService.reload(player)
 		return "NoAmmo"
 	end

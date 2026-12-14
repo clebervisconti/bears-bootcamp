@@ -313,6 +313,36 @@ local function makeRig(typeName: ZombieType): Model
 	end
 	CollisionGroups.apply(model, CollisionGroups.Zombies)
 	CollectionService:AddTag(model, Names.Tags.Zombie)
+	if typeName == "Lava" then
+		local embers = Instance.new("ParticleEmitter")
+		embers.Name = "Embers"
+		embers.Rate = 6
+		embers.Lifetime = NumberRange.new(0.2, 0.45)
+		embers.Speed = NumberRange.new(0.3, 1)
+		embers.LightEmission = 0.3
+		embers.Size = NumberSequence.new(0.35)
+		embers.Color = ColorSequence.new(Color3.fromRGB(255, 140, 40))
+		embers.Parent = root
+		for _, d in model:GetDescendants() do
+			if d:IsA("ParticleEmitter") and d ~= embers then
+				d.Rate = math.min(d.Rate, 4)
+				d.LightEmission = math.min(d.LightEmission, 0.3)
+				d.Size = NumberSequence.new(0.4)
+			end
+		end
+	end
+	if typeName == "King" then
+		local cape = Instance.new("Part")
+		cape.Name = "Cape"
+		cape.Size = Vector3.new(1.8 * scale, 2.2 * scale, 0.15)
+		cape.Color = Color3.fromRGB(80, 20, 90)
+		cape.CanCollide = false
+		cape.CanQuery = false
+		cape.Massless = true
+		cape.CFrame = root.CFrame * CFrame.new(0, 0.2, 0.8 * scale)
+		cape.Parent = model
+		weld(root, cape)
+	end
 	return model
 end
 
@@ -733,6 +763,7 @@ function ZombieService.hurt(
 	end
 	agent.health -= amount
 	model:SetAttribute("Health", agent.health)
+	model:SetAttribute("LastHurt", os.clock())
 	if knock and attacker and agent.typeName ~= "King" then
 		local away = agent.root.Position
 			- (attacker.Character and attacker.Character:GetPivot().Position or agent.root.Position)

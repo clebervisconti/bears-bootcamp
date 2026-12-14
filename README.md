@@ -2,7 +2,7 @@
 
 **PT/EN** · Open-source Roblox experience · MIT License
 
-Night **school defense** on a recognizable Alto de Pinheiros (Leopoldina)–inspired campus (red / white / black). Kid-safe action for ages **9–14** — 1 to 5 friends hold the school for three waves. The place stays private until Cleber and Lorenzo have played it.
+Night **school defense** in the original city **Pinheiral**. The school sits in the middle of a 9×9 block grid (houses, mansions, a hospital, police, a mall). Kid-safe action for ages **9–14** — 1 to 5 friends hold the school trophy for three waves. Zombies walk in from the ring road. The place stays private until Cleber and Lorenzo have played it.
 
 > **Idioma / Language:** UI and docs target **Portuguese + English**. Default in-game copy leans PT; English strings ship in the same i18n tables.
 
@@ -67,7 +67,7 @@ default.project.json
 aftman.toml / rokit.toml
 ```
 
-Playable loop: **night school defense**. The server builds `Workspace.School` on Play (lobby, classrooms, cafeteria, courtyard, fence, shop desk, crates). Players start with a knife, spend **Coins**, and place cover from crate pieces. Three waves. PT/EN HUD. How to Play is in [`docs/FIRST_PLAYTEST.md`](docs/FIRST_PLAYTEST.md). The older CTF greybox notes in [`docs/GREYBOX.md`](docs/GREYBOX.md) are retired.
+Playable loop: **night school defense in Pinheiral**. On Play the server builds `Workspace.School` and `Workspace.City` (`src/server/City/CityBuilder.luau`). Players start with a knife, spend **Coins**, open house chests for wood, stone and metal, and place cover. Three waves (solo quotas 3, 10, 18). PT/EN HUD. How to Play is in [`docs/FIRST_PLAYTEST.md`](docs/FIRST_PLAYTEST.md). The older CTF greybox notes in [`docs/GREYBOX.md`](docs/GREYBOX.md) are retired.
 
 ## Product docs
 

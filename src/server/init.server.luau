@@ -25,6 +25,15 @@ local RemoteActions = require(script.Defense.RemoteActions)
 
 Players.CharacterAutoLoads = false
 pcall(function()
+	local starter = game:GetService("StarterPlayer")
+	starter.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
+end)
+pcall(function()
+	Workspace.StreamingEnabled = true
+	Workspace.StreamingMinRadius = 128
+	Workspace.StreamingTargetRadius = 256
+end)
+pcall(function()
 	Workspace.PlayerCharacterDestroyBehavior = Enum.PlayerCharacterDestroyBehavior.Enabled
 end)
 

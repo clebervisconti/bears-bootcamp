@@ -29,6 +29,9 @@ local MIN = {
 	place = 0.2,
 	retry = 1,
 	teleport = 3,
+	role = 0.4,
+	challenge = 0.4,
+	hat = 0.4,
 }
 
 local function finiteVector(v: any): Vector3?
@@ -112,7 +115,7 @@ function RemoteActions.handle(
 		end
 		local where: Vector3? = nil
 		if a == "school" then
-			where = Vector3.new(-27, 3.5, 0)
+			where = Vector3.new(6, 4, 16)
 		elseif a == "gunshop" then
 			for _, inst in CollectionService:GetTagged(Names.Tags.Shop) do
 				if inst:IsA("BasePart") and inst.Name == "ShopCounter" then
@@ -131,6 +134,32 @@ function RemoteActions.handle(
 			task.wait()
 		end
 		character:PivotTo(CFrame.new(where))
+		return nil
+	end
+	if action == "role" and (a == "Builder" or a == "Medic" or a == "Shooter") then
+		player:SetAttribute("Role", a)
+		return nil
+	end
+	if action == "challenge" and a == "Knife" then
+		player:SetAttribute("Challenge", "Knife")
+		local rec = PlayerState.get(player)
+		if rec then
+			rec.gun = ""
+			PlayerState.mirror(player)
+			CombatService.sync(player)
+		end
+		return nil
+	end
+	if action == "hat" then
+		if player:GetAttribute("BearHat") == true then
+			return "Owned"
+		end
+		if not PlayerState.trySpend(player, 30) then
+			Toast.send(player, "NeedCoins")
+			return "NeedCoins"
+		end
+		player:SetAttribute("BearHat", true)
+		Toast.send(player, "Bought")
 		return nil
 	end
 	if action == "retry" then
