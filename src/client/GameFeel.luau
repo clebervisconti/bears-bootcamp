@@ -51,25 +51,91 @@ function GameFeel.mount(gui: ScreenGui)
 		prompt.ObjectText = i18n.t("ChestName", locale)
 	end)
 
+	-- Sits beside the health bar, or under it when the screen is too narrow.
+	-- The old top-left box covered "Vida 100 / 100".
 	local list = Instance.new("Frame")
 	list.Name = "Tutorial"
 	list.AnchorPoint = Vector2.new(0, 0)
-	list.Position = UDim2.fromScale(0.02, 0.08)
-	list.Size = UDim2.fromOffset(240, 110)
 	list.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
 	list.BackgroundTransparency = 0.15
+	list.ClipsDescendants = true
+	list.AutomaticSize = Enum.AutomaticSize.Y
+	list.Size = UDim2.fromOffset(220, 0)
 	list.Parent = gui
+	local listCap = Instance.new("UISizeConstraint")
+	listCap.Name = "Cap"
+	listCap.MaxSize = Vector2.new(300, 110)
+	listCap.Parent = list
+	local listPad = Instance.new("UIPadding")
+	listPad.PaddingTop = UDim.new(0, 4)
+	listPad.PaddingBottom = UDim.new(0, 4)
+	listPad.PaddingLeft = UDim.new(0, 8)
+	listPad.PaddingRight = UDim.new(0, 8)
+	listPad.Parent = list
+	local listCorner = Instance.new("UICorner")
+	listCorner.CornerRadius = UDim.new(0, 8)
+	listCorner.Parent = list
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, -8, 1, 0)
-	title.Position = UDim2.fromOffset(8, 0)
+	title.Size = UDim2.new(1, 0, 0, 0)
+	title.AutomaticSize = Enum.AutomaticSize.Y
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextYAlignment = Enum.TextYAlignment.Top
 	title.TextColor3 = Color3.fromRGB(255, 255, 255)
 	title.Font = Enum.Font.GothamBold
-	title.TextSize = 16
+	title.TextSize = 13
 	title.TextWrapped = true
 	title.Parent = list
+
+	local function placeChecklist()
+		local life = gui:FindFirstChild("LifeBar")
+		if not life or not life:IsA("GuiObject") or life.AbsoluteSize.Y < 2 then
+			return
+		end
+		local fit = gui:FindFirstChild("Fit")
+		local scale = if fit and fit:IsA("UIScale") and fit.Scale > 0 then fit.Scale else 1
+		local canvas = gui.AbsoluteSize.X / scale
+		local gap = 8
+		-- Stay in LifeBar's UDim space so a short viewport cannot slide the list over the number.
+		local lifeRightScale = life.Position.X.Scale + life.Size.X.Scale
+		local lifeRightOffset = life.Position.X.Offset + life.Size.X.Offset
+		local udimW = life.Size.X.Scale * canvas + life.Size.X.Offset
+		local extraW = math.max(0, life.AbsoluteSize.X / scale - udimW)
+		local lifeRightPx = lifeRightScale * canvas + lifeRightOffset + extraW
+		local rightLimit = canvas - 12
+		local status = gui:FindFirstChild("Status")
+		if status and status:IsA("GuiObject") and status.AbsoluteSize.X > 2 then
+			local statusLeft = (status.AbsolutePosition.X - gui.AbsolutePosition.X) / scale
+			rightLimit = math.min(rightLimit, statusLeft - gap)
+		end
+		local beside = rightLimit - (lifeRightPx + gap)
+		if beside >= 160 then
+			local width = math.min(300, beside)
+			list.Position = UDim2.new(lifeRightScale, math.floor(lifeRightOffset + extraW + gap), life.Position.Y.Scale, life.Position.Y.Offset)
+			list.Size = UDim2.fromOffset(math.floor(width), 0)
+			listCap.MaxSize = Vector2.new(math.floor(width), 110)
+			title.TextSize = 13
+		else
+			local renderedH = life.AbsoluteSize.Y / scale
+			local width = math.max(160, math.floor(udimW + extraW))
+			list.Position = UDim2.new(
+				life.Position.X.Scale,
+				life.Position.X.Offset,
+				life.Position.Y.Scale,
+				life.Position.Y.Offset + math.ceil(renderedH) + gap
+			)
+			list.Size = UDim2.fromOffset(width, 0)
+			local room = 72
+			local teleport = gui:FindFirstChild("TeleportBar")
+			if teleport and teleport:IsA("GuiObject") and teleport.AbsolutePosition.Y > life.AbsolutePosition.Y then
+				local top = (life.AbsolutePosition.Y + life.AbsoluteSize.Y - gui.AbsolutePosition.Y) / scale + gap
+				local teleportTop = (teleport.AbsolutePosition.Y - gui.AbsolutePosition.Y) / scale
+				room = math.max(40, teleportTop - top - 4)
+			end
+			listCap.MaxSize = Vector2.new(width, math.floor(room))
+			title.TextSize = if room < 64 then 11 else 12
+		end
+	end
 
 	local summary = Instance.new("TextLabel")
 	summary.Name = "Summary"
@@ -99,6 +165,7 @@ function GameFeel.mount(gui: ScreenGui)
 		local state = ReplicatedStorage:FindFirstChild(Names.State)
 		local phase = if state then state:GetAttribute("Phase") else "build"
 		list.Visible = phase == "build" or phase == "break"
+		placeChecklist()
 		if phase == "lost" or phase == "clear" then
 			summary.Visible = true
 			local coins = tonumber(player:GetAttribute("Coins")) or 0
@@ -185,47 +252,70 @@ function GameFeel.mount(gui: ScreenGui)
 	end
 	CollectionService:GetInstanceAddedSignal(Names.Tags.Zombie):Connect(watchZombie)
 
+	local lifeBar = gui:FindFirstChild("LifeBar")
+	if lifeBar and lifeBar:IsA("GuiObject") then
+		lifeBar:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeChecklist)
+	end
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeChecklist)
+	end
+	task.defer(placeChecklist)
+
+	-- Each label gets its own button. A shared 78px width let
+	-- "Noite só de faca" and "Chapéu de urso" paint as one string.
 	local row = Instance.new("Frame")
 	row.Name = "NightChoices"
 	row.AnchorPoint = Vector2.new(0, 1)
-	row.Position = UDim2.fromScale(0.02, 0.96)
-	row.Size = UDim2.fromOffset(420, 36)
+	row.Position = UDim2.new(0.02, 0, 0.97, 0)
+	row.Size = UDim2.new(0.96, 0, 0, 0)
+	row.AutomaticSize = Enum.AutomaticSize.Y
 	row.BackgroundTransparency = 1
 	row.Parent = gui
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Wraps = true
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	layout.Parent = row
-	local choices = {
-		{ "Builder", "RoleBuilder", "role" },
-		{ "Medic", "RoleMedic", "role" },
-		{ "Shooter", "RoleShooter", "role" },
-		{ "Knife", "KnifeNight", "challenge" },
-		{ "hat", "BearHat", "hat" },
-	}
-	for _, item in choices do
+
+	local function choiceButton(order: number, key: string, action: string?, extra: string?)
 		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.fromOffset(78, 32)
+		btn.Name = key
+		btn.LayoutOrder = order
+		btn.AutomaticSize = Enum.AutomaticSize.X
+		btn.Size = UDim2.fromOffset(0, 32)
 		btn.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
 		btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 		btn.Font = Enum.Font.GothamBold
-		btn.TextSize = 12
-		btn.Text = i18n.t(item[2], DefenseHud.locale())
+		btn.TextSize = 13
+		btn.AutoLocalize = false
+		btn.TextXAlignment = Enum.TextXAlignment.Center
 		btn.Parent = row
-		btn.Activated:Connect(function()
-			cue("rbxasset://sounds/switch.wav", 0.3)
-			fire(item[3], item[1])
-		end)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 10)
+		pad.PaddingRight = UDim.new(0, 10)
+		pad.Parent = btn
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 6)
+		corner.Parent = btn
+		if action then
+			btn.Activated:Connect(function()
+				cue("rbxasset://sounds/switch.wav", 0.3)
+				fire(action, extra)
+			end)
+		end
+		return btn
 	end
 
-	local photo = Instance.new("TextButton")
-	photo.Size = UDim2.fromOffset(64, 32)
-	photo.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
-	photo.TextColor3 = Color3.fromRGB(255, 255, 255)
-	photo.Font = Enum.Font.GothamBold
-	photo.TextSize = 12
-	photo.Text = "Foto"
-	photo.Parent = row
+	local choices = {
+		choiceButton(1, "RoleBuilder", "role", "Builder"),
+		choiceButton(2, "RoleMedic", "role", "Medic"),
+		choiceButton(3, "RoleShooter", "role", "Shooter"),
+		choiceButton(4, "KnifeNight", "challenge", "Knife"),
+		choiceButton(5, "BearHat", "hat", nil),
+	}
+	local photo = choiceButton(6, "Photo", nil, nil)
 	photo.Activated:Connect(function()
 		gui.Enabled = not gui.Enabled
 		if not gui.Enabled then
@@ -234,6 +324,16 @@ function GameFeel.mount(gui: ScreenGui)
 			end)
 		end
 	end)
+
+	local function paintChoices()
+		local locale = DefenseHud.locale()
+		for _, btn in choices do
+			btn.Text = i18n.t(btn.Name, locale)
+		end
+		photo.Text = i18n.t("Photo", locale)
+	end
+	paintChoices()
+	player:GetAttributeChangedSignal("Locale"):Connect(paintChoices)
 end
 
 return GameFeel
