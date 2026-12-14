@@ -650,7 +650,7 @@ end
 local function applyNight()
 	-- Early night, bright enough for kids to read the streets.
 	Lighting.ClockTime = 19.6
-	Lighting.Technology = Enum.Technology.Future
+	-- Technology is not writable from a game script; setting it aborted the night loop.
 	Lighting.Brightness = 2
 	if not Lighting:FindFirstChild("NightAtmosphere") then
 		local atmo = Instance.new("Atmosphere")
