@@ -150,7 +150,14 @@ local function attachPrompt(player: Player, rec: Record)
 	local reviveText = i18n.t("Revive", "pt") .. " / " .. i18n.t("Revive", "en")
 	prompt.ObjectText = reviveText
 	prompt.ActionText = reviveText
-	prompt.HoldDuration = Balance.ReviveHold
+	local hold = Balance.ReviveHold
+	for _, other in Players:GetPlayers() do
+		if other:GetAttribute("Role") == "Medic" then
+			hold = 1.2
+			break
+		end
+	end
+	prompt.HoldDuration = hold
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
 	prompt.ClickablePrompt = false
@@ -369,6 +376,19 @@ function PlayerState.gather()
 	end
 end
 
+local function refillAmmo(rec: Record)
+	local pistol = Balance.Weapons.Pistol
+	local pump = Balance.Weapons.Pump
+	if rec.pistolReserve < (pistol.grant :: number) then
+		rec.pistolReserve = pistol.grant :: number
+	end
+	rec.pistolMag = pistol.mag :: number
+	if rec.pumpReserve < (pump.grant :: number) then
+		rec.pumpReserve = pump.grant :: number
+	end
+	rec.pumpMag = pump.mag :: number
+end
+
 function PlayerState.restoreAll()
 	for player, rec in records do
 		if player.Parent then
@@ -377,6 +397,7 @@ function PlayerState.restoreAll()
 			rec.downedHurt = 0
 			rec.finished = false
 			rec.reloading = false
+			refillAmmo(rec)
 			clearPrompt(rec)
 			applyMove(player, rec)
 			mirror(player, rec)

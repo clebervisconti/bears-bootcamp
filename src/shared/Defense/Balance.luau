@@ -30,7 +30,8 @@ Balance.Clock = {
 	Break = 60, -- truce between waves (Cleber, 2026-12-14)
 }
 
-Balance.WaveMultiplier = { 5, 10, 30 }
+-- Solo-scale quotas (playtest 14 Dec): wave 1 is a teaching night, wave 3 is not a x3 cliff.
+Balance.WaveMultiplier = { 3, 10, 18 }
 
 Balance.WavePay = { 40, 80, 140 }
 Balance.PlacePay = 200
@@ -48,7 +49,7 @@ Balance.Zombies = {
 	Zombie = {
 		speed = 12,
 		health = 40,
-		swing = 1.1,
+		swing = 1.4,
 		reach = 5,
 		weapon = "Knife",
 		coins = 10, -- R$ 10 per normal zombie (Cleber, 2026-12-14)
@@ -76,7 +77,7 @@ Balance.Zombies = {
 
 -- Wave 1 damage. Wave 2 = x1.5, wave 3 = x2. Integers are the script values.
 Balance.Damage = {
-	Zombie = { 6, 9, 12 },
+	Zombie = { 4, 9, 12 },
 	Lava = { 10, 15, 20 },
 	King = { 18, 27, 36 },
 }

@@ -53,6 +53,17 @@ local function hookCrate(box: Instance)
 	if not box:IsA("BasePart") then
 		return
 	end
+	local kept = false
+	for _, child in box:GetChildren() do
+		if child:IsA("ProximityPrompt") and child.Name == "CratePrompt" then
+			if kept then
+				child:Destroy()
+			else
+				kept = true
+				child.MaxActivationDistance = 10
+			end
+		end
+	end
 	local prompt = box:FindFirstChild("CratePrompt")
 	if not prompt or not prompt:IsA("ProximityPrompt") then
 		return
@@ -80,6 +91,9 @@ local function hookCrate(box: Instance)
 		if material == "Trap" then
 			amount = Balance.ChestTrapAmount
 		end
+		if player:GetAttribute("Role") == "Builder" then
+			amount *= 2
+		end
 		PlayerState.addMaterial(player, material, amount)
 		Toast.send(player, "Chest" .. material, amount)
 	end)
@@ -102,6 +116,15 @@ function BuildService.damage(part: BasePart, amount: number)
 	end
 	health -= amount
 	part:SetAttribute("CoverHealth", health)
+	local maxCover = part:GetAttribute("MaxCoverHealth")
+	if typeof(maxCover) == "number" and maxCover > 0 then
+		local share = health / maxCover
+		if share < 0.34 then
+			part.Color = Color3.fromRGB(90, 62, 40)
+		elseif share < 0.67 then
+			part.Color = Color3.fromRGB(150, 110, 70)
+		end
+	end
 	-- A short flash so players see the hit.
 	if health > 0 and part:IsA("BasePart") then
 		local color = part.Color

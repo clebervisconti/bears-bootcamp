@@ -117,7 +117,18 @@ local function runWave(gen: number, index: number)
 			for _ = 1, math.min(quota - released, math.random(3, 5)) do
 				released += 1
 				releasedCount = released
-				ZombieService.enqueue(call[released] or "Zombie", index)
+				local kind = call[released] or "Zombie"
+				if kind == "King" then
+					Toast.all("KingComing")
+				end
+				ZombieService.enqueue(kind, index)
+			end
+			if index == 3 and released >= math.ceil(quota / 2) and folder():GetAttribute("AmmoDrop") ~= true then
+				folder():SetAttribute("AmmoDrop", true)
+				for _, player in game:GetService("Players"):GetPlayers() do
+					PlayerState.addAmmo(player, "Pistol", 12)
+					PlayerState.addAmmo(player, "Pump", 4)
+				end
 			end
 			nextAt += interval
 		end
@@ -145,6 +156,7 @@ local function loop(gen: number)
 	wave = 1
 	shownQuota = 0
 	failed = false
+	folder():SetAttribute("AmmoDrop", false)
 	PlayerState.beginAttempt()
 	PlayerState.clearReady()
 	SchoolBuilder.build()

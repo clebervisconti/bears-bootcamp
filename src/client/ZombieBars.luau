@@ -37,7 +37,7 @@ local function track(model: Instance)
 	task.delay(0.5, lift)
 	board.AlwaysOnTop = false
 	board.LightInfluence = 0
-	board.MaxDistance = 120
+	board.MaxDistance = 60
 	board.ResetOnSpawn = false
 	local back = Instance.new("Frame")
 	back.Size = UDim2.fromScale(1, 0.55)
@@ -61,6 +61,7 @@ local function track(model: Instance)
 	label.AutoLocalize = false
 	label.Parent = board
 
+	local hideAt = 0
 	local function update()
 		local health = model:GetAttribute("Health")
 		local max = model:GetAttribute("MaxHealth")
@@ -69,7 +70,17 @@ local function track(model: Instance)
 			board.Enabled = false
 			return
 		end
-		board.Enabled = alive and health > 0
+		local damaged = health < max
+		if damaged then
+			hideAt = os.clock() + 3
+		end
+		board.Enabled = alive and health > 0 and damaged and os.clock() < hideAt
+		task.delay(3.05, function()
+			if board.Parent and os.clock() >= hideAt then
+				board.Enabled = false
+			end
+		end)
+		label.Visible = false
 		local share = math.clamp(health / max, 0, 1)
 		fill.Size = UDim2.fromScale(share, 1)
 		-- Green when healthy, yellow around half, red when almost dead (Cleber).

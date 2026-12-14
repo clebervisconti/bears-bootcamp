@@ -164,19 +164,28 @@ local function refresh()
 		bannerKey = "Hold"
 	end
 	banner.Text = i18n.t(bannerKey, locale)
+	local countLine = if left == 1
+		then i18n.f("ZombieCountOne", locale, quota)
+		else i18n.f("ZombieCount", locale, left, quota)
+	local cam = workspace.CurrentCamera
+	local short = cam ~= nil and cam.ViewportSize.Y < 450
 	if phase == "wave" then
-		-- "X left" reads as what is still to do, not progress (QA).
-		detail.Text = i18n.f("Wave", locale, wave)
-			.. "\n"
-			.. i18n.f("ZombieCount", locale, left, quota)
-			.. "\n"
-			.. (if releasing then i18n.f("Clock", locale, clock) else i18n.t("Finish", locale))
+		if short then
+			detail.Text = i18n.f("Wave", locale, wave) .. " · " .. countLine .. " · " .. i18n.f("Clock", locale, clock)
+		elseif releasing then
+			detail.Text = countLine .. "\n" .. i18n.f("Clock", locale, clock)
+		else
+			detail.Text = countLine .. "\n" .. i18n.t("FinishDetail", locale)
+		end
 	elseif phase == "clear" then
-		detail.Text = i18n.t("Safe", locale)
+		detail.Text = i18n.t("SafeDetail", locale)
 	elseif phase == "lost" then
-		detail.Text = i18n.t("Lost", locale)
+		local cause = if bannerKey == "TrophyLost" then "TrophyLostDetail" else "LostDetail"
+		detail.Text = i18n.t(cause, locale)
+	elseif phase == "break" then
+		detail.Text = i18n.f("BreakDetail", locale, clock)
 	else
-		detail.Text = i18n.t("Tip", locale) .. "\n" .. i18n.f("Clock", locale, clock)
+		detail.Text = i18n.f("BreakDetail", locale, clock)
 	end
 	local health = player:GetAttribute("Health") or 100
 	local coins = player:GetAttribute("Coins") or 0
@@ -194,12 +203,15 @@ local function refresh()
 	stats.Text = string.format("%s %s", i18n.t("CoinsWord", locale), tostring(coins))
 	local equipped = player.Character and player.Character:FindFirstChildOfClass("Tool")
 	if equipped and equipped:GetAttribute("WeaponId") == "Pistol" then
-		stats.Text ..= string.format(
-			"\n%s %s / %s",
-			i18n.t("Bullets", locale),
-			tostring(player:GetAttribute("PistolMag") or 0),
-			tostring(player:GetAttribute("PistolAmmo") or 0)
-		)
+		local mag = tonumber(player:GetAttribute("PistolMag")) or 0
+		local reserve = tonumber(player:GetAttribute("PistolAmmo")) or 0
+		stats.Text ..= string.format("\n%s %d / %d", i18n.t("Bullets", locale), mag, reserve)
+		if mag + reserve <= 12 then
+			stats.Text ..= "\n" .. i18n.t("LowAmmo", locale)
+		end
+		if mag <= 0 and reserve <= 0 then
+			stats.Text ..= "\n" .. i18n.t("EmptyMelee", locale)
+		end
 	end
 	if player:GetAttribute("Downed") == true then
 		stats.Text ..= "\n" .. i18n.t("Downed", locale)
@@ -230,6 +242,18 @@ function DefenseHud.mount()
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
+	local fit = Instance.new("UIScale")
+	fit.Name = "Fit"
+	fit.Parent = gui
+	local function fitScale()
+		local camera = workspace.CurrentCamera
+		local y = if camera then camera.ViewportSize.Y else 800
+		fit.Scale = math.clamp(y / 800, 0.7, 1)
+	end
+	fitScale()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitScale)
+	end
 
 	-- Right side: one status panel (phase, wave, money, materials) and, under it,
 	-- the action buttons in a grid of 44 px cells, so they stay tappable on a

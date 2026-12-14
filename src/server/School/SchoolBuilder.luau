@@ -322,12 +322,14 @@ function SchoolBuilder.build()
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = Names.Spawn
 	spawn.Size = Vector3.new(6, 0.2, 6)
-	spawn.CFrame = CFrame.new(-27, FLOOR + 0.12, 0)
+	-- Open hall, not the crate corner (playtest BB-007).
+	spawn.CFrame = CFrame.new(6, FLOOR + 0.12, 16)
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.AllowTeamChangeOnTouch = false
-	spawn.Color = Colors.SchoolRed
+	spawn.Color = Colors.SchoolBlack
+	spawn.Transparency = 0.35
 	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Parent = root
 	tag(spawn, Names.Tags.Spawn)
@@ -380,6 +382,27 @@ function SchoolBuilder.build()
 	-- Zombies walk to this floor spot in front of the stand.
 	cup:SetAttribute("Approach", Vector3.new(TROPHY.X - 3, 1, TROPHY.Z - 3))
 	tag(cup, Names.Tags.Trophy)
+	local mark = Instance.new("Highlight")
+	mark.Name = "TrophyMark"
+	mark.FillColor = Color3.fromRGB(255, 200, 40)
+	mark.OutlineColor = Color3.fromRGB(255, 255, 255)
+	mark.FillTransparency = 0.6
+	mark.Parent = cup
+	local board = Instance.new("BillboardGui")
+	board.Name = "TrophySign"
+	board.Size = UDim2.fromOffset(120, 36)
+	board.StudsOffset = Vector3.new(0, 3, 0)
+	board.AlwaysOnTop = false
+	board.MaxDistance = 120
+	board.Parent = cup
+	local sign = Instance.new("TextLabel")
+	sign.Size = UDim2.fromScale(1, 1)
+	sign.BackgroundTransparency = 1
+	sign.Text = "Troféu"
+	sign.TextColor3 = Color3.fromRGB(255, 230, 140)
+	sign.Font = Enum.Font.GothamBold
+	sign.TextScaled = true
+	sign.Parent = board
 	local template = props and props:FindFirstChild("Trophy")
 	if template and template:IsA("Model") then
 		local model = template:Clone()

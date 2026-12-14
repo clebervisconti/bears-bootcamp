@@ -82,6 +82,10 @@ local function fill()
 		btn.AutoLocalize = false
 		btn.TextXAlignment = Enum.TextXAlignment.Left
 		local name = i18n.t(row.id, locale)
+		local spec = (Balance.Weapons :: any)[row.id]
+		if spec then
+			name ..= string.format("  dmg %d", spec.damage)
+		end
 		if
 			row.id == "Knife"
 			or (
