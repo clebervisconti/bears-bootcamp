@@ -101,6 +101,16 @@ function BuildService.damage(part: BasePart, amount: number)
 	end
 	health -= amount
 	part:SetAttribute("CoverHealth", health)
+	-- A short flash so players see the hit.
+	if health > 0 and part:IsA("BasePart") then
+		local color = part.Color
+		part.Color = Color3.fromRGB(255, 90, 60)
+		task.delay(0.12, function()
+			if part.Parent and part.Color == Color3.fromRGB(255, 90, 60) then
+				part.Color = color
+			end
+		end)
+	end
 	if part:GetAttribute("PlayerBuilt") == true then
 		print(string.format("[Bears Bootcamp] cover hit %s health %d", part.Name, health))
 	end

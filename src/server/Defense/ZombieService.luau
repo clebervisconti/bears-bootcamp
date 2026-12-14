@@ -624,14 +624,17 @@ local function stepAgent(agent: Agent)
 	local offset = target - agent.root.Position
 	local dist = offset.Magnitude
 	local lineCover, lineDist = coverBlocking(agent.root.Position, target, { agent.model })
-	-- No open waypoint: the wall is the cover. Hit it. Do not walk through it.
-	if lineCover and lineDist and lineDist <= spec.reach + 1 and not goal then
+	-- A zombie that runs into a wall hits it (king hardest, normal least).
+	-- With no open waypoint it stays and keeps hitting; it never walks through.
+	if lineCover and lineDist and lineDist <= spec.reach + 1 then
 		if now >= agent.nextSwing then
 			agent.nextSwing = now + spec.swing
 			BuildService.damage(lineCover, spec.cover)
 		end
-		stopWalking(agent)
-		return
+		if not goal then
+			stopWalking(agent)
+			return
+		end
 	end
 	if player and dist <= spec.reach and not lineCover then
 		if now >= agent.nextSwing then

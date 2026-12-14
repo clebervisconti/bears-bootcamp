@@ -131,12 +131,13 @@ Balance.ClassPay = 10
 Balance.ClassPayMin = 3
 Balance.ClassPayMax = 6
 
+-- Health per piece (Cleber, 2026-12-14): wood 100, stone 500, metal 1000.
 Balance.Pieces = {
 	WoodDoor = {
 		material = "Wood",
 		cost = 3,
 		size = Vector3.new(6, 8, 1),
-		health = 80,
+		health = 100,
 		door = true,
 		color = Color3.fromRGB(150, 100, 55),
 	},
@@ -144,7 +145,7 @@ Balance.Pieces = {
 		material = "Metal",
 		cost = 3,
 		size = Vector3.new(6, 8, 1),
-		health = 220,
+		health = 1000,
 		door = true,
 		color = Color3.fromRGB(150, 156, 166),
 	},
@@ -152,7 +153,7 @@ Balance.Pieces = {
 		material = "Stone",
 		cost = 4,
 		size = Vector3.new(8, 8, 1.5),
-		health = 160,
+		health = 500,
 		color = Color3.fromRGB(128, 128, 124),
 	},
 	Stairs = {
