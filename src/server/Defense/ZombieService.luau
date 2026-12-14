@@ -629,7 +629,8 @@ local function stepAgent(agent: Agent)
 	if lineCover and lineDist and lineDist <= spec.reach + 1 then
 		if now >= agent.nextSwing then
 			agent.nextSwing = now + spec.swing
-			BuildService.damage(lineCover, spec.cover)
+			-- Same damage a player would take from this zombie (Cleber, 2026-12-14).
+			BuildService.damage(lineCover, Balance.damageFor(agent.typeName, agent.wave))
 		end
 		if not goal then
 			stopWalking(agent)

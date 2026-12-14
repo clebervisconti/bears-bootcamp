@@ -51,7 +51,6 @@ Balance.Zombies = {
 		swing = 1.1,
 		reach = 5,
 		weapon = "Knife",
-		cover = 10,
 		coins = 10, -- R$ 10 per normal zombie (Cleber, 2026-12-14)
 		scale = 1,
 	},
@@ -61,7 +60,6 @@ Balance.Zombies = {
 		swing = 0.9,
 		reach = 5,
 		weapon = "Knife",
-		cover = 20,
 		coins = 15,
 		scale = 1.1,
 	},
@@ -71,7 +69,6 @@ Balance.Zombies = {
 		swing = 1.4,
 		reach = 7,
 		weapon = "Bat",
-		cover = 36,
 		coins = 50,
 		scale = 1.45,
 	},
