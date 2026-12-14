@@ -134,36 +134,6 @@ local function marker(parent: Instance, name: string, text: string, position: Ve
 	return p
 end
 
-local function crate(parent: Instance, name: string, position: Vector3)
-	local box = part(
-		parent,
-		name,
-		Vector3.new(3, 3, 3),
-		CFrame.new(position + Vector3.new(0, FLOOR + 1.5, 0)),
-		Colors.SchoolRed
-	)
-	box:SetAttribute("Pieces", 5)
-	box:SetAttribute("Opened", false)
-	tag(box, Names.Tags.Crate)
-	local light = Instance.new("PointLight")
-	light.Color = Colors.MissionGlow
-	light.Brightness = 0.25
-	light.Range = 8
-	light.Shadows = false
-	light.Parent = box
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "CratePrompt"
-	prompt.ActionText = "Pieces"
-	prompt.ObjectText = "?"
-	prompt.ActionText = "Abrir baú / Open chest"
-	prompt.HoldDuration = 0.3
-	prompt.MaxActivationDistance = 8
-	prompt.RequiresLineOfSight = false
-	prompt.ClickablePrompt = false
-	prompt.Parent = box
-	billboard(box, "Baú / Chest")
-end
-
 local function applyNight()
 	Lighting.ClockTime = 20.5
 	Lighting.Brightness = 1.1
@@ -386,21 +356,7 @@ function SchoolBuilder.build()
 	shopPrompt.Parent = desk
 	tag(desk, Names.Tags.Shop)
 
-	-- Two chests per classroom, in the corners away from the desks, plus one in the hall.
-	local crates = {
-		{ "CrateNW1", Vector3.new(-31, 0, -40) },
-		{ "CrateNW2", Vector3.new(-5, 0, -40) },
-		{ "CrateNE1", Vector3.new(31, 0, -40) },
-		{ "CrateNE2", Vector3.new(5, 0, -40) },
-		{ "CrateSW1", Vector3.new(-31, 0, 40) },
-		{ "CrateSW2", Vector3.new(-5, 0, 40) },
-		{ "CrateSE1", Vector3.new(5, 0, 40) },
-		{ "CrateSE2", Vector3.new(31, 0, 14) },
-		{ "CrateHall", Vector3.new(12, 0, -7.5) },
-	}
-	for _, item in crates do
-		crate(root, item[1] :: string, item[2] :: Vector3)
-	end
+	-- No chests in the school: materials come only from the house chests (Cleber, 2026-12-14).
 
 	-- The trophy hides in the far corner of the south-east classroom.
 	-- If a zombie reaches it, the night is lost.
