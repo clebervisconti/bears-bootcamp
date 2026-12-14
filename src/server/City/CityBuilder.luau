@@ -464,7 +464,7 @@ local function gunShop(parent: Instance, bx: number, bz: number)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "ShopPrompt"
 		prompt.ActionText = "Loja de armas / Gun shop"
-		prompt.ObjectText = "Coins"
+		prompt.ObjectText = "R$"
 		prompt.HoldDuration = 0
 		prompt.MaxActivationDistance = 10
 		prompt.RequiresLineOfSight = false

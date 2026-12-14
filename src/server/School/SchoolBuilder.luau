@@ -306,7 +306,7 @@ function SchoolBuilder.build()
 	local shopPrompt = Instance.new("ProximityPrompt")
 	shopPrompt.Name = "ShopPrompt"
 	shopPrompt.ActionText = "Shop"
-	shopPrompt.ObjectText = "Coins"
+	shopPrompt.ObjectText = "R$"
 	shopPrompt.HoldDuration = 0
 	shopPrompt.MaxActivationDistance = 10
 	shopPrompt.RequiresLineOfSight = false

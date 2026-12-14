@@ -52,7 +52,7 @@ Balance.Zombies = {
 		reach = 5,
 		weapon = "Knife",
 		cover = 10,
-		coins = 8,
+		coins = 10, -- R$ 10 per normal zombie (Cleber, 2026-12-14)
 		scale = 1,
 	},
 	Lava = {
