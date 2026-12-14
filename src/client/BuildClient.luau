@@ -72,6 +72,10 @@ end
 local function pieceLabel(id: string): string
 	local spec = (Balance.Pieces :: any)[id]
 	local locale = DefenseHud.locale()
+	if id == "Trap" then
+		-- One trap in hand, or metal to make one.
+		return string.format("%s\n%d %s", i18n.t(id, locale), Balance.TrapMetalCost, i18n.t("Metal", locale))
+	end
 	return string.format("%s\n%d %s", i18n.t(id, locale), spec.cost, i18n.t(spec.material, locale))
 end
 

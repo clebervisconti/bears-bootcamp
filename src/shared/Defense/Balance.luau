@@ -123,6 +123,10 @@ Balance.ChestAmount = 5
 Balance.ChestTrapAmount = 1
 -- Guess: a trap costs a bit more than a pistol ammo pack.
 Balance.TrapPrice = 50
+-- Without a trap in hand, placing one costs this much metal (guess, 2026-12-14).
+Balance.TrapMetalCost = 2
+-- A trap takes this much health from every zombie on it, then breaks (Cleber).
+Balance.TrapDamage = 10
 -- Sitting at a desk in a classroom with a teacher pays R$ 10 every 3 to 6 s (Cleber, 2026-12-14).
 Balance.ClassPay = 10
 Balance.ClassPayMin = 3

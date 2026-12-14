@@ -28,7 +28,8 @@ local function track(model: Instance)
 	board.Adornee = root
 	board.Size = UDim2.fromScale(3.6, 0.7)
 	board.StudsOffsetWorldSpace = Vector3.new(0, math.max(3, height / 2 + 1), 0)
-	board.AlwaysOnTop = true
+	board.AlwaysOnTop = false
+	board.LightInfluence = 0
 	board.MaxDistance = 120
 	board.ResetOnSpawn = false
 	local back = Instance.new("Frame")

@@ -1,0 +1,76 @@
+--!strict
+--[[
+	Teleport buttons at the top of the screen: to the school and to the gun shop.
+	The server moves the character; these only ask.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local i18n = require(Shared:WaitForChild("i18n"))
+local DefenseHud = require(script.Parent.DefenseHud)
+local LocaleController = require(script.Parent.LocaleController)
+
+local TeleportBar = {}
+
+local TARGETS = {
+	{ id = "school", key = "TeleportSchool" },
+	{ id = "gunshop", key = "TeleportGunShop" },
+}
+
+function TeleportBar.mount(gui: ScreenGui)
+	local bar = Instance.new("Frame")
+	bar.Name = "TeleportBar"
+	bar.AnchorPoint = Vector2.new(0.5, 0)
+	bar.Position = UDim2.fromScale(0.5, 0.015)
+	bar.Size = UDim2.fromScale(0.34, 0.055)
+	bar.BackgroundTransparency = 1
+	bar.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0.03, 0)
+	layout.Parent = bar
+	local buttons: { [string]: TextButton } = {}
+	for index, target in TARGETS do
+		local btn = Instance.new("TextButton")
+		btn.Name = target.id
+		btn.LayoutOrder = index
+		btn.Size = UDim2.fromScale(0.48, 1)
+		btn.BackgroundColor3 = Color3.fromRGB(30, 60, 140)
+		btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		btn.Font = Enum.Font.GothamBold
+		btn.TextScaled = true
+		btn.AutoLocalize = false
+		btn.Parent = bar
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.25, 0)
+		corner.Parent = btn
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0.15, 0)
+		pad.PaddingBottom = UDim.new(0.15, 0)
+		pad.Parent = btn
+		btn.Activated:Connect(function()
+			local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
+			local remote = folder and folder:FindFirstChild(Remotes.DefenseAction)
+			if remote and remote:IsA("RemoteEvent") then
+				remote:FireServer("teleport", target.id)
+			end
+		end)
+		buttons[target.key] = btn
+	end
+	local function paint()
+		local locale = DefenseHud.locale()
+		for key, btn in buttons do
+			btn.Text = i18n.t(key, locale)
+		end
+	end
+	paint()
+	LocaleController.onChanged(function()
+		paint()
+	end)
+end
+
+return TeleportBar

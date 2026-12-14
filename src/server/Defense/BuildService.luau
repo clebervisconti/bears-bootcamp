@@ -243,7 +243,12 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3): st
 			end
 		end
 	end
-	if not PlayerState.tryMaterial(player, spec.material, spec.cost) then
+	if pieceId == "Trap" then
+		-- A trap from a chest or the shop, or built from metal (Cleber, 2026-12-14).
+		if not PlayerState.tryMaterial(player, "Trap", 1) and not PlayerState.tryMaterial(player, "Metal", Balance.TrapMetalCost) then
+			return "NoMetal"
+		end
+	elseif not PlayerState.tryMaterial(player, spec.material, spec.cost) then
 		return "No" .. spec.material
 	end
 	if spec.trap then

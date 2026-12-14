@@ -3,7 +3,11 @@
 	One remote, server-known actions. Debug actions only run from the Studio bindable.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Names = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Defense"):WaitForChild("Names"))
 
 local BuildService = require(script.Parent.BuildService)
 local CombatService = require(script.Parent.CombatService)
@@ -24,6 +28,7 @@ local MIN = {
 	reload = 0.15,
 	place = 0.2,
 	retry = 1,
+	teleport = 3,
 }
 
 local function finiteVector(v: any): Vector3?
@@ -95,6 +100,36 @@ function RemoteActions.handle(
 	lastAt[stamp] = now
 	if action == "ready" then
 		WaveService.ready(player)
+		return nil
+	end
+	if action == "teleport" and typeof(a) == "string" then
+		-- Buttons at the top: the school door or the gun shop counter.
+		local rec = PlayerState.get(player)
+		local character = player.Character
+		if not rec or rec.downed or not character or not character.PrimaryPart then
+			return "Blocked"
+		end
+		local where: Vector3? = nil
+		if a == "school" then
+			where = Vector3.new(-27, 3.5, 0)
+		elseif a == "gunshop" then
+			for _, inst in CollectionService:GetTagged(Names.Tags.Shop) do
+				if inst:IsA("BasePart") and inst.Name == "ShopCounter" then
+					-- In front of the counter, facing it.
+					where = inst.Position + inst.CFrame.LookVector * 5 + Vector3.new(0, 1.5, 0)
+					break
+				end
+			end
+		end
+		if not where then
+			return "Blocked"
+		end
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.SeatPart then
+			humanoid.Sit = false
+			task.wait()
+		end
+		character:PivotTo(CFrame.new(where))
 		return nil
 	end
 	if action == "retry" then

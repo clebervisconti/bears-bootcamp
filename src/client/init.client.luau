@@ -18,6 +18,7 @@ local BuildClient = require(script.BuildClient)
 local CombatClient = require(script.CombatClient)
 local ZombieBars = require(script.ZombieBars)
 local WallBars = require(script.WallBars)
+local TeleportBar = require(script.TeleportBar)
 
 local player = Players.LocalPlayer
 local locale = LocaleController.resolve(player)
@@ -55,6 +56,7 @@ BuildClient.mount(gui)
 CombatClient.mount()
 ZombieBars.mount()
 WallBars.mount()
+TeleportBar.mount(gui)
 
 local function fire(action: string)
 	local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
