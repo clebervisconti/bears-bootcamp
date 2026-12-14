@@ -8,6 +8,7 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local ServerStorage = game:GetService("ServerStorage")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -434,6 +435,52 @@ local function landmark(parent: Instance, bx: number, bz: number, label: string,
 	return model
 end
 
+-- Cleber's library gun shop (PropTemplates.GunShop), its front facing east,
+-- toward the school's glass door. The counter inside works as a shop.
+local function gunShop(parent: Instance, bx: number, bz: number)
+	slab(parent, bx, bz, C.Sidewalk, Enum.Material.Concrete)
+	local props = ServerStorage:FindFirstChild("PropTemplates")
+	local template = props and props:FindFirstChild("GunShop")
+	if not template or not template:IsA("Model") then
+		warn("[CityBuilder] PropTemplates.GunShop is missing: run tools/inject_props.py after rojo build")
+		return
+	end
+	local model = template:Clone()
+	for _, d in model:GetDescendants() do
+		if d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	local box, size = model:GetBoundingBox()
+	-- The model's front is its -Z side; a quarter turn points it at +X.
+	local turn = CFrame.Angles(0, -math.pi / 2, 0)
+	local front = bx + BLOCK / 2 - 8
+	local center = Vector3.new(front - size.Z / 2, TOP + 0.2 + size.Y / 2, bz)
+	model:PivotTo(CFrame.new(center) * turn * box:ToObjectSpace(model:GetPivot()))
+	local counter = model:FindFirstChild("ShopCounter", true)
+	if counter and counter:IsA("BasePart") then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "ShopPrompt"
+		prompt.ActionText = "Loja de armas / Gun shop"
+		prompt.ObjectText = "Coins"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.ClickablePrompt = false
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.Parent = counter
+		CollectionService:AddTag(counter, Names.Tags.Shop)
+	end
+	model.Parent = parent
+	chest(parent, bx - 60, bz - 50)
+	chest(parent, bx - 60, bz + 50)
+	for _ = 1, 4 do
+		tree(parent, bx + rng:NextInteger(-70, -40), bz + rng:NextInteger(-70, 70))
+	end
+end
+
 local function school(parent: Instance, bx: number, bz: number, label: string, color: Color3)
 	local model = landmark(parent, bx, bz, label, color, Color3.fromRGB(30, 30, 30), 100, 50, 16)
 	-- Sports court in front.
@@ -559,7 +606,9 @@ local function planFor(i: number, j: number): string
 	local fixed: { [string]: string } = {
 		["0,1"] = "Plaza",
 		["1,0"] = "Hospital",
-		["-1,0"] = "Police",
+		-- Cleber's gun shop sits across the street from the school door (2026-12-14).
+		["-1,0"] = "GunShop",
+		["-1,1"] = "Police",
 		["0,-1"] = "Mall",
 		["2,2"] = "SchoolA",
 		["-3,1"] = "SchoolB",
@@ -664,6 +713,8 @@ function CityBuilder.ensure()
 				shops(block, bx, bz)
 			elseif plan == "Hospital" then
 				landmark(block, bx, bz, "Hospital", C.White, Color3.fromRGB(200, 40, 40), 110, 70, 24)
+			elseif plan == "GunShop" then
+				gunShop(block, bx, bz)
 			elseif plan == "Police" then
 				landmark(block, bx, bz, "Polícia / Police", Color3.fromRGB(200, 210, 230), Color3.fromRGB(30, 60, 160), 80, 50, 16)
 			elseif plan == "Fire" then
