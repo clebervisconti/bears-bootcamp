@@ -120,8 +120,6 @@ Balance.Materials = { "Wood", "Stone", "Metal", "Trap" } :: { Material }
 -- Guesses (2026-12-14): one chest in ten holds a trap.
 Balance.ChestOdds = { Wood = 0.45, Stone = 0.27, Metal = 0.18, Trap = 0.1 }
 Balance.ChestAmount = 5
--- What chests give, in turn, per player. A trap every seventh chest.
-Balance.ChestCycle = { "Wood", "Stone", "Metal", "Wood", "Stone", "Metal", "Trap" } :: { Material }
 Balance.ChestTrapAmount = 1
 -- Guess: a trap costs a bit more than a pistol ammo pack.
 Balance.TrapPrice = 50

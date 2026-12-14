@@ -5,7 +5,6 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -49,8 +48,6 @@ local function coverFolder(): Folder
 	return folder
 end
 
-local chestTurn: { [Player]: number } = {}
-
 local function hookCrate(box: Instance)
 	if not box:IsA("BasePart") then
 		return
@@ -74,10 +71,7 @@ local function hookCrate(box: Instance)
 		box:SetAttribute("Opened", true)
 		prompt.Enabled = false
 		box.Color = Color3.fromRGB(90, 90, 90)
-		-- Each player's chests take turns: wood, stone, metal, ... (Cleber, 2026-12-14).
-		local turn = (chestTurn[player] or 0) % #Balance.ChestCycle + 1
-		chestTurn[player] = turn
-		local material = Balance.ChestCycle[turn]
+		local material = Balance.rollMaterial()
 		local amount = box:GetAttribute("Pieces")
 		if typeof(amount) ~= "number" then
 			amount = Balance.ChestAmount
@@ -91,9 +85,6 @@ local function hookCrate(box: Instance)
 end
 
 function BuildService.init()
-	Players.PlayerRemoving:Connect(function(player)
-		chestTurn[player] = nil
-	end)
 	for _, inst in CollectionService:GetTagged(Names.Tags.Crate) do
 		hookCrate(inst)
 	end
