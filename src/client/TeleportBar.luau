@@ -24,7 +24,10 @@ function TeleportBar.mount(gui: ScreenGui)
 	bar.Name = "TeleportBar"
 	bar.AnchorPoint = Vector2.new(0.5, 0)
 	bar.Position = UDim2.fromScale(0.5, 0.015)
-	bar.Size = UDim2.fromScale(0.34, 0.055)
+	bar.Size = UDim2.fromScale(0.36, 0.08)
+	local barMin = Instance.new("UISizeConstraint")
+	barMin.MinSize = Vector2.new(220, 40)
+	barMin.Parent = bar
 	bar.BackgroundTransparency = 1
 	bar.Parent = gui
 	local layout = Instance.new("UIListLayout")
@@ -45,12 +48,16 @@ function TeleportBar.mount(gui: ScreenGui)
 		btn.TextScaled = true
 		btn.AutoLocalize = false
 		btn.Parent = bar
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MinTextSize = 14
+		cap.MaxTextSize = 24
+		cap.Parent = btn
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0.25, 0)
 		corner.Parent = btn
 		local pad = Instance.new("UIPadding")
-		pad.PaddingTop = UDim.new(0.15, 0)
-		pad.PaddingBottom = UDim.new(0.15, 0)
+		pad.PaddingTop = UDim.new(0.12, 0)
+		pad.PaddingBottom = UDim.new(0.12, 0)
 		pad.Parent = btn
 		btn.Activated:Connect(function()
 			local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)

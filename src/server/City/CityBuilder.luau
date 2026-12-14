@@ -230,7 +230,8 @@ local function shell(
 	sideX("WallE", cx + w / 2 - t / 2, door == "E")
 	sideZ("WallN", cz - d / 2 + t / 2, door == "N")
 	sideZ("WallS", cz + d / 2 - t / 2, door == "S")
-	part(parent, "Floor", Vector3.new(w - 0.2, 0.2, d - 0.2), CFrame.new(cx, TOP + 0.1, cz), Color3.fromRGB(150, 120, 90), Enum.Material.WoodPlanks)
+	-- Floor sits a little above the yard so the two never flicker (QA B4).
+	part(parent, "Floor", Vector3.new(w - 0.2, 0.3, d - 0.2), CFrame.new(cx, TOP + 0.25, cz), Color3.fromRGB(150, 120, 90), Enum.Material.WoodPlanks)
 	local inside = part(parent, "Ceiling", Vector3.new(w, 1, d), CFrame.new(cx, TOP + h + 0.5, cz), color)
 	-- Warm interior light.
 	local bulb = part(parent, "Bulb", Vector3.new(0.5, 0.5, 0.5), CFrame.new(cx, TOP + h - 1, cz), C.Lamp, Enum.Material.Neon, false)
@@ -670,6 +671,14 @@ local function refillChests(root: Instance)
 				prompt.Enabled = true
 			end
 		end
+	end
+end
+
+-- Chests fill up again at the start of each truce (Cleber, 2026-12-14).
+function CityBuilder.refill()
+	local existing = Workspace:FindFirstChild("City")
+	if existing then
+		refillChests(existing)
 	end
 end
 

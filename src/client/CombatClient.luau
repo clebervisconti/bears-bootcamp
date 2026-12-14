@@ -145,17 +145,16 @@ local function watch(container: Instance)
 	end
 end
 
+-- F, or the fire button on a phone: shoot or swing at the nearest zombie in front.
+function CombatClient.fire()
+	local character = player.Character
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	if tool and typeof(tool:GetAttribute("WeaponId")) == "string" then
+		swing(autoAim())
+	end
+end
+
 function CombatClient.mount()
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or input.KeyCode ~= Enum.KeyCode.F then
-			return
-		end
-		local character = player.Character
-		local tool = character and character:FindFirstChildOfClass("Tool")
-		if tool and typeof(tool:GetAttribute("WeaponId")) == "string" then
-			swing(autoAim())
-		end
-	end)
 	local backpack = player:WaitForChild("Backpack")
 	watch(backpack)
 	player.CharacterAdded:Connect(function(character)

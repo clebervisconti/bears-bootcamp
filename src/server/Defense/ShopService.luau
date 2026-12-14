@@ -64,6 +64,9 @@ function ShopService.buy(player: Player, itemId: string): string?
 		if not rec.owned[pack.weapon] then
 			return "Locked"
 		end
+		if PlayerState.ammoFull(player, pack.weapon) then
+			return "Full"
+		end
 		if not PlayerState.trySpend(player, pack.price) then
 			return "NeedCoins"
 		end

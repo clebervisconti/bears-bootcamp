@@ -5,6 +5,7 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -203,7 +204,7 @@ local function placeTrap(player: Player, cf: CFrame)
 end
 
 -- Anywhere in the city, within reach. The piece faces the builder, snapped to 90 degrees.
-function BuildService.place(player: Player, pieceId: string, where: Vector3): string?
+function BuildService.place(player: Player, pieceId: string, where: Vector3, turn: number?): string?
 	if not PIECES[pieceId] then
 		return "Blocked"
 	end
@@ -222,7 +223,9 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3): st
 	local size: Vector3 = spec.size
 	local toward = Vector3.new(origin.X - where.X, 0, origin.Z - where.Z)
 	local yaw = 0
-	if toward.Magnitude > 0.1 then
+	if turn then
+		yaw = turn * (math.pi / 2)
+	elseif toward.Magnitude > 0.1 then
 		yaw = math.round(math.atan2(-toward.X, -toward.Z) / (math.pi / 2)) * (math.pi / 2)
 	end
 	local base = Vector3.new(snap4(where.X), where.Y, snap4(where.Z))
@@ -235,6 +238,21 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3): st
 		table.insert(exclude, player.Character)
 	end
 	params.FilterDescendantsInstances = exclude
+	-- Never build on top of a player, who would be stuck inside (QA M2).
+	local bodies = {}
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(bodies, other.Character)
+		end
+	end
+	if not spec.trap and #bodies > 0 then
+		local only = OverlapParams.new()
+		only.FilterType = Enum.RaycastFilterType.Include
+		only.FilterDescendantsInstances = bodies
+		if #Workspace:GetPartBoundsInBox(cf, size + Vector3.new(0.5, 0, 0.5), only) > 0 then
+			return "OnPlayer"
+		end
+	end
 	if not spec.trap then
 		local shrink = Vector3.new(size.X * 0.75, size.Y * 0.6, size.Z * 0.75)
 		for _, hit in Workspace:GetPartBoundsInBox(cf + Vector3.new(0, size.Y * 0.1, 0), shrink, params) do
@@ -282,9 +300,8 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3): st
 		block.Transparency = 0.15
 	end
 	block.Parent = coverFolder()
-	if not spec.stairs then
-		CollectionService:AddTag(block, Names.Tags.Cover)
-	end
+	-- Stairs have health too: a bar, and zombies can break them (QA M1).
+	CollectionService:AddTag(block, Names.Tags.Cover)
 	return nil
 end
 

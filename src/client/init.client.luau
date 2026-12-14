@@ -6,7 +6,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local i18n = require(Shared:WaitForChild("i18n"))
@@ -19,6 +18,7 @@ local CombatClient = require(script.CombatClient)
 local ZombieBars = require(script.ZombieBars)
 local WallBars = require(script.WallBars)
 local TeleportBar = require(script.TeleportBar)
+local Controls = require(script.Controls)
 
 local player = Players.LocalPlayer
 local locale = LocaleController.resolve(player)
@@ -76,13 +76,35 @@ DefenseHud.on("reload", function()
 	fire("reload")
 end)
 
-UserInputService.InputBegan:Connect(function(input, processed)
-	if processed then
-		return
-	end
-	if input.KeyCode == Enum.KeyCode.ButtonB then
-		return
-	end
-end)
+Controls.mount(gui, {
+	fire = CombatClient.fire,
+	reload = function()
+		DefenseHud.press("reload")
+	end,
+	ready = function()
+		DefenseHud.press("ready")
+	end,
+	build = BuildClient.toggle,
+	shop = function()
+		DefenseHud.press("shop")
+	end,
+	place = BuildClient.placeCenter,
+	rotate = BuildClient.rotate,
+	nextPiece = function()
+		BuildClient.cycle(1)
+	end,
+	prevPiece = function()
+		BuildClient.cycle(-1)
+	end,
+	isBuilding = BuildClient.isBuilding,
+	onBuilding = BuildClient.onChanged,
+	hasWeapon = function()
+		local character = player.Character
+		local tool = character and character:FindFirstChildOfClass("Tool")
+		return tool ~= nil and typeof(tool:GetAttribute("WeaponId")) == "string"
+	end,
+}, function(key)
+	return i18n.t(key, DefenseHud.locale())
+end, LocaleController.onChanged)
 
 print("[Bears Bootcamp] Client ready (school defense, locale=" .. locale .. ")")

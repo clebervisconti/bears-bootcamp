@@ -22,12 +22,19 @@ local function track(model: Instance)
 	if not root or not root:IsA("BasePart") or not model.Parent then
 		return
 	end
-	local height = model:GetExtentsSize().Y
 	local board = Instance.new("BillboardGui")
 	board.Name = "Bar"
 	board.Adornee = root
 	board.Size = UDim2.fromScale(3.6, 0.7)
-	board.StudsOffsetWorldSpace = Vector3.new(0, math.max(3, height / 2 + 1), 0)
+	-- Above the head: measured from the root to the top of the (already scaled)
+	-- model, so the king's bar is not inside his chest (QA).
+	local function lift()
+		local cf, size = model:GetBoundingBox()
+		local top = cf.Position.Y + size.Y / 2
+		board.StudsOffsetWorldSpace = Vector3.new(0, math.max(3, top - root.Position.Y + 1.2), 0)
+	end
+	lift()
+	task.delay(0.5, lift)
 	board.AlwaysOnTop = false
 	board.LightInfluence = 0
 	board.MaxDistance = 120

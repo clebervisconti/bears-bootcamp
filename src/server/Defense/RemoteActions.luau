@@ -49,7 +49,8 @@ function RemoteActions.handle(
 	action: any,
 	a: any,
 	b: any,
-	fromStudio: boolean?
+	fromStudio: boolean?,
+	c: any?
 ): string?
 	if typeof(action) ~= "string" or not player or not player.Parent then
 		return nil
@@ -176,7 +177,9 @@ function RemoteActions.handle(
 			Toast.send(player, "Blocked")
 			return "Blocked"
 		end
-		local reason = BuildService.place(player, a, where)
+		-- c: quarter turns the player picked (R key / rotate button), or nil for "face me".
+		local turn = if typeof(c) == "number" and c == c then math.clamp(math.floor(c), 0, 3) else nil
+		local reason = BuildService.place(player, a, where, turn)
 		if reason then
 			Toast.send(player, reason)
 		end

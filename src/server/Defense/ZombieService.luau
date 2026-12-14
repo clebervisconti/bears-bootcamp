@@ -71,6 +71,15 @@ local function trophyPosition(): Vector3?
 	return nil
 end
 
+local function trophyPart(): BasePart?
+	for _, inst in CollectionService:GetTagged(Names.Tags.Trophy) do
+		if inst:IsA("BasePart") then
+			return inst
+		end
+	end
+	return nil
+end
+
 function ZombieService.onTrophy(fn: () -> ())
 	trophyHandler = fn
 end
@@ -587,10 +596,23 @@ local function stepAgent(agent: Agent)
 		target = trophy
 		local flat = trophy - agent.root.Position
 		if Vector3.new(flat.X, 0, flat.Z).Magnitude <= Balance.TrophyReach then
-			stopWalking(agent)
-			if trophyHandler then
-				trophyHandler()
+			-- Only with a clear line to the trophy itself: a closed ring of walls
+			-- or doors keeps it safe until they break through (QA A3).
+			local stand = trophyPart()
+			local wall = stand and coverBlocking(agent.root.Position, stand.Position, { agent.model, stand })
+			if not wall then
+				stopWalking(agent)
+				if trophyHandler then
+					trophyHandler()
+				end
+				return
 			end
+			-- Next to the trophy but walled off: break the wall.
+			if wall and now >= agent.nextSwing then
+				agent.nextSwing = now + spec.swing
+				BuildService.damage(wall, Balance.damageFor(agent.typeName, agent.wave))
+			end
+			stopWalking(agent)
 			return
 		end
 	end

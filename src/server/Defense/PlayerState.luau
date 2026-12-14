@@ -130,6 +130,11 @@ local function finish(player: Player, rec: Record)
 	rec.health = 0
 	clearPrompt(rec)
 	applyMove(player, rec)
+	-- Fall over so it is clear the player is out (QA M3).
+	local hum = humanoidOf(player)
+	if hum then
+		hum.PlatformStand = true
+	end
 	mirror(player, rec)
 end
 
@@ -573,11 +578,22 @@ function PlayerState.addAmmo(player: Player, weapon: string, amount: number)
 		return
 	end
 	if weapon == "Pistol" then
-		rec.pistolReserve += amount
+		rec.pistolReserve = math.min(Balance.AmmoMax.Pistol, rec.pistolReserve + amount)
 	elseif weapon == "Pump" then
-		rec.pumpReserve += amount
+		rec.pumpReserve = math.min(Balance.AmmoMax.Pump, rec.pumpReserve + amount)
 	end
 	mirror(player, rec)
+end
+
+function PlayerState.ammoFull(player: Player, weapon: string): boolean
+	local rec = records[player]
+	if not rec then
+		return false
+	end
+	if weapon == "Pistol" then
+		return rec.pistolReserve >= Balance.AmmoMax.Pistol
+	end
+	return rec.pumpReserve >= Balance.AmmoMax.Pump
 end
 
 function PlayerState.equip(player: Player, id: string): boolean

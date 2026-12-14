@@ -66,8 +66,8 @@ for _, player in Players:GetPlayers() do
 	task.spawn(joinFixed, player)
 end
 
-RemoteBootstrap.get(Remotes.DefenseAction).OnServerEvent:Connect(function(player, action, a, b)
-	RemoteActions.handle(player, action, a, b, false)
+RemoteBootstrap.get(Remotes.DefenseAction).OnServerEvent:Connect(function(player, action, a, b, c)
+	RemoteActions.handle(player, action, a, b, false, c)
 end)
 
 RemoteBootstrap.get(Remotes.LocaleChanged).OnServerEvent:Connect(function(player, locale)
@@ -79,14 +79,14 @@ end)
 local api = Instance.new("BindableFunction")
 api.Name = "DefenseApi"
 api.Parent = ServerScriptService
-api.OnInvoke = function(action, player, a, b)
+api.OnInvoke = function(action, player, a, b, c)
 	if typeof(player) ~= "Instance" or not player:IsA("Player") then
 		player = Players:GetPlayers()[1]
 	end
 	if not player then
 		return "no-player"
 	end
-	return RemoteActions.handle(player, action, a, b, true)
+	return RemoteActions.handle(player, action, a, b, true, c)
 end
 
 print("[Bears Bootcamp] Server ready — school defense")
