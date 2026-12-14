@@ -10,6 +10,7 @@ local CollisionGroups = {
 	Players = "Players",
 	Zombies = "Zombies",
 	Boundary = "PlayerBoundary",
+	Door = "PlayerDoor",
 }
 
 local ready = false
@@ -38,6 +39,9 @@ function CollisionGroups.init()
 		CollisionGroups.Players,
 		true
 	)
+	register(CollisionGroups.Door)
+	PhysicsService:CollisionGroupSetCollidable(CollisionGroups.Door, CollisionGroups.Players, false)
+	PhysicsService:CollisionGroupSetCollidable(CollisionGroups.Door, CollisionGroups.Zombies, true)
 	ready = true
 end
 

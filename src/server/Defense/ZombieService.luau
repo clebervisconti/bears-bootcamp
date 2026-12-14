@@ -48,12 +48,28 @@ local ZombieService = {}
 
 local queue: { Queued } = {}
 local agents: { Agent } = {}
-local pool: { Model } = {}
+local pool: { [string]: { Model } } = {}
 local nextId = 0
 local lastPop = 0
 local popsThisSecond = 0
 local popWindow = 0
 local started = false
+local trophyHandler: (() -> ())? = nil
+
+local function trophyPosition(): Vector3?
+	for _, inst in CollectionService:GetTagged(Names.Tags.Trophy) do
+		if inst:IsA("BasePart") then
+			-- Aim at the floor in front of the stand, so a path can reach it.
+			local p = inst.Position
+			return Vector3.new(p.X, 1, p.Z + 4)
+		end
+	end
+	return nil
+end
+
+function ZombieService.onTrophy(fn: () -> ())
+	trophyHandler = fn
+end
 
 local function poolFolder(): Folder
 	local existing = ServerStorage:FindFirstChild("ZombiePool")
@@ -84,6 +100,65 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = a
 end
 
+-- Cleber's three models (ServerStorage.ZombieTemplates) are the zombies' looks.
+-- Their own scripts were stripped; this service moves them. The model is welded,
+-- massless and non-colliding, on top of the invisible root that walks.
+local SKIN_HEIGHT: { [string]: number } = { Zombie = 5.4, Lava = 5.8, King = 11 }
+
+local function attachSkin(model: Model, root: BasePart, typeName: ZombieType): boolean
+	local folder = ServerStorage:FindFirstChild("ZombieTemplates")
+	local template = folder and folder:FindFirstChild(typeName)
+	if not template or not template:IsA("Model") then
+		return false
+	end
+	local skin = template:Clone()
+	skin.Name = "Skin"
+	for _, d in skin:GetDescendants() do
+		if
+			d:IsA("Humanoid")
+			or d:IsA("JointInstance")
+			or d:IsA("WeldConstraint")
+			or d:IsA("Constraint")
+			or d:IsA("BodyMover")
+			or d:IsA("LuaSourceContainer")
+			or d:IsA("Sound")
+		then
+			d:Destroy()
+		end
+	end
+	local ref = skin:FindFirstChild("HumanoidRootPart")
+		or skin:FindFirstChild("Torso")
+		or skin:FindFirstChild("UpperTorso")
+	local refCF = if ref and ref:IsA("BasePart") then ref.CFrame else skin:GetPivot()
+	local look = Vector3.new(refCF.LookVector.X, 0, refCF.LookVector.Z)
+	if look.Magnitude < 0.01 then
+		look = Vector3.new(0, 0, -1)
+	end
+	skin.PrimaryPart = nil
+	skin.WorldPivot = CFrame.lookAt(refCF.Position, refCF.Position + look)
+	skin:PivotTo(CFrame.new())
+	skin.WorldPivot = CFrame.new()
+	local box, size = skin:GetBoundingBox()
+	skin.WorldPivot = CFrame.new(box.Position - Vector3.new(0, size.Y / 2, 0))
+	local target = SKIN_HEIGHT[typeName] or 5.5
+	if size.Y > 0.1 then
+		skin:ScaleTo(skin:GetScale() * target / size.Y)
+	end
+	local hip = Balance.Zombies[typeName].scale * 1.9
+	skin:PivotTo(root.CFrame * CFrame.new(0, -(hip + root.Size.Y / 2), 0))
+	for _, d in skin:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.CanCollide = false
+			d.CanTouch = false
+			d.Massless = true
+			weld(root, d)
+		end
+	end
+	skin.Parent = model
+	return true
+end
+
 local function makeRig(typeName: ZombieType): Model
 	local spec = Balance.Zombies[typeName]
 	local scale = spec.scale
@@ -99,97 +174,109 @@ local function makeRig(typeName: ZombieType): Model
 	root.Anchored = false
 	root.Parent = model
 	model.PrimaryPart = root
-	local torso = Instance.new("Part")
-	torso.Name = "Torso"
-	torso.Size = Vector3.new(2 * scale, 2.2 * scale, 1 * scale)
-	torso.Color = if typeName == "Lava"
-		then Color3.fromRGB(255, 90, 20)
-		elseif typeName == "King" then Color3.fromRGB(110, 40, 150)
-		else Config.Colors.ZombieShirt
+	local skinned = attachSkin(model, root, typeName)
 	if typeName == "Lava" then
-		torso.Material = Enum.Material.Neon
 		local glow = Instance.new("PointLight")
 		glow.Color = Color3.fromRGB(255, 110, 30)
 		glow.Range = 12
 		glow.Brightness = 1.5
 		glow.Shadows = false
-		glow.Parent = torso
+		glow.Parent = root
 	end
-	torso.CanCollide = false
-	torso.Massless = true
-	torso.CFrame = root.CFrame
-	torso.Parent = model
-	weld(root, torso)
-	local legs = Instance.new("Part")
-	legs.Name = "Legs"
-	legs.Size = Vector3.new(1.7 * scale, 1.9 * scale, 0.9 * scale)
-	legs.Color = Color3.fromRGB(50, 50, 60)
-	legs.CanCollide = false
-	legs.Massless = true
-	legs.CFrame = root.CFrame * CFrame.new(0, -2.05 * scale, 0)
-	legs.Parent = model
-	weld(root, legs)
-	local head = Instance.new("Part")
-	head.Name = "Head"
-	head.Shape = Enum.PartType.Ball
-	head.Size = Vector3.new(1.4, 1.4, 1.4) * scale
-	head.Color = if typeName == "Lava" then Color3.fromRGB(60, 30, 24) else Config.Colors.ZombieSkin
-	head.CanCollide = false
-	head.Massless = true
-	head.CFrame = root.CFrame * CFrame.new(0, 1.6 * scale, 0)
-	head.Parent = model
-	weld(root, head)
-	for _, side in { -0.25, 0.25 } do
-		local eye = Instance.new("Part")
-		eye.Name = "Eye"
-		eye.Shape = Enum.PartType.Ball
-		eye.Size = Vector3.new(0.18, 0.18, 0.18)
-		eye.Color = Config.Colors.SchoolBlack
-		eye.CanCollide = false
-		eye.CanQuery = false
-		eye.Massless = true
-		eye.CFrame = head.CFrame * CFrame.new(side, 0.05, -0.55)
-		eye.Parent = model
-		weld(head, eye)
+	if not skinned then
+		-- Fallback block body when a template is missing.
+		local torso = Instance.new("Part")
+		torso.Name = "Torso"
+		torso.Size = Vector3.new(2 * scale, 2.2 * scale, 1 * scale)
+		torso.Color = if typeName == "Lava"
+			then Color3.fromRGB(255, 90, 20)
+			elseif typeName == "King" then Color3.fromRGB(110, 40, 150)
+			else Config.Colors.ZombieShirt
+		if typeName == "Lava" then
+			torso.Material = Enum.Material.Neon
+			local glow = Instance.new("PointLight")
+			glow.Color = Color3.fromRGB(255, 110, 30)
+			glow.Range = 12
+			glow.Brightness = 1.5
+			glow.Shadows = false
+			glow.Parent = torso
+		end
+		torso.CanCollide = false
+		torso.Massless = true
+		torso.CFrame = root.CFrame
+		torso.Parent = model
+		weld(root, torso)
+		local legs = Instance.new("Part")
+		legs.Name = "Legs"
+		legs.Size = Vector3.new(1.7 * scale, 1.9 * scale, 0.9 * scale)
+		legs.Color = Color3.fromRGB(50, 50, 60)
+		legs.CanCollide = false
+		legs.Massless = true
+		legs.CFrame = root.CFrame * CFrame.new(0, -2.05 * scale, 0)
+		legs.Parent = model
+		weld(root, legs)
+		local head = Instance.new("Part")
+		head.Name = "Head"
+		head.Shape = Enum.PartType.Ball
+		head.Size = Vector3.new(1.4, 1.4, 1.4) * scale
+		head.Color = if typeName == "Lava" then Color3.fromRGB(60, 30, 24) else Config.Colors.ZombieSkin
+		head.CanCollide = false
+		head.Massless = true
+		head.CFrame = root.CFrame * CFrame.new(0, 1.6 * scale, 0)
+		head.Parent = model
+		weld(root, head)
+		for _, side in { -0.25, 0.25 } do
+			local eye = Instance.new("Part")
+			eye.Name = "Eye"
+			eye.Shape = Enum.PartType.Ball
+			eye.Size = Vector3.new(0.18, 0.18, 0.18)
+			eye.Color = Config.Colors.SchoolBlack
+			eye.CanCollide = false
+			eye.CanQuery = false
+			eye.Massless = true
+			eye.CFrame = head.CFrame * CFrame.new(side, 0.05, -0.55)
+			eye.Parent = model
+			weld(head, eye)
+		end
+		if typeName == "King" then
+			local crown = Instance.new("Part")
+			crown.Name = "Crown"
+			crown.Size = Vector3.new(1.3, 0.6, 1.3) * scale
+			crown.Color = Color3.fromRGB(255, 200, 40)
+			crown.Material = Enum.Material.Neon
+			crown.CanCollide = false
+			crown.CanQuery = false
+			crown.Massless = true
+			crown.CFrame = head.CFrame * CFrame.new(0, 0.85 * scale, 0)
+			crown.Parent = model
+			weld(head, crown)
+		end
+		local scarf = Instance.new("Part")
+		scarf.Name = "Scarf"
+		scarf.Size = Vector3.new(1.6 * scale, 0.28, 1.1 * scale)
+		scarf.Color = Config.Colors.Scar
+		scarf.CanCollide = false
+		scarf.CanQuery = false
+		scarf.Massless = true
+		scarf.CFrame = root.CFrame * CFrame.new(0, 0.7 * scale, 0)
+		scarf.Parent = model
+		weld(root, scarf)
+		local weapon = Instance.new("Part")
+		weapon.Name = "Weapon"
+		weapon.CanCollide = false
+		weapon.CanQuery = false
+		weapon.Massless = true
+		weapon.Color = Config.Colors.SchoolBlack
+		if spec.weapon == "Bat" then
+			weapon.Size = Vector3.new(0.35, 2.6 * scale, 0.35)
+			weapon.CFrame = root.CFrame * CFrame.new(1.1 * scale, 0.2, -0.4)
+		else
+			weapon.Size = Vector3.new(0.2, 1.1, 0.45)
+			weapon.CFrame = root.CFrame * CFrame.new(1 * scale, 0, -0.6)
+		end
+		weapon.Parent = model
+		weld(root, weapon)
 	end
-	if typeName == "King" then
-		local crown = Instance.new("Part")
-		crown.Name = "Crown"
-		crown.Size = Vector3.new(1.3, 0.6, 1.3) * scale
-		crown.Color = Color3.fromRGB(255, 200, 40)
-		crown.Material = Enum.Material.Neon
-		crown.CanCollide = false
-		crown.CanQuery = false
-		crown.Massless = true
-		crown.CFrame = head.CFrame * CFrame.new(0, 0.85 * scale, 0)
-		crown.Parent = model
-		weld(head, crown)
-	end
-	local scarf = Instance.new("Part")
-	scarf.Name = "Scarf"
-	scarf.Size = Vector3.new(1.6 * scale, 0.28, 1.1 * scale)
-	scarf.Color = Config.Colors.Scar
-	scarf.CanCollide = false
-	scarf.CanQuery = false
-	scarf.Massless = true
-	scarf.CFrame = root.CFrame * CFrame.new(0, 0.7 * scale, 0)
-	scarf.Parent = model
-	weld(root, scarf)
-	local weapon = Instance.new("Part")
-	weapon.Name = "Weapon"
-	weapon.CanCollide = false
-	weapon.CanQuery = false
-	weapon.Massless = true
-	weapon.Color = Config.Colors.SchoolBlack
-	if spec.weapon == "Bat" then
-		weapon.Size = Vector3.new(0.35, 2.6 * scale, 0.35)
-		weapon.CFrame = root.CFrame * CFrame.new(1.1 * scale, 0.2, -0.4)
-	else
-		weapon.Size = Vector3.new(0.2, 1.1, 0.45)
-		weapon.CFrame = root.CFrame * CFrame.new(1 * scale, 0, -0.6)
-	end
-	weapon.Parent = model
-	weld(root, weapon)
 	local hum = Instance.new("Humanoid")
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
@@ -270,7 +357,9 @@ local function dropAgent(agent: Agent)
 			p.Anchored = true
 		end
 	end
-	table.insert(pool, agent.model)
+	local list = pool[agent.typeName] or {}
+	pool[agent.typeName] = list
+	table.insert(list, agent.model)
 	dissolve(pos, look)
 end
 
@@ -316,7 +405,8 @@ end
 
 local function spawnOne(item: Queued)
 	local spec = Balance.Zombies[item.typeName]
-	local model = table.remove(pool)
+	local list = pool[item.typeName]
+	local model = if list then table.remove(list) else nil
 	if not model then
 		model = makeRig(item.typeName)
 	else
@@ -479,7 +569,27 @@ local function stepAgent(agent: Agent)
 	end
 	local spec = Balance.Zombies[agent.typeName]
 	local player, target = nearestPlayer(agent.root.Position)
-	if not player or not target then
+	-- Default goal is the trophy. A player close by pulls them off it.
+	local trophy = trophyPosition()
+	local chasing = player ~= nil
+		and target ~= nil
+		and (trophy == nil or (target - agent.root.Position).Magnitude <= Balance.Aggro)
+	if not chasing then
+		if not trophy then
+			return
+		end
+		player = nil
+		target = trophy
+		local flat = trophy - agent.root.Position
+		if Vector3.new(flat.X, 0, flat.Z).Magnitude <= Balance.TrophyReach then
+			stopWalking(agent)
+			if trophyHandler then
+				trophyHandler()
+			end
+			return
+		end
+	end
+	if not target then
 		return
 	end
 	if now >= agent.nextRepath then
@@ -518,7 +628,7 @@ local function stepAgent(agent: Agent)
 		stopWalking(agent)
 		return
 	end
-	if dist <= spec.reach and not lineCover then
+	if player and dist <= spec.reach and not lineCover then
 		if now >= agent.nextSwing then
 			agent.nextSwing = now + spec.swing
 			local params = RaycastParams.new()
@@ -628,11 +738,10 @@ end
 
 function ZombieService.modelFromHit(inst: Instance): Model?
 	local model = if inst:IsA("Model") then inst else inst:FindFirstAncestorOfClass("Model")
-	if
-		model
-		and CollectionService:HasTag(model, Names.Tags.Zombie)
-		and model:GetAttribute("Alive") == true
-	then
+	while model and not CollectionService:HasTag(model, Names.Tags.Zombie) do
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	if model and model:GetAttribute("Alive") == true then
 		return model
 	end
 	return nil

@@ -49,9 +49,15 @@ function RemoteActions.handle(
 	if typeof(action) ~= "string" or not player or not player.Parent then
 		return nil
 	end
-	if action == "debugHurt" or action == "debugCoins" or action == "debugKill" then
+	if action == "debugHurt" or action == "debugCoins" or action == "debugKill" or action == "debugMaterials" then
 		if not fromStudio or not RunService:IsStudio() then
 			return nil
+		end
+		if action == "debugMaterials" and typeof(a) == "number" and a > 0 and a <= 100 then
+			for _, m in { "Wood", "Stone", "Metal" } do
+				PlayerState.addMaterial(player, m, a)
+			end
+			return "materials"
 		end
 		if action == "debugHurt" and typeof(a) == "number" then
 			PlayerState.hurt(player, a, nil)

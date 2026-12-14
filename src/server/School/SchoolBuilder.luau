@@ -265,7 +265,7 @@ local function crate(parent: Instance, name: string, position: Vector3)
 		CFrame.new(position + Vector3.new(0, FLOOR + 1.5, 0)),
 		Colors.SchoolRed
 	)
-	box:SetAttribute("Pieces", 4)
+	box:SetAttribute("Pieces", 5)
 	box:SetAttribute("Opened", false)
 	tag(box, Names.Tags.Crate)
 	local light = Instance.new("PointLight")
@@ -277,13 +277,14 @@ local function crate(parent: Instance, name: string, position: Vector3)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CratePrompt"
 	prompt.ActionText = "Pieces"
-	prompt.ObjectText = "+4"
+	prompt.ObjectText = "?"
+	prompt.ActionText = "Abrir baú / Open chest"
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
 	prompt.ClickablePrompt = false
 	prompt.Parent = box
-	billboard(box, "+4")
+	billboard(box, "Baú / Chest")
 end
 
 local function applyNight()
@@ -558,6 +559,35 @@ function SchoolBuilder.build()
 	for _, item in crates do
 		crate(root, item[1] :: string, item[2] :: Vector3)
 	end
+
+	-- The trophy the zombies come for. If one reaches it, the night is lost.
+	local trophyBase = part(
+		root,
+		"TrophyStand",
+		Vector3.new(4, 3, 4),
+		CFrame.new(0, FLOOR + 1.5, -30),
+		Colors.SchoolBlack,
+		{ material = Enum.Material.Marble }
+	)
+	local cup = part(
+		root,
+		"Trophy",
+		Vector3.new(2.4, 3, 2.4),
+		CFrame.new(0, FLOOR + 4.5, -30),
+		Color3.fromRGB(255, 200, 40),
+		{ material = Enum.Material.Neon, canCollide = false }
+	)
+	cup.Shape = Enum.PartType.Cylinder
+	cup.CFrame = CFrame.new(0, FLOOR + 4.5, -30) * CFrame.Angles(0, 0, math.rad(90))
+	cup.Size = Vector3.new(3, 2.4, 2.4)
+	tag(cup, Names.Tags.Trophy)
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 210, 90)
+	glow.Range = 16
+	glow.Brightness = 1.2
+	glow.Parent = cup
+	billboard(cup, "Troféu / Trophy")
+	local _ = trophyBase
 
 	lamp(root, "LampA", Vector3.new(-24, 0, 40))
 	lamp(root, "LampB", Vector3.new(24, 0, 40))

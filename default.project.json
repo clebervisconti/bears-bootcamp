@@ -9,6 +9,15 @@
       }
     },
 
+    "ServerStorage": {
+      "ZombieTemplates": {
+        "$className": "Folder",
+        "Zombie": { "$path": "assets/zombies/Zombie.rbxmx" },
+        "Lava": { "$path": "assets/zombies/Lava.rbxmx" },
+        "King": { "$path": "assets/zombies/King.rbxmx" }
+      }
+    },
+
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"

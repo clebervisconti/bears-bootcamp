@@ -6,7 +6,7 @@
 
 export type ZombieType = "Zombie" | "Lava" | "King"
 export type WeaponId = "Knife" | "Hammer" | "Bat" | "Pistol" | "Pump"
-export type PieceId = "Block" | "Fence" | "Barricade" | "Wall"
+export type PieceId = "WoodDoor" | "MetalDoor" | "StoneWall" | "Stairs"
 export type ShopId = WeaponId | "PistolAmmo" | "PumpAmmo" | "Pieces"
 
 local Balance = {}
@@ -18,6 +18,9 @@ Balance.ReviveHold = 2.5
 Balance.ReviveHealth = 50
 Balance.DownedDamage = 30
 Balance.ActiveCap = 30
+-- Zombies walk to the trophy and only turn on a player this close. Guess for the first city test.
+Balance.Aggro = 45
+Balance.TrophyReach = 4
 Balance.PopPerSecond = 2
 Balance.PlayerCapForQuota = 5
 
@@ -111,12 +114,60 @@ Balance.Weapons = {
 
 Balance.WeaponOrder = { "Knife", "Hammer", "Bat", "Pistol", "Pump" }
 
+-- Chests give one material. Builds cost a fixed amount of one material.
+-- Amounts, odds and health are guesses for the first test (2026-12-14).
+export type Material = "Wood" | "Stone" | "Metal"
+Balance.Materials = { "Wood", "Stone", "Metal" } :: { Material }
+Balance.ChestOdds = { Wood = 0.5, Stone = 0.3, Metal = 0.2 }
+Balance.ChestAmount = 5
+
 Balance.Pieces = {
-	Block = { cost = 1, size = Vector3.new(4, 4, 4) },
-	Fence = { cost = 2, size = Vector3.new(6, 3, 1) },
-	Barricade = { cost = 2, size = Vector3.new(6, 8, 1) },
-	Wall = { cost = 3, size = Vector3.new(6, 8, 1) },
+	WoodDoor = {
+		material = "Wood",
+		cost = 3,
+		size = Vector3.new(6, 8, 1),
+		health = 80,
+		door = true,
+		color = Color3.fromRGB(150, 100, 55),
+	},
+	MetalDoor = {
+		material = "Metal",
+		cost = 3,
+		size = Vector3.new(6, 8, 1),
+		health = 220,
+		door = true,
+		color = Color3.fromRGB(150, 156, 166),
+	},
+	StoneWall = {
+		material = "Stone",
+		cost = 4,
+		size = Vector3.new(8, 8, 1.5),
+		health = 160,
+		color = Color3.fromRGB(128, 128, 124),
+	},
+	Stairs = {
+		material = "Wood",
+		cost = 3,
+		size = Vector3.new(6, 6, 8),
+		health = 100,
+		stairs = true,
+		color = Color3.fromRGB(170, 120, 70),
+	},
 }
+
+Balance.PieceOrder = { "WoodDoor", "MetalDoor", "StoneWall", "Stairs" }
+
+function Balance.rollMaterial(): Material
+	local r = math.random()
+	local acc = 0
+	for _, m in Balance.Materials do
+		acc += Balance.ChestOdds[m]
+		if r <= acc then
+			return m
+		end
+	end
+	return "Wood"
+end
 
 Balance.Ammo = {
 	PistolAmmo = { price = 40, amount = 36, weapon = "Pistol" },

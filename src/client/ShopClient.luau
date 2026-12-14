@@ -33,7 +33,6 @@ local ROWS = {
 	{ id = "Pump", price = Balance.Weapons.Pump.price },
 	{ id = "PistolAmmo", price = Balance.Ammo.PistolAmmo.price },
 	{ id = "PumpAmmo", price = Balance.Ammo.PumpAmmo.price },
-	{ id = "Pieces", price = Balance.ShopPiecePrice },
 }
 
 local function owned(id: string): boolean

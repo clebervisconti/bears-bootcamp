@@ -185,6 +185,16 @@ function WaveService.fail()
 	print("[Bears Bootcamp] school lost")
 end
 
+function WaveService.trophyLost()
+	if phase ~= "wave" and phase ~= "break" then
+		return
+	end
+	failed = true
+	phase = "lost"
+	publish(0, false, "TrophyLost")
+	print("[Bears Bootcamp] zombies took the trophy")
+end
+
 function WaveService.retry()
 	if phase ~= "lost" then
 		return
@@ -208,6 +218,7 @@ function WaveService.start()
 	running = true
 	folder()
 	PlayerState.bindWipe(WaveService.fail)
+	ZombieService.onTrophy(WaveService.trophyLost)
 	generation = 1
 	task.spawn(loop, generation)
 end

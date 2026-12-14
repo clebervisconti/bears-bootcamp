@@ -157,6 +157,25 @@ local function tree(parent: Instance, x: number, z: number, scale: number?)
 	leaves.Shape = Enum.PartType.Ball
 end
 
+-- Every house has a chest with building pieces inside. Uses the crate tag,
+-- so BuildService hands out the pieces.
+local function chest(parent: Instance, x: number, z: number)
+	local box = part(parent, "Chest", Vector3.new(3, 2, 2), CFrame.new(x, TOP + 1.2, z), Color3.fromRGB(120, 76, 40), Enum.Material.Wood)
+	part(parent, "ChestLid", Vector3.new(3.1, 0.4, 2.1), CFrame.new(x, TOP + 2.4, z), Color3.fromRGB(230, 180, 50), Enum.Material.Metal, false)
+	box:SetAttribute("Pieces", Balance.ChestAmount)
+	box:SetAttribute("Opened", false)
+	box:SetAttribute("CityChest", true)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "CratePrompt"
+	prompt.ActionText = "Abrir baú / Open chest"
+	prompt.ObjectText = "?"
+	prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = box
+	CollectionService:AddTag(box, Names.Tags.Crate)
+end
+
 -- A walkable box with a door gap. `door` is the side facing the street: "N","S","E","W".
 -- Walls are hollow so players can hide inside. Window strips glow at night.
 local function shell(
@@ -284,6 +303,7 @@ local function house(parent: Instance, bx: number, bz: number, ox: number, oz: n
 	local door = doorToward(ox, oz)
 	local color = HOUSE_COLORS[rng:NextInteger(1, #HOUSE_COLORS)]
 	shell(model, cx, cz, w, d, h, door, color)
+	chest(model, cx, cz)
 	gable(model, cx, cz, w, d, TOP + h + 1, if rng:NextNumber() < 0.5 then C.Roof else C.RoofDark, door == "N" or door == "S")
 	-- Little fence-free front yard tree.
 	tree(model, cx + (if ox > 0 then -w / 2 - 6 else w / 2 + 6), cz)
@@ -314,6 +334,8 @@ local function mansion(parent: Instance, bx: number, bz: number, index: number)
 	local front = if door == "S" then 1 else -1
 	-- Two stacked shells: ground floor walkable, upper floor is a balcony level.
 	shell(model, bx, bz, 70, 44, 14, door, color, 10)
+	chest(model, bx - 20, bz)
+	chest(model, bx + 20, bz)
 	-- Upper floor sits on the ground floor's roof. It is scenery for now.
 	local upper = Instance.new("Model")
 	upper.Name = "Upper"
@@ -399,6 +421,8 @@ local function landmark(parent: Instance, bx: number, bz: number, label: string,
 	model.Name = (label:match("^[^/]+") or "Landmark"):gsub("%s", "")
 	local door = if bz > 0 then "N" else "S"
 	shell(model, bx, bz, w, d, h, door, color, 12)
+	chest(model, bx - w / 4, bz)
+	chest(model, bx + w / 4, bz)
 	part(model, "Band", Vector3.new(w + 0.6, 2, d + 0.6), CFrame.new(bx, TOP + h - 2, bz), roof, nil, false)
 	local host = part(model, "SignHost", Vector3.new(1, 1, 1), CFrame.new(bx, TOP + h + 4, bz), color, nil, false)
 	host.Transparency = 1
@@ -443,6 +467,8 @@ local function park(parent: Instance, bx: number, bz: number, label: string?)
 	for _, o in { Vector3.new(20, 0, 8), Vector3.new(-20, 0, -8), Vector3.new(8, 0, -24), Vector3.new(-8, 0, 24) } do
 		part(model, "Bench", Vector3.new(6, 1, 2), CFrame.new(bx + o.X, TOP + 1.5, bz + o.Z), Color3.fromRGB(120, 80, 50), Enum.Material.Wood)
 	end
+	chest(model, bx + 20, bz + 20)
+	chest(model, bx - 20, bz - 20)
 	if label then
 		local host = part(model, "SignHost", Vector3.new(1, 1, 1), CFrame.new(bx, TOP + 10, bz), C.White, nil, false)
 		host.Transparency = 1
@@ -474,6 +500,7 @@ local function shops(parent: Instance, bx: number, bz: number)
 			local door = if oz > 0 then "S" else "N"
 			local color = HOUSE_COLORS[rng:NextInteger(1, #HOUSE_COLORS)]
 			shell(model, bx + ox, bz + oz, 36, 28, 13, door, color, 10)
+			chest(model, bx + ox, bz + oz)
 			local awn = colors[(shopIndex % #colors) + 1]
 			local dir = if door == "S" then 1 else -1
 			part(model, "Awning", Vector3.new(30, 0.6, 5), CFrame.new(bx + ox, TOP + 10, bz + oz + dir * 16.5), awn, nil, false)
@@ -580,9 +607,24 @@ end
 
 local built = false
 
+local function refillChests(root: Instance)
+	for _, inst in CollectionService:GetTagged(Names.Tags.Crate) do
+		if inst:IsA("BasePart") and inst:GetAttribute("CityChest") == true and inst:IsDescendantOf(root) then
+			inst:SetAttribute("Opened", false)
+			inst.Color = Color3.fromRGB(120, 76, 40)
+			local prompt = inst:FindFirstChild("CratePrompt")
+			if prompt and prompt:IsA("ProximityPrompt") then
+				prompt.Enabled = true
+			end
+		end
+	end
+end
+
 function CityBuilder.ensure()
 	applyNight()
-	if built and Workspace:FindFirstChild("City") then
+	local existing = Workspace:FindFirstChild("City")
+	if built and existing then
+		refillChests(existing)
 		return
 	end
 	built = true

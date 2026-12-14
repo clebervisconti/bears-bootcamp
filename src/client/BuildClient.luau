@@ -20,7 +20,7 @@ local BuildClient = {}
 
 local player = Players.LocalPlayer
 local building = false
-local piece = "Wall"
+local piece = "StoneWall"
 local ghost: Part? = nil
 
 local function remote(): RemoteEvent?
@@ -52,6 +52,26 @@ local function hideGhost()
 	if ghost then
 		ghost.Parent = nil
 	end
+end
+
+local function ghostCFrame(hitPos: Vector3, size: Vector3): CFrame
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local base = Vector3.new(math.round(hitPos.X / 4) * 4, hitPos.Y, math.round(hitPos.Z / 4) * 4)
+	local yaw = 0
+	if root and root:IsA("BasePart") then
+		local toward = Vector3.new(root.Position.X - base.X, 0, root.Position.Z - base.Z)
+		if toward.Magnitude > 0.1 then
+			yaw = math.round(math.atan2(-toward.X, -toward.Z) / (math.pi / 2)) * (math.pi / 2)
+		end
+	end
+	return CFrame.new(base + Vector3.new(0, size.Y / 2, 0)) * CFrame.Angles(0, yaw, 0)
+end
+
+local function pieceLabel(id: string): string
+	local spec = (Balance.Pieces :: any)[id]
+	local locale = DefenseHud.locale()
+	return string.format("%s\n%d %s", i18n.t(id, locale), spec.cost, i18n.t(spec.material, locale))
 end
 
 local function rayFrom(screen: Vector2): Ray?
@@ -92,10 +112,10 @@ local function placeAt(screen: Vector2)
 	if not hit then
 		return
 	end
-	local spec = Balance.Pieces[piece]
+	local spec = (Balance.Pieces :: any)[piece]
 	local preview = ensureGhost()
 	preview.Size = spec.size
-	preview.CFrame = CFrame.new(hit.Position + Vector3.new(0, spec.size.Y / 2, 0))
+	preview.CFrame = ghostCFrame(hit.Position, spec.size)
 	local ev = remote()
 	if ev then
 		ev:FireServer("place", piece, hit.Position)
@@ -107,7 +127,7 @@ function BuildClient.mount(gui: ScreenGui)
 	bar.Name = "BuildBar"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.fromScale(0.5, 0.96)
-	bar.Size = UDim2.fromScale(0.5, 0.08)
+	bar.Size = UDim2.fromScale(0.62, 0.1)
 	bar.BackgroundTransparency = 1
 	bar.Visible = false
 	bar.Parent = gui
@@ -116,21 +136,59 @@ function BuildClient.mount(gui: ScreenGui)
 	layout.Padding = UDim.new(0.02, 0)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = bar
-	for _, id in { "Block", "Fence", "Barricade", "Wall" } do
+	local stock = Instance.new("TextLabel")
+	stock.Name = "Materials"
+	stock.AnchorPoint = Vector2.new(0.5, 1)
+	stock.Position = UDim2.new(0.5, 0, 0, -6)
+	stock.Size = UDim2.fromScale(1, 0.6)
+	stock.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+	stock.BackgroundTransparency = 0.2
+	stock.TextColor3 = Color3.fromRGB(255, 230, 160)
+	stock.Font = Enum.Font.GothamBold
+	stock.TextScaled = true
+	stock.AutoLocalize = false
+	stock.Parent = bar
+	local buttons: { [string]: TextButton } = {}
+	local function paint()
+		local locale = DefenseHud.locale()
+		stock.Text = string.format(
+			"%s %d   %s %d   %s %d",
+			i18n.t("Wood", locale),
+			player:GetAttribute("Wood") or 0,
+			i18n.t("Stone", locale),
+			player:GetAttribute("Stone") or 0,
+			i18n.t("Metal", locale),
+			player:GetAttribute("Metal") or 0
+		)
+		for id, btn in buttons do
+			btn.Text = pieceLabel(id)
+			btn.BackgroundColor3 = if id == piece
+				then Color3.fromRGB(196, 30, 58)
+				else Color3.fromRGB(24, 24, 28)
+		end
+	end
+	for _, id in Balance.PieceOrder do
 		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.fromScale(0.22, 1)
+		btn.Name = id
+		btn.Size = UDim2.fromScale(0.23, 1)
 		btn.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 		btn.TextColor3 = Color3.fromRGB(245, 245, 245)
 		btn.Font = Enum.Font.GothamBold
 		btn.TextScaled = true
 		btn.AutoLocalize = false
-		btn.Text = i18n.t(id, DefenseHud.locale())
 		btn.Parent = bar
+		buttons[id] = btn
 		btn.MouseButton1Click:Connect(function()
 			piece = id
-			btn.Text = i18n.t(id, DefenseHud.locale())
+			paint()
 		end)
 	end
+	player.AttributeChanged:Connect(function(name)
+		if name == "Wood" or name == "Stone" or name == "Metal" then
+			paint()
+		end
+	end)
+	paint()
 
 	local function setBuilding(value: boolean)
 		building = value
@@ -139,17 +197,7 @@ function BuildClient.mount(gui: ScreenGui)
 		if not value then
 			hideGhost()
 		end
-		local index = 0
-		for _, child in bar:GetChildren() do
-			if child:IsA("TextButton") then
-				index += 1
-				local id = ({ "Block", "Fence", "Barricade", "Wall" })[index]
-				if id then
-					child.Name = id
-					child.Text = i18n.t(id, DefenseHud.locale())
-				end
-			end
-		end
+		paint()
 	end
 
 	DefenseHud.on("build", function()
@@ -199,10 +247,10 @@ function BuildClient.mount(gui: ScreenGui)
 		if not hit then
 			return
 		end
-		local spec = Balance.Pieces[piece]
+		local spec = (Balance.Pieces :: any)[piece]
 		local preview = ensureGhost()
 		preview.Size = spec.size
-		preview.CFrame = CFrame.new(hit.Position + Vector3.new(0, spec.size.Y / 2, 0))
+		preview.CFrame = ghostCFrame(hit.Position, spec.size)
 	end)
 end
 

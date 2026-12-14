@@ -136,15 +136,12 @@ local function refresh()
 	end
 	local health = player:GetAttribute("Health") or 100
 	local coins = player:GetAttribute("Coins") or 0
-	local pieces = player:GetAttribute("Pieces") or 0
 	stats.Text = string.format(
-		"%s %s\n%s %s\n%s %s",
+		"%s %s   %s %s",
 		i18n.t("Health", locale),
 		tostring(health),
 		i18n.t("CoinsWord", locale),
-		tostring(coins),
-		i18n.t("Pieces", locale),
-		tostring(pieces)
+		tostring(coins)
 	)
 	if player:GetAttribute("Downed") == true then
 		stats.Text ..= "\n" .. i18n.t("Downed", locale)
@@ -168,23 +165,36 @@ function DefenseHud.mount()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	banner = label(gui, "Banner", UDim2.fromScale(0.46, 0.08), UDim2.fromScale(0.5, 0.02))
-	detail = label(gui, "Detail", UDim2.fromScale(0.46, 0.16), UDim2.fromScale(0.5, 0.11))
-	stats = label(gui, "Stats", UDim2.fromScale(0.24, 0.18), UDim2.fromScale(0.14, 0.02))
-	stats.AnchorPoint = Vector2.new(0, 0)
+	-- Everything sits in the top-right corner, out of the middle of the view.
+	local function corner(item: GuiObject, y: number, w: number, h: number)
+		item.AnchorPoint = Vector2.new(1, 0)
+		item.Position = UDim2.fromScale(0.99, y)
+		item.Size = UDim2.fromScale(w, h)
+	end
+	banner = label(gui, "Banner", UDim2.new(), UDim2.new())
+	corner(banner, 0.075, 0.24, 0.05)
+	detail = label(gui, "Detail", UDim2.new(), UDim2.new())
+	corner(detail, 0.13, 0.24, 0.13)
+	detail.BackgroundTransparency = 0.3
+	stats = label(gui, "Stats", UDim2.new(), UDim2.new())
+	corner(stats, 0.265, 0.24, 0.07)
 	stats.TextXAlignment = Enum.TextXAlignment.Left
-	toastLabel = label(gui, "Toast", UDim2.fromScale(0.4, 0.06), UDim2.fromScale(0.5, 0.28))
+	toastLabel = label(gui, "Toast", UDim2.fromScale(0.34, 0.05), UDim2.fromScale(0.5, 0.02))
 	toastLabel.Visible = false
 
-	shopBtn = button(gui, "Shop", UDim2.fromScale(0.98, 0.3))
-	buildBtn = button(gui, "Build", UDim2.fromScale(0.98, 0.38))
-	readyBtn = button(gui, "Ready", UDim2.fromScale(0.98, 0.46))
-	retryBtn = button(gui, "Retry", UDim2.fromScale(0.98, 0.46))
-	reloadBtn = button(gui, "Reload", UDim2.fromScale(0.98, 0.54))
+	shopBtn = button(gui, "Shop", UDim2.fromScale(0.99, 0.35))
+	readyBtn = button(gui, "Ready", UDim2.fromScale(0.99, 0.42))
+	retryBtn = button(gui, "Retry", UDim2.fromScale(0.99, 0.42))
+	reloadBtn = button(gui, "Reload", UDim2.fromScale(0.99, 0.49))
+	-- Materials come from the chests; their counts show on the build bar.
+	buildBtn = button(gui, "Build", UDim2.fromScale(0.99, 0.56))
+	for _, b in { shopBtn, readyBtn, retryBtn, reloadBtn, buildBtn } do
+		b.Size = UDim2.fromScale(0.15, 0.06)
+	end
 	retryBtn.Visible = false
 
-	local localeBtn = button(gui, "Locale", UDim2.fromScale(0.98, 0.02))
-	localeBtn.Size = UDim2.fromScale(0.16, 0.06)
+	local localeBtn = button(gui, "Locale", UDim2.fromScale(0.99, 0.015))
+	localeBtn.Size = UDim2.fromScale(0.1, 0.05)
 	local function localeText()
 		localeBtn.Text = if locale == "pt" then "PT · en" else "pt · EN"
 	end
