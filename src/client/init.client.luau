@@ -16,6 +16,7 @@ local DefenseHud = require(script.DefenseHud)
 local ShopClient = require(script.ShopClient)
 local BuildClient = require(script.BuildClient)
 local CombatClient = require(script.CombatClient)
+local ZombieBars = require(script.ZombieBars)
 
 local player = Players.LocalPlayer
 local locale = LocaleController.resolve(player)
@@ -51,6 +52,7 @@ local gui = DefenseHud.mount()
 ShopClient.mount()
 BuildClient.mount(gui)
 CombatClient.mount()
+ZombieBars.mount()
 
 local function fire(action: string)
 	local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)

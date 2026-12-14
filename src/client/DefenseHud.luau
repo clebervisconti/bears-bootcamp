@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local i18n = require(Shared:WaitForChild("i18n"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
+local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local HudTheme = require(script.Parent.Hud.HudTheme)
 local HudHelpers = require(script.Parent.Hud.HudHelpers)
 local LocaleController = require(script.Parent.LocaleController)
@@ -25,6 +26,8 @@ local building = false
 local banner: TextLabel
 local detail: TextLabel
 local stats: TextLabel
+local lifeFill: Frame
+local lifeText: TextLabel
 local toastLabel: TextLabel
 local readyBtn: TextButton
 local retryBtn: TextButton
@@ -136,13 +139,18 @@ local function refresh()
 	end
 	local health = player:GetAttribute("Health") or 100
 	local coins = player:GetAttribute("Coins") or 0
-	stats.Text = string.format(
-		"%s %s   %s %s",
-		i18n.t("Health", locale),
-		tostring(health),
-		i18n.t("CoinsWord", locale),
-		tostring(coins)
-	)
+	if lifeFill then
+		local max = Balance.Health
+		local share = math.clamp((tonumber(health) or 0) / max, 0, 1)
+		lifeFill.Size = UDim2.fromScale(share, 1)
+		lifeFill.BackgroundColor3 = if share > 0.5
+			then Color3.fromRGB(60, 200, 90)
+			elseif share > 0.25 then Color3.fromRGB(240, 180, 40)
+			else Color3.fromRGB(220, 40, 50)
+		lifeText.Text = string.format("%s %d / %d", i18n.t("Health", locale), math.ceil(tonumber(health) or 0), max)
+	end
+	-- Health has its own bar in the top-left corner.
+	stats.Text = string.format("%s %s", i18n.t("CoinsWord", locale), tostring(coins))
 	local equipped = player.Character and player.Character:FindFirstChildOfClass("Tool")
 	if equipped and equipped:GetAttribute("WeaponId") == "Pistol" then
 		stats.Text ..= string.format(
@@ -188,6 +196,38 @@ function DefenseHud.mount()
 	stats = label(gui, "Stats", UDim2.new(), UDim2.new())
 	corner(stats, 0.265, 0.24, 0.07)
 	stats.TextXAlignment = Enum.TextXAlignment.Left
+	-- The player's own health bar, top-left (Cleber, 2026-12-14).
+	local life = Instance.new("Frame")
+	life.Name = "LifeBar"
+	life.Position = UDim2.fromScale(0.01, 0.015)
+	life.Size = UDim2.fromScale(0.26, 0.045)
+	life.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+	life.BackgroundTransparency = 0.2
+	life.BorderSizePixel = 0
+	life.Parent = gui
+	local lifeCorner = Instance.new("UICorner")
+	lifeCorner.CornerRadius = UDim.new(0.3, 0)
+	lifeCorner.Parent = life
+	lifeFill = Instance.new("Frame")
+	lifeFill.Name = "Fill"
+	lifeFill.Size = UDim2.fromScale(1, 1)
+	lifeFill.BackgroundColor3 = Color3.fromRGB(60, 200, 90)
+	lifeFill.BorderSizePixel = 0
+	lifeFill.Parent = life
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.CornerRadius = UDim.new(0.3, 0)
+	fillCorner.Parent = lifeFill
+	lifeText = Instance.new("TextLabel")
+	lifeText.Size = UDim2.fromScale(1, 1)
+	lifeText.BackgroundTransparency = 1
+	lifeText.TextColor3 = Color3.fromRGB(255, 255, 255)
+	lifeText.TextStrokeTransparency = 0.4
+	lifeText.Font = Enum.Font.GothamBold
+	lifeText.TextScaled = true
+	lifeText.AutoLocalize = false
+	lifeText.ZIndex = 2
+	lifeText.Parent = life
+
 	toastLabel = label(gui, "Toast", UDim2.fromScale(0.34, 0.05), UDim2.fromScale(0.5, 0.02))
 	toastLabel.Visible = false
 
