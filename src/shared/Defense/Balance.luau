@@ -1,13 +1,13 @@
 --!strict
 --[[
-	School night numbers from the 2026-12-12 defense scope.
-	Brute exists here as data. The school mix never spawns one.
+	Night defense numbers from the defense scope.
+	Three zombie types since 2026-12-13. They only ever attack players and cover.
 ]]
 
-export type ZombieType = "Shambler" | "Runner" | "Batter" | "Breaker" | "Brute"
+export type ZombieType = "Zombie" | "Lava" | "King"
 export type WeaponId = "Knife" | "Hammer" | "Bat" | "Pistol" | "Pump"
-export type PieceId = "Block" | "Fence" | "Barricade" | "Wall"
-export type ShopId = WeaponId | "PistolAmmo" | "PumpAmmo" | "Pieces"
+export type PieceId = "WoodDoor" | "MetalDoor" | "StoneWall" | "Stairs"
+export type ShopId = WeaponId | "PistolAmmo" | "PumpAmmo" | "Pieces" | "Trap"
 
 local Balance = {}
 
@@ -18,13 +18,16 @@ Balance.ReviveHold = 2.5
 Balance.ReviveHealth = 50
 Balance.DownedDamage = 30
 Balance.ActiveCap = 30
+-- Zombies walk to the trophy and only turn on a player this close. Guess for the first city test.
+Balance.Aggro = 45
+Balance.TrophyReach = 4
 Balance.PopPerSecond = 2
 Balance.PlayerCapForQuota = 5
 
 Balance.Clock = {
 	Opening = 60,
 	Wave = { 70, 100, 160 },
-	Break = 45,
+	Break = 60, -- truce between waves (Cleber, 2026-12-14)
 }
 
 Balance.WaveMultiplier = { 5, 10, 30 }
@@ -39,67 +42,43 @@ Balance.ShopPiecePrice = 60
 Balance.CratePieces = 4
 Balance.CrateCount = 10
 
+-- Three types, locked 2026-12-13: Zombie (Zumbi), Lava Zombie (Zumbi de lava), King Zombie (Zumbi rei).
+-- Speeds, health and coins are first-playtest guesses.
 Balance.Zombies = {
-	Shambler = {
-		speed = 9,
+	Zombie = {
+		speed = 12,
 		health = 40,
 		swing = 1.1,
 		reach = 5,
 		weapon = "Knife",
-		cover = 10,
-		coins = 8,
+		coins = 10, -- R$ 10 per normal zombie (Cleber, 2026-12-14)
 		scale = 1,
 	},
-	Runner = {
-		speed = 16,
-		health = 28,
-		swing = 0.7,
+	Lava = {
+		speed = 14,
+		health = 70,
+		swing = 0.9,
 		reach = 5,
 		weapon = "Knife",
-		cover = 10,
-		coins = 12,
-		scale = 1,
+		coins = 15,
+		scale = 1.1,
 	},
-	Batter = {
-		speed = 11,
-		health = 64,
-		swing = 1.2,
-		reach = 6,
-		weapon = "Bat",
-		cover = 14,
-		coins = 16,
-		scale = 1,
-	},
-	Breaker = {
-		speed = 8,
-		health = 72,
-		swing = 1.0,
-		reach = 5,
-		weapon = "Bat",
-		cover = 25,
-		coins = 18,
-		scale = 1,
-		coverSwing = 0.5,
-	},
-	Brute = {
-		speed = 7,
-		health = 140,
+	King = {
+		speed = 10,
+		health = 220,
 		swing = 1.4,
 		reach = 7,
 		weapon = "Bat",
-		cover = 36,
-		coins = 40,
-		scale = 1.3,
+		coins = 50,
+		scale = 1.45,
 	},
 }
 
 -- Wave 1 damage. Wave 2 = x1.5, wave 3 = x2. Integers are the script values.
 Balance.Damage = {
-	Shambler = { 6, 9, 12 },
-	Runner = { 8, 12, 16 },
-	Breaker = { 10, 15, 20 },
-	Batter = { 14, 21, 28 },
-	Brute = { 18, 27, 36 },
+	Zombie = { 6, 9, 12 },
+	Lava = { 10, 15, 20 },
+	King = { 18, 27, 36 },
 }
 
 Balance.Weapons = {
@@ -132,32 +111,113 @@ Balance.Weapons = {
 
 Balance.WeaponOrder = { "Knife", "Hammer", "Bat", "Pistol", "Pump" }
 
+-- Chests give one material. Builds cost a fixed amount of one material.
+-- Amounts, odds and health are guesses for the first test (2026-12-14).
+-- "Trap" is carried like a material: chests and the shop give them, and
+-- placing one from the Build menu spends one.
+export type Material = "Wood" | "Stone" | "Metal" | "Trap"
+Balance.Materials = { "Wood", "Stone", "Metal", "Trap" } :: { Material }
+-- Guesses (2026-12-14): one chest in ten holds a trap.
+Balance.ChestOdds = { Wood = 0.45, Stone = 0.27, Metal = 0.18, Trap = 0.1 }
+Balance.ChestAmount = 5
+Balance.ChestTrapAmount = 1
+-- Guess: a trap costs a bit more than a pistol ammo pack.
+Balance.TrapPrice = 50
+-- Without a trap in hand, placing one costs this much metal (guess, 2026-12-14).
+Balance.TrapMetalCost = 2
+-- A trap takes this much health from every zombie on it, then breaks (Cleber).
+Balance.TrapDamage = 10
+-- Sitting at a desk in a classroom with a teacher pays R$ 10 every 3 to 6 s (Cleber, 2026-12-14).
+Balance.ClassPay = 10
+Balance.ClassPayMin = 3
+Balance.ClassPayMax = 6
+
+-- Health per piece (Cleber, 2026-12-14): wood 100, stone 500, metal 1000.
 Balance.Pieces = {
-	Block = { cost = 1, size = Vector3.new(4, 4, 4) },
-	Fence = { cost = 2, size = Vector3.new(6, 3, 1) },
-	Barricade = { cost = 2, size = Vector3.new(6, 8, 1) },
-	Wall = { cost = 3, size = Vector3.new(6, 8, 1) },
+	WoodDoor = {
+		material = "Wood",
+		cost = 3,
+		size = Vector3.new(6, 8, 1),
+		health = 100,
+		door = true,
+		color = Color3.fromRGB(150, 100, 55),
+	},
+	MetalDoor = {
+		material = "Metal",
+		cost = 3,
+		size = Vector3.new(6, 8, 1),
+		health = 1000,
+		door = true,
+		color = Color3.fromRGB(150, 156, 166),
+	},
+	StoneWall = {
+		material = "Stone",
+		cost = 4,
+		size = Vector3.new(8, 8, 1.5),
+		health = 500,
+		color = Color3.fromRGB(128, 128, 124),
+	},
+	Stairs = {
+		material = "Wood",
+		cost = 3,
+		size = Vector3.new(6, 6, 8),
+		health = 100,
+		stairs = true,
+		color = Color3.fromRGB(170, 120, 70),
+	},
+	-- Kills any zombie that steps on it, kings too. Single use (a guess).
+	Trap = {
+		material = "Trap",
+		cost = 1,
+		size = Vector3.new(3, 0.5, 3),
+		health = 1,
+		trap = true,
+		color = Color3.fromRGB(90, 92, 98),
+	},
 }
+
+Balance.PieceOrder = { "WoodDoor", "MetalDoor", "StoneWall", "Stairs", "Trap" }
+
+function Balance.rollMaterial(): Material
+	local r = math.random()
+	local acc = 0
+	for _, m in Balance.Materials do
+		acc += Balance.ChestOdds[m]
+		if r <= acc then
+			return m
+		end
+	end
+	return "Wood"
+end
 
 Balance.Ammo = {
 	PistolAmmo = { price = 40, amount = 36, weapon = "Pistol" },
 	PumpAmmo = { price = 70, amount = 12, weapon = "Pump" },
 }
 
--- School teaches. Brute weight is 0. Later places can read ChurchMix.
-Balance.SchoolMix = {
-	{ Shambler = 1 },
-	{ Shambler = 0.7, Runner = 0.3 },
-	{ Shambler = 0.5, Runner = 0.3, Batter = 0.15, Breaker = 0.05 },
+-- Wave mix. Waves 2 and 3 are the locked 2026-12-13 numbers.
+-- Wave 1 was "mostly Zombie, some Lava": 90/10 is a guess.
+Balance.WaveMix = {
+	{ Zombie = 0.9, Lava = 0.1 },
+	{ Zombie = 0.8, Lava = 0.2 },
+	{ Zombie = 0.7, Lava = 0.2, King = 0.1 },
 }
 
-Balance.ChurchMix = {
-	{ Shambler = 0.7, Runner = 0.3 },
-	{ Shambler = 0.4, Runner = 0.25, Batter = 0.2, Breaker = 0.15 },
-	{ Shambler = 0.35, Runner = 0.25, Batter = 0.15, Breaker = 0.15, Brute = 0.1 },
+-- Zombies spawn on the roads around the school block, 110-170 studs of
+-- walking from the players at the west door, so they arrive in 10-15 s
+-- (Cleber, 2026-12-14).
+Balance.EdgeSpawns = {
+	{ id = "NorthWest", x = -96, z = -150 },
+	{ id = "SouthWest", x = -96, z = 150 },
+	{ id = "WestNorth", x = -150, z = -96 },
+	{ id = "WestSouth", x = -150, z = 96 },
+	{ id = "North", x = 40, z = -96 },
+	{ id = "South", x = 40, z = 96 },
+	{ id = "CornerNorth", x = -96, z = -96 },
+	{ id = "CornerSouth", x = -96, z = 96 },
 }
 
-local TYPE_ORDER: { ZombieType } = { "Shambler", "Runner", "Batter", "Breaker", "Brute" }
+local TYPE_ORDER: { ZombieType } = { "Zombie", "Lava", "King" }
 
 function Balance.quota(playerCount: number, wave: number): number
 	local capped = math.clamp(playerCount, 1, Balance.PlayerCapForQuota)
@@ -172,11 +232,9 @@ end
 
 function Balance.allocate(quota: number, weights: { [string]: number }): { [ZombieType]: number }
 	local counts: { [ZombieType]: number } = {
-		Shambler = 0,
-		Runner = 0,
-		Batter = 0,
-		Breaker = 0,
-		Brute = 0,
+		Zombie = 0,
+		Lava = 0,
+		King = 0,
 	}
 	local sum = 0
 	for _, name in TYPE_ORDER do
@@ -185,12 +243,12 @@ function Balance.allocate(quota: number, weights: { [string]: number }): { [Zomb
 		counts[name] = n
 		sum += n
 	end
-	counts.Shambler = math.max(0, counts.Shambler + (quota - sum))
+	counts.Zombie = math.max(0, counts.Zombie + (quota - sum))
 	return counts
 end
 
 function Balance.rollCall(quota: number, wave: number): { ZombieType }
-	local weights = Balance.SchoolMix[wave] or Balance.SchoolMix[1]
+	local weights = Balance.WaveMix[wave] or Balance.WaveMix[1]
 	local counts = Balance.allocate(quota, weights)
 	local list: { ZombieType } = {}
 	for _, name in TYPE_ORDER do
@@ -205,17 +263,9 @@ function Balance.rollCall(quota: number, wave: number): { ZombieType }
 	return list
 end
 
-function Balance.entranceFor(typeName: ZombieType, wave: number): string
-	if wave == 1 then
-		return "Front"
-	end
-	if typeName == "Runner" then
-		return "Court"
-	end
-	if typeName == "Breaker" or typeName == "Brute" then
-		return "Back"
-	end
-	return "Front"
+function Balance.entranceFor(_typeName: ZombieType, _wave: number): string
+	local pick = Balance.EdgeSpawns[math.random(1, #Balance.EdgeSpawns)]
+	return pick.id
 end
 
 function Balance.nextWeapon(owned: { [string]: boolean }): WeaponId?

@@ -19,6 +19,8 @@ local CombatService = require(script.Defense.CombatService)
 local BuildService = require(script.Defense.BuildService)
 local WaveService = require(script.Defense.WaveService)
 local ZombieService = require(script.Defense.ZombieService)
+local TrapService = require(script.Defense.TrapService)
+local ClassService = require(script.Defense.ClassService)
 local RemoteActions = require(script.Defense.RemoteActions)
 
 Players.CharacterAutoLoads = false
@@ -31,6 +33,8 @@ RemoteBootstrap.init()
 PlayerState.bindCharacter(CombatService.onCharacter)
 ZombieService.init()
 BuildService.init()
+TrapService.init()
+ClassService.init()
 
 local admitted: { [Player]: boolean } = {}
 

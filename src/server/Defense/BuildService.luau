@@ -12,15 +12,16 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
+local CollisionGroups = require(script.Parent.CollisionGroups)
 local PlayerState = require(script.Parent.PlayerState)
 local Toast = require(script.Parent.Toast)
 
 local BuildService = {}
 
-local PIECES = { Block = true, Fence = true, Barricade = true, Wall = true }
+local PIECES = { WoodDoor = true, MetalDoor = true, StoneWall = true, Stairs = true, Trap = true }
 
 local function finite(v: Vector3): boolean
-	return v.X == v.X and v.Y == v.Y and v.Z == v.Z and math.abs(v.X) < 500 and math.abs(v.Z) < 500
+	return v.X == v.X and v.Y == v.Y and v.Z == v.Z and math.abs(v.X) < 1000 and math.abs(v.Z) < 1000
 end
 
 local function snap4(n: number): number
@@ -70,8 +71,16 @@ local function hookCrate(box: Instance)
 		box:SetAttribute("Opened", true)
 		prompt.Enabled = false
 		box.Color = Color3.fromRGB(90, 90, 90)
-		PlayerState.addPieces(player, Balance.CratePieces)
-		Toast.send(player, "Crate")
+		local material = Balance.rollMaterial()
+		local amount = box:GetAttribute("Pieces")
+		if typeof(amount) ~= "number" then
+			amount = Balance.ChestAmount
+		end
+		if material == "Trap" then
+			amount = Balance.ChestTrapAmount
+		end
+		PlayerState.addMaterial(player, material, amount)
+		Toast.send(player, "Chest" .. material, amount)
 	end)
 end
 
@@ -92,6 +101,16 @@ function BuildService.damage(part: BasePart, amount: number)
 	end
 	health -= amount
 	part:SetAttribute("CoverHealth", health)
+	-- A short flash so players see the hit.
+	if health > 0 and part:IsA("BasePart") then
+		local color = part.Color
+		part.Color = Color3.fromRGB(255, 90, 60)
+		task.delay(0.12, function()
+			if part.Parent and part.Color == Color3.fromRGB(255, 90, 60) then
+				part.Color = color
+			end
+		end)
+	end
 	if part:GetAttribute("PlayerBuilt") == true then
 		print(string.format("[Bears Bootcamp] cover hit %s health %d", part.Name, health))
 	end
@@ -133,6 +152,57 @@ local function nearestSnap(position: Vector3): BasePart?
 	return best
 end
 
+-- A trap lies flat on the floor. Players walk over it; TrapService kills the
+-- first zombie that steps on it.
+local function placeTrap(player: Player, cf: CFrame)
+	local spec = (Balance.Pieces :: any).Trap
+	local pad = Instance.new("Part")
+	pad.Name = "Trap"
+	pad.Size = spec.size
+	pad.CFrame = cf
+	pad.Anchored = true
+	pad.CanCollide = false
+	pad.CanTouch = false
+	pad.Transparency = 1
+	pad:SetAttribute("OwnerId", player.UserId)
+	local ServerStorage = game:GetService("ServerStorage")
+	local props = ServerStorage:FindFirstChild("PropTemplates")
+	local template = props and props:FindFirstChild("Trap")
+	if template and template:IsA("Model") then
+		local model = template:Clone()
+		for _, d in model:GetDescendants() do
+			if d:IsA("LuaSourceContainer") or d:IsA("Sound") then
+				d:Destroy()
+			elseif d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CanTouch = false
+			end
+		end
+		local extents = model:GetExtentsSize()
+		local widest = math.max(extents.X, extents.Z)
+		if widest > 0.1 then
+			model:ScaleTo(model:GetScale() * spec.size.X / widest)
+		end
+		local box, boxSize = model:GetBoundingBox()
+		local floor = cf.Position - Vector3.new(0, spec.size.Y / 2, 0)
+		local bottom = box.Position - Vector3.new(0, boxSize.Y / 2, 0)
+		model:PivotTo(model:GetPivot() + (floor - bottom))
+		model.Parent = pad
+	else
+		pad.Transparency = 0
+		pad.Shape = Enum.PartType.Cylinder
+		pad.Size = Vector3.new(spec.size.Y, spec.size.X, spec.size.Z)
+		pad.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, 0, math.pi / 2)
+		pad.Color = spec.color
+		pad.Material = Enum.Material.DiamondPlate
+	end
+	pad.Parent = coverFolder()
+	CollectionService:AddTag(pad, Names.Tags.Trap)
+end
+
+-- Anywhere in the city, within reach. The piece faces the builder, snapped to 90 degrees.
 function BuildService.place(player: Player, pieceId: string, where: Vector3): string?
 	if not PIECES[pieceId] then
 		return "Blocked"
@@ -148,71 +218,73 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3): st
 	if not origin or (origin - where).Magnitude > 24 then
 		return "TooFar"
 	end
-	local spec = Balance.Pieces[pieceId]
-	local cf: CFrame
-	if pieceId == "Barricade" then
-		local snap = nearestSnap(where)
-		if not snap then
-			return "Blocked"
-		end
-		if (origin - snap.Position).Magnitude > 24 then
-			return "TooFar"
-		end
-		cf = CFrame.new(snap.Position) * (snap.CFrame - snap.CFrame.Position)
-	else
-		local x = snap4(where.X)
-		local z = snap4(where.Z)
-		if math.abs(x) > 66 or z > 72 or z < -54 then
-			return "Blocked"
-		end
-		cf = CFrame.new(x, 0.5 + spec.size.Y / 2, z)
+	local spec = (Balance.Pieces :: any)[pieceId]
+	local size: Vector3 = spec.size
+	local toward = Vector3.new(origin.X - where.X, 0, origin.Z - where.Z)
+	local yaw = 0
+	if toward.Magnitude > 0.1 then
+		yaw = math.round(math.atan2(-toward.X, -toward.Z) / (math.pi / 2)) * (math.pi / 2)
 	end
-	local size = spec.size
-	if pieceId == "Barricade" then
-		cf = CFrame.new(cf.Position.X, 0.5 + size.Y / 2, cf.Position.Z) * (cf - cf.Position)
-	end
-	local cost = spec.cost
-	if rec.pieces < cost then
-		return "NoPieces"
-	end
+	local base = Vector3.new(snap4(where.X), where.Y, snap4(where.Z))
+	-- -Z of the piece points at the builder, so a ramp starts at their feet.
+	local cf = CFrame.new(base + Vector3.new(0, size.Y / 2, 0)) * CFrame.Angles(0, yaw, 0)
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local exclude = {}
 	if player.Character then
 		table.insert(exclude, player.Character)
 	end
-	local ground = Workspace:FindFirstChild(Names.School)
-		and (Workspace:FindFirstChild(Names.School) :: Instance):FindFirstChild("Ground")
-	if ground then
-		table.insert(exclude, ground)
-	end
 	params.FilterDescendantsInstances = exclude
-	local shrink = Vector3.new(size.X * 0.75, size.Y * 0.7, size.Z * 0.75)
-	for _, hit in Workspace:GetPartBoundsInBox(cf, shrink, params) do
-		if hit.CanCollide and hit.Transparency < 1 and not string.find(hit.Name, "Head") then
-			return "Blocked"
+	if not spec.trap then
+		local shrink = Vector3.new(size.X * 0.75, size.Y * 0.6, size.Z * 0.75)
+		for _, hit in Workspace:GetPartBoundsInBox(cf + Vector3.new(0, size.Y * 0.1, 0), shrink, params) do
+			if hit.CanCollide and hit.Transparency < 1 and not string.find(hit.Name, "Head") then
+				return "Blocked"
+			end
 		end
 	end
-	if not PlayerState.tryPieces(player, cost) then
-		return "NoPieces"
+	if pieceId == "Trap" then
+		-- A trap from a chest or the shop, or built from metal (Cleber, 2026-12-14).
+		if not PlayerState.tryMaterial(player, "Trap", 1) and not PlayerState.tryMaterial(player, "Metal", Balance.TrapMetalCost) then
+			return "NoMetal"
+		end
+	elseif not PlayerState.tryMaterial(player, spec.material, spec.cost) then
+		return "No" .. spec.material
 	end
-	local block = Instance.new("Part")
+	if spec.trap then
+		placeTrap(player, cf)
+		return nil
+	end
+	local block: BasePart
+	if spec.stairs then
+		block = Instance.new("WedgePart")
+	else
+		block = Instance.new("Part")
+	end
 	block.Name = pieceId
 	block.Anchored = true
 	block.Size = size
 	block.CFrame = cf
-	block.Color = if pieceId == "Wall"
-		then Color3.fromRGB(196, 30, 58)
-		else Color3.fromRGB(245, 245, 245)
-	block.Material = Enum.Material.SmoothPlastic
+	block.Color = spec.color
+	block.Material = if spec.material == "Metal"
+		then Enum.Material.DiamondPlate
+		elseif spec.material == "Stone" then Enum.Material.Slate
+		else Enum.Material.WoodPlanks
 	block.TopSurface = Enum.SurfaceType.Smooth
 	block.BottomSurface = Enum.SurfaceType.Smooth
-	block:SetAttribute("CoverHealth", Balance.CoverHealth)
-	block:SetAttribute("MaxCoverHealth", Balance.CoverHealth)
+	block:SetAttribute("CoverHealth", spec.health)
+	block:SetAttribute("MaxCoverHealth", spec.health)
 	block:SetAttribute("CoverKind", pieceId)
 	block:SetAttribute("PlayerBuilt", true)
+	if spec.door then
+		-- Players walk through their own doors; zombies have to break them.
+		block.CollisionGroup = CollisionGroups.Door
+		block.Transparency = 0.15
+	end
 	block.Parent = coverFolder()
-	CollectionService:AddTag(block, Names.Tags.Cover)
+	if not spec.stairs then
+		CollectionService:AddTag(block, Names.Tags.Cover)
+	end
 	return nil
 end
 

@@ -70,6 +70,13 @@ function ShopService.buy(player: Player, itemId: string): string?
 		PlayerState.addAmmo(player, pack.weapon, pack.amount)
 		return nil
 	end
+	if itemId == "Trap" then
+		if not PlayerState.trySpend(player, Balance.TrapPrice) then
+			return "NeedCoins"
+		end
+		PlayerState.addMaterial(player, "Trap", 1)
+		return nil
+	end
 	if itemId == "Pieces" then
 		if not PlayerState.trySpend(player, Balance.ShopPiecePrice) then
 			return "NeedCoins"

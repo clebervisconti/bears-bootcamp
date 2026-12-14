@@ -20,6 +20,9 @@ local Names = {
 		Boundary = "PlayerBoundary",
 		Cover = "Cover",
 		Zombie = "Zombie",
+		Trophy = "Trophy",
+		Trap = "ZombieTrap",
+		Classroom = "Classroom",
 	},
 }
 

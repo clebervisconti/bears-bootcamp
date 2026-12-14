@@ -22,6 +22,10 @@ export type Record = {
 	downedHurt: number,
 	finished: boolean,
 	pieces: number,
+	wood: number,
+	stone: number,
+	metal: number,
+	traps: number,
 	owned: { [string]: boolean },
 	melee: string,
 	gun: string,
@@ -49,6 +53,10 @@ local function mirror(player: Player, rec: Record)
 	player:SetAttribute("Downed", rec.downed)
 	player:SetAttribute("Finished", rec.finished)
 	player:SetAttribute("Pieces", rec.pieces)
+	player:SetAttribute("Wood", rec.wood)
+	player:SetAttribute("Stone", rec.stone)
+	player:SetAttribute("Metal", rec.metal)
+	player:SetAttribute("Trap", rec.traps)
 	player:SetAttribute("MeleeId", rec.melee)
 	player:SetAttribute("GunId", rec.gun)
 	player:SetAttribute("PistolAmmo", rec.pistolReserve)
@@ -242,11 +250,16 @@ function PlayerState.onJoin(player: Player, started: boolean)
 		downedHurt = 0,
 		finished = false,
 		pieces = 0,
-		owned = { Knife = true },
+		wood = 0,
+		stone = 0,
+		metal = 0,
+		traps = 0,
+		-- Everyone starts with the pistol (Cleber, 2026-12-14).
+		owned = { Knife = true, Pistol = true },
 		melee = "Knife",
-		gun = "",
-		pistolReserve = 0,
-		pistolMag = 0,
+		gun = "Pistol",
+		pistolReserve = Balance.Weapons.Pistol.grant,
+		pistolMag = Balance.Weapons.Pistol.mag,
 		pumpReserve = 0,
 		pumpMag = 0,
 		lastHit = 0,
@@ -323,6 +336,10 @@ function PlayerState.beginAttempt()
 	for player, rec in records do
 		if player.Parent then
 			rec.pieces = 0
+			rec.wood = 0
+			rec.stone = 0
+			rec.metal = 0
+			rec.traps = 0
 			mirror(player, rec)
 		end
 	end
@@ -482,6 +499,40 @@ function PlayerState.addPieces(player: Player, amount: number)
 	end
 	rec.pieces += amount
 	mirror(player, rec)
+end
+
+local function field(material: string): string?
+	if material == "Wood" then
+		return "wood"
+	elseif material == "Stone" then
+		return "stone"
+	elseif material == "Metal" then
+		return "metal"
+	elseif material == "Trap" then
+		return "traps"
+	end
+	return nil
+end
+
+function PlayerState.addMaterial(player: Player, material: string, amount: number)
+	local rec = records[player] :: any
+	local key = field(material)
+	if not rec or not key or rec.downed or rec.finished then
+		return
+	end
+	rec[key] += amount
+	mirror(player, rec)
+end
+
+function PlayerState.tryMaterial(player: Player, material: string, cost: number): boolean
+	local rec = records[player] :: any
+	local key = field(material)
+	if not rec or not key or rec.downed or rec.finished or rec[key] < cost then
+		return false
+	end
+	rec[key] -= cost
+	mirror(player, rec)
+	return true
 end
 
 function PlayerState.tryPieces(player: Player, cost: number): boolean

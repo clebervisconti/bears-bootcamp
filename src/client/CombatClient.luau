@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local DefenseHud = require(script.Parent.DefenseHud)
+local MaterialIcons = require(script.Parent.MaterialIcons)
 local MenuGate = require(script.Parent.MenuGate)
 
 local CombatClient = {}
@@ -44,7 +45,24 @@ local function aim(): Vector3?
 		screen = Vector2.new(size.X / 2, size.Y / 2)
 	end
 	local ray = cam:ViewportPointToRay(screen.X, screen.Y)
-	return ray.Direction
+	-- Aim at what is under the cursor, from the character's chest, so the shot
+	-- goes where the player clicked even with the camera above or behind them.
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return ray.Direction
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character :: Instance }
+	local hit = Workspace:Raycast(ray.Origin, ray.Direction * 400, params)
+	local target = if hit then hit.Position else ray.Origin + ray.Direction * 400
+	local from = root.Position + Vector3.new(0, 1.5, 0)
+	local dir = target - from
+	if dir.Magnitude < 0.5 then
+		return ray.Direction
+	end
+	return dir.Unit
 end
 
 local function gated(): boolean
@@ -57,14 +75,44 @@ local function gated(): boolean
 	return false
 end
 
-local function swing()
+-- Keyboard aim: the closest zombie in front of the character, or straight
+-- ahead when none is near. Lets a player shoot with F and no mouse.
+local function autoAim(): Vector3?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return nil
+	end
+	local from = root.Position + Vector3.new(0, 1.5, 0)
+	local facing = root.CFrame.LookVector
+	local best: Vector3? = nil
+	local bestDist = 70
+	local folder = Workspace:FindFirstChild("Zombies")
+	if folder then
+		for _, model in folder:GetChildren() do
+			local body = model:FindFirstChild("HumanoidRootPart")
+			if body and body:IsA("BasePart") then
+				local offset = body.Position - from
+				local dist = offset.Magnitude
+				local flat = Vector3.new(offset.X, 0, offset.Z)
+				if dist < bestDist and flat.Magnitude > 0.1 and flat.Unit:Dot(facing) > 0.5 then
+					best = offset.Unit
+					bestDist = dist
+				end
+			end
+		end
+	end
+	return best or facing
+end
+
+local function swing(override: Vector3?)
 	if gated() then
 		return
 	end
 	if player:GetAttribute("Downed") == true or player:GetAttribute("Finished") == true then
 		return
 	end
-	local dir = aim()
+	local dir = override or aim()
 	local ev = actionRemote()
 	if dir and ev then
 		ev:FireServer("swing", dir)
@@ -98,6 +146,16 @@ local function watch(container: Instance)
 end
 
 function CombatClient.mount()
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or input.KeyCode ~= Enum.KeyCode.F then
+			return
+		end
+		local character = player.Character
+		local tool = character and character:FindFirstChildOfClass("Tool")
+		if tool and typeof(tool:GetAttribute("WeaponId")) == "string" then
+			swing(autoAim())
+		end
+	end)
 	local backpack = player:WaitForChild("Backpack")
 	watch(backpack)
 	player.CharacterAdded:Connect(function(character)
@@ -114,7 +172,11 @@ function CombatClient.mount()
 				return
 			end
 			local locale = DefenseHud.locale()
-			if typeof(amount) == "number" then
+			local material = key:match("^Chest(%u%l+)$")
+			if material and typeof(amount) == "number" then
+				-- A chest gave a material: show its picture (Cleber).
+				MaterialIcons.popup(material, i18n.f(key, locale, amount))
+			elseif typeof(amount) == "number" then
 				DefenseHud.toast(i18n.f(key, locale, amount))
 			else
 				DefenseHud.toast(i18n.t(key, locale))

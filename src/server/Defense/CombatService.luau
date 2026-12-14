@@ -5,6 +5,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -34,7 +35,46 @@ local function unit(v: Vector3): Vector3?
 	return v.Unit
 end
 
+-- Cleber's library handgun is the pistol's look. Its own scripts were stripped.
+local function templateTool(id: string): Tool?
+	if id ~= "Pistol" then
+		return nil
+	end
+	local folder = ServerStorage:FindFirstChild("PropTemplates")
+	local template = folder and folder:FindFirstChild("Pistol")
+	if not template or not template:IsA("Tool") then
+		return nil
+	end
+	local tool = template:Clone()
+	tool.Name = id
+	tool.ToolTip = id
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool:SetAttribute("WeaponId", id)
+	local handle = tool:FindFirstChild("Handle")
+	local grip = handle and handle:FindFirstChild("HandleAttachment")
+	if grip and grip:IsA("Attachment") then
+		tool.Grip = grip.CFrame
+	end
+	for _, d in tool:GetDescendants() do
+		if d:IsA("LuaSourceContainer") or d:IsA("WeldConstraint") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = false
+			d.CanCollide = false
+			d.Massless = true
+		elseif d:IsA("PointLight") or d:IsA("Smoke") then
+			d.Enabled = false
+		end
+	end
+	return tool
+end
+
 local function makeTool(id: string): Tool
+	local fromTemplate = templateTool(id)
+	if fromTemplate then
+		return fromTemplate
+	end
 	local tool = Instance.new("Tool")
 	tool.Name = id
 	tool.ToolTip = id
@@ -126,9 +166,9 @@ local function puff(position: Vector3)
 	local puffPart = Instance.new("Part")
 	puffPart.Name = "MuzzlePuff"
 	puffPart.Shape = Enum.PartType.Ball
-	puffPart.Size = Vector3.new(0.6, 0.6, 0.6)
-	puffPart.Color = Config.Colors.SchoolWhite
-	puffPart.Material = Enum.Material.SmoothPlastic
+	puffPart.Size = Vector3.new(0.7, 0.7, 0.7)
+	puffPart.Color = Color3.fromRGB(255, 190, 80)
+	puffPart.Material = Enum.Material.Neon
 	puffPart.Anchored = true
 	puffPart.CanCollide = false
 	puffPart.CanQuery = false
@@ -138,6 +178,30 @@ local function puff(position: Vector3)
 		if puffPart.Parent then
 			puffPart:Destroy()
 		end
+	end)
+end
+
+-- A short bright streak from the gun to where the shot landed, so every
+-- shot is visible.
+local function tracer(from: Vector3, to: Vector3)
+	local length = (to - from).Magnitude
+	if length < 0.2 then
+		return
+	end
+	local streak = Instance.new("Part")
+	streak.Name = "ShotTracer"
+	streak.Size = Vector3.new(0.12, 0.12, length)
+	streak.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2)
+	streak.Color = Color3.fromRGB(255, 214, 120)
+	streak.Material = Enum.Material.Neon
+	streak.Anchored = true
+	streak.CanCollide = false
+	streak.CanQuery = false
+	streak.CanTouch = false
+	streak.CastShadow = false
+	streak.Parent = Workspace
+	task.delay(0.08, function()
+		streak:Destroy()
 	end)
 end
 
@@ -153,7 +217,9 @@ local function rayHit(
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = excludePlayers(player.Character)
 	params.RespectCanCollide = true
-	local hit = Workspace:Raycast(origin, direction * range, params)
+	-- A thin sphere instead of a line: a shot that grazes a zombie still counts.
+	local hit = Workspace:Spherecast(origin, 0.6, direction * range, params)
+	tracer(origin, if hit then hit.Position else origin + direction * range)
 	if not hit then
 		return
 	end
@@ -342,8 +408,11 @@ function CombatService.swing(player: Player, direction: Vector3): string?
 	if not root or not root:IsA("BasePart") then
 		return "CantNow"
 	end
-	local origin = root.Position + Vector3.new(0, 1.5, 0) + dir * 2
-	puff(origin)
+	-- Start at the chest, not in front of it: a ray that starts inside a
+	-- zombie standing right next to the player would miss it.
+	local origin = root.Position + Vector3.new(0, 1.5, 0)
+	local tip = tool and tool:FindFirstChild("Handle")
+	puff(if tip and tip:IsA("BasePart") then tip.Position else origin + dir * 2)
 	if id == "Pump" then
 		for _ = 1, spec.pellets :: number do
 			local rx = math.rad((math.random() - 0.5) * 10)
