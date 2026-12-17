@@ -20,6 +20,8 @@ local WallBars = require(script.WallBars)
 local TeleportBar = require(script.TeleportBar)
 local Controls = require(script.Controls)
 local GameFeel = require(script.GameFeel)
+local PathArrows = require(script.PathArrows)
+local WeekClient = require(script.WeekClient)
 
 local player = Players.LocalPlayer
 local locale = LocaleController.resolve(player)
@@ -59,12 +61,14 @@ CombatClient.mount()
 ZombieBars.mount()
 WallBars.mount()
 TeleportBar.mount(gui)
+PathArrows.mount()
+WeekClient.mount(gui)
 
-local function fire(action: string)
+local function fire(action: string, a: any?)
 	local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
 	local remote = folder and folder:FindFirstChild(Remotes.DefenseAction)
 	if remote and remote:IsA("RemoteEvent") then
-		remote:FireServer(action)
+		remote:FireServer(action, a)
 	end
 end
 
@@ -76,6 +80,36 @@ DefenseHud.on("retry", function()
 end)
 DefenseHud.on("reload", function()
 	fire("reload")
+end)
+DefenseHud.on("skipDown", function()
+	fire("skip", true)
+end)
+DefenseHud.on("skipUp", function()
+	fire("skip", false)
+end)
+DefenseHud.on("here", function()
+	fire("signal", "here")
+end)
+DefenseHud.on("care", function()
+	fire("signal", "care")
+end)
+DefenseHud.on("nudge", function()
+	fire("signal", "skip")
+end)
+DefenseHud.on("equipMelee", function()
+	local id = player:GetAttribute("MeleeId")
+	if typeof(id) == "string" then
+		fire("equip", id)
+	end
+end)
+DefenseHud.on("equipGun", function()
+	local id = player:GetAttribute("GunId")
+	if typeof(id) == "string" and id ~= "" then
+		fire("equip", id)
+	end
+end)
+DefenseHud.on("piece", function()
+	BuildClient.toggle()
 end)
 
 Controls.mount(gui, {

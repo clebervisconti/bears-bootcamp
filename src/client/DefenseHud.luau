@@ -3,8 +3,11 @@
 	School HUD. Scale frames, DeviceSafeInsets, authored PT/EN, AutoLocalize off.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local i18n = require(Shared:WaitForChild("i18n"))
@@ -37,6 +40,23 @@ local reloadBtn: TextButton
 local fallen: TextLabel
 local counts: { [string]: TextLabel } = {}
 local watching: Player? = nil
+local waveTitle: TextLabel
+local waveLine: TextLabel
+local trophyFill: Frame
+local trophyText: TextLabel
+local trophyCluster: Frame
+local coinChip: TextLabel
+local holdBtn: TextButton
+local holdFill: Frame
+local meleeBtn: TextButton
+local gunBtn: TextButton
+local pieceBtn: TextButton
+local signalRow: Frame
+local worldFill: Frame? = nil
+local worldRead: TextLabel? = nil
+local pieceName = "WoodDoor"
+local holdingSkip = false
+local holdStarted = 0
 
 local function label(parent: Instance, name: string, size: UDim2, pos: UDim2): TextLabel
 	local text = Instance.new("TextLabel")
@@ -97,6 +117,13 @@ function DefenseHud.press(name: string)
 	local fn = handlers[name]
 	if fn then
 		fn()
+	end
+end
+
+function DefenseHud.setPiece(id: string)
+	pieceName = id
+	if pieceBtn then
+		pieceBtn.Text = i18n.t("HandPiece", locale) .. "\n" .. i18n.t(id, locale)
 	end
 end
 
@@ -164,26 +191,71 @@ local function refresh()
 		bannerKey = "Hold"
 	end
 	banner.Text = i18n.t(bannerKey, locale)
+	local trophyHp = if state then state:GetAttribute("TrophyHealth") else Balance.TrophyHealth
+	local trophyMax = if state then state:GetAttribute("TrophyMax") else Balance.TrophyHealth
+	if typeof(trophyHp) ~= "number" then
+		trophyHp = Balance.TrophyHealth
+	end
+	if typeof(trophyMax) ~= "number" or trophyMax <= 0 then
+		trophyMax = Balance.TrophyHealth
+	end
+	local trophyShare = math.clamp(trophyHp / trophyMax, 0, 1)
+	if trophyFill then
+		trophyFill.Size = UDim2.fromScale(trophyShare, 1)
+		trophyFill.BackgroundColor3 = if trophyShare > 0.5
+			then Color3.fromRGB(196, 30, 58)
+			elseif trophyShare > 0.25 then Color3.fromRGB(240, 180, 40)
+			else Color3.fromRGB(220, 40, 50)
+		trophyText.Text = string.format("%s %d", i18n.t("TrophyWord", locale), math.ceil(trophyHp))
+	end
+	if worldFill then
+		worldFill.Size = UDim2.fromScale(trophyShare, 1)
+	end
+	if worldRead then
+		worldRead.Text = string.format("%s %d", i18n.t("TrophyWord", locale), math.ceil(trophyHp))
+	end
+	local readyGot = if state then state:GetAttribute("ReadyGot") else 0
+	local readyNeed = if state then state:GetAttribute("ReadyNeed") else 1
+	if typeof(readyGot) ~= "number" then
+		readyGot = 0
+	end
+	if typeof(readyNeed) ~= "number" then
+		readyNeed = 1
+	end
 	local countLine = if left == 1
 		then i18n.f("ZombieCountOne", locale, quota)
 		else i18n.f("ZombieCount", locale, left, quota)
 	local cam = workspace.CurrentCamera
 	local short = cam ~= nil and cam.ViewportSize.Y < 450
-	if phase == "wave" then
+	local quietWave = phase == "wave" and wave == 3
+	if waveTitle then
+		waveTitle.Text = i18n.f("Wave", locale, wave)
+		waveTitle.Visible = not short
+		trophyCluster.Visible = not short
+		waveLine.Visible = short
 		if short then
-			detail.Text = i18n.f("Wave", locale, wave) .. " · " .. countLine .. " · " .. i18n.f("Clock", locale, clock)
+			if quietWave or phase ~= "wave" then
+				waveLine.Text = i18n.f("WaveLineQuiet", locale, wave, math.ceil(trophyHp))
+			else
+				waveLine.Text = i18n.f("WaveLine", locale, wave, math.ceil(trophyHp), clock)
+			end
+		end
+	end
+	if phase == "wave" then
+		if quietWave then
+			detail.Text = if releasing then countLine else i18n.t("Finish", locale)
+		elseif short then
+			detail.Text = countLine
 		elseif releasing then
 			detail.Text = countLine .. "\n" .. i18n.f("Clock", locale, clock)
 		else
-			detail.Text = countLine .. "\n" .. i18n.t("FinishDetail", locale)
+			detail.Text = countLine .. "\n" .. i18n.t("Finish", locale)
 		end
 	elseif phase == "clear" then
 		detail.Text = i18n.t("SafeDetail", locale)
 	elseif phase == "lost" then
 		local cause = if bannerKey == "TrophyLost" then "TrophyLostDetail" else "LostDetail"
 		detail.Text = i18n.t(cause, locale)
-	elseif phase == "break" then
-		detail.Text = i18n.f("BreakDetail", locale, clock)
 	else
 		detail.Text = i18n.f("BreakDetail", locale, clock)
 	end
@@ -199,13 +271,16 @@ local function refresh()
 			else Color3.fromRGB(220, 40, 50)
 		lifeText.Text = string.format("%s %d / %d", i18n.t("Health", locale), math.ceil(tonumber(health) or 0), max)
 	end
-	-- Health has its own bar in the top-left corner.
-	stats.Text = string.format("%s %s", i18n.t("CoinsWord", locale), tostring(coins))
+	-- Health has its own bar. R$ sits in the corner chip.
+	stats.Text = ""
+	if coinChip then
+		coinChip.Text = string.format("R$ %s", tostring(coins))
+	end
 	local equipped = player.Character and player.Character:FindFirstChildOfClass("Tool")
 	if equipped and equipped:GetAttribute("WeaponId") == "Pistol" then
 		local mag = tonumber(player:GetAttribute("PistolMag")) or 0
 		local reserve = tonumber(player:GetAttribute("PistolAmmo")) or 0
-		stats.Text ..= string.format("\n%s %d / %d", i18n.t("Bullets", locale), mag, reserve)
+		stats.Text ..= string.format("%s %d / %d", i18n.t("Bullets", locale), mag, reserve)
 		if mag + reserve <= 12 then
 			stats.Text ..= "\n" .. i18n.t("LowAmmo", locale)
 		end
@@ -219,10 +294,30 @@ local function refresh()
 	for id, count in counts do
 		count.Text = tostring(player:GetAttribute(id) or 0)
 	end
-	readyBtn.Visible = phase == "build" or phase == "break"
+	local interval = phase == "build" or phase == "break"
+	readyBtn.Visible = interval
+	if holdBtn then
+		holdBtn.Visible = interval
+		holdBtn.Text = i18n.t("HoldSkip", locale)
+	end
+	if signalRow then
+		signalRow.Visible = phase == "build" or phase == "break" or phase == "wave"
+	end
+	if meleeBtn then
+		local meleeId = player:GetAttribute("MeleeId")
+		meleeBtn.Text = i18n.t("HandMelee", locale)
+			.. "\n"
+			.. i18n.t(if typeof(meleeId) == "string" then meleeId else "Knife", locale)
+		local gunId = player:GetAttribute("GunId")
+		gunBtn.Visible = typeof(gunId) == "string" and gunId ~= ""
+		if gunBtn.Visible then
+			gunBtn.Text = i18n.t("HandGun", locale) .. "\n" .. i18n.t(gunId :: string, locale)
+		end
+		pieceBtn.Text = i18n.t("HandPiece", locale) .. "\n" .. i18n.t(pieceName, locale)
+	end
 	-- After a win the same button starts a new match (QA A2).
 	retryBtn.Visible = phase == "lost" or phase == "clear"
-	readyBtn.Text = i18n.t("Ready", locale)
+	readyBtn.Text = i18n.f("ReadyCount", locale, readyGot, readyNeed)
 	retryBtn.Text = i18n.t(if phase == "clear" then "PlayAgain" else "Retry", locale)
 	local out = player:GetAttribute("Finished") == true and phase ~= "lost" and phase ~= "clear"
 	fallen.Visible = out
@@ -423,6 +518,299 @@ function DefenseHud.mount()
 	end
 	localeText()
 
+	-- Center of the match: wave, then the shared trophy bar.
+	trophyCluster = Instance.new("Frame")
+	trophyCluster.Name = "Match"
+	trophyCluster.AnchorPoint = Vector2.new(0.5, 0)
+	trophyCluster.Position = UDim2.fromScale(0.5, 0.02)
+	trophyCluster.Size = UDim2.fromScale(0.36, 0.12)
+	trophyCluster.BackgroundTransparency = 1
+	trophyCluster.Parent = gui
+	waveTitle = label(trophyCluster, "Wave", UDim2.fromScale(1, 0.42), UDim2.fromScale(0.5, 0))
+	waveTitle.BackgroundTransparency = 0.25
+	waveTitle.Font = HudTheme.FontTitle
+	local track = Instance.new("Frame")
+	track.Name = "TrophyTrack"
+	track.Position = UDim2.fromScale(0.08, 0.52)
+	track.Size = UDim2.fromScale(0.84, 0.38)
+	track.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+	track.BorderSizePixel = 0
+	track.Parent = trophyCluster
+	local trackCorner = Instance.new("UICorner")
+	trackCorner.CornerRadius = UDim.new(0.4, 0)
+	trackCorner.Parent = track
+	trophyFill = Instance.new("Frame")
+	trophyFill.Name = "Fill"
+	trophyFill.Size = UDim2.fromScale(1, 1)
+	trophyFill.BackgroundColor3 = Color3.fromRGB(196, 30, 58)
+	trophyFill.BorderSizePixel = 0
+	trophyFill.Parent = track
+	local trophyCorner = Instance.new("UICorner")
+	trophyCorner.CornerRadius = UDim.new(0.4, 0)
+	trophyCorner.Parent = trophyFill
+	trophyText = Instance.new("TextLabel")
+	trophyText.Size = UDim2.fromScale(1, 1)
+	trophyText.BackgroundTransparency = 1
+	trophyText.TextColor3 = Color3.fromRGB(255, 255, 255)
+	trophyText.TextStrokeTransparency = 0.35
+	trophyText.Font = Enum.Font.GothamBold
+	trophyText.TextScaled = true
+	trophyText.AutoLocalize = false
+	trophyText.ZIndex = 2
+	trophyText.Parent = track
+	local trophyCap = Instance.new("UITextSizeConstraint")
+	trophyCap.MinTextSize = 12
+	trophyCap.MaxTextSize = 22
+	trophyCap.Parent = trophyText
+	waveLine = label(gui, "WaveLine", UDim2.fromScale(0.7, 0.06), UDim2.fromScale(0.5, 0.02))
+	waveLine.Visible = false
+	waveLine.Font = HudTheme.FontTitle
+
+	coinChip = label(gui, "Coins", UDim2.fromScale(0.16, 0.055), UDim2.fromScale(0.82, 0.1))
+	coinChip.AnchorPoint = Vector2.new(1, 0)
+	coinChip.TextXAlignment = Enum.TextXAlignment.Right
+	coinChip.Font = HudTheme.FontTitle
+
+	holdBtn = Instance.new("TextButton")
+	holdBtn.Name = "HoldSkip"
+	holdBtn.AnchorPoint = Vector2.new(0.5, 1)
+	holdBtn.Position = UDim2.fromScale(0.5, 0.7)
+	holdBtn.Size = UDim2.fromScale(0.32, 0.07)
+	holdBtn.BackgroundColor3 = Color3.fromRGB(36, 120, 64)
+	holdBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	holdBtn.Font = HudTheme.FontTitle
+	holdBtn.TextScaled = true
+	holdBtn.AutoLocalize = false
+	holdBtn.Text = ""
+	holdBtn.Visible = false
+	holdBtn.Parent = gui
+	HudHelpers.corner(holdBtn, 10)
+	local holdMin = Instance.new("UISizeConstraint")
+	holdMin.MinSize = Vector2.new(180, 44)
+	holdMin.Parent = holdBtn
+	holdFill = Instance.new("Frame")
+	holdFill.Name = "Fill"
+	holdFill.Size = UDim2.fromScale(0, 1)
+	holdFill.BackgroundColor3 = Color3.fromRGB(90, 200, 110)
+	holdFill.BorderSizePixel = 0
+	holdFill.ZIndex = 0
+	holdFill.Parent = holdBtn
+	local holdCorner = Instance.new("UICorner")
+	holdCorner.CornerRadius = UDim.new(0, 10)
+	holdCorner.Parent = holdFill
+	local holdCap = Instance.new("UITextSizeConstraint")
+	holdCap.MinTextSize = 14
+	holdCap.MaxTextSize = 22
+	holdCap.Parent = holdBtn
+
+	local hands = Instance.new("Frame")
+	hands.Name = "Hands"
+	hands.AnchorPoint = Vector2.new(0.5, 1)
+	hands.Position = UDim2.fromScale(0.5, 0.9)
+	hands.Size = UDim2.fromScale(0.48, 0.08)
+	hands.BackgroundTransparency = 1
+	hands.Parent = gui
+	local handsLayout = Instance.new("UIListLayout")
+	handsLayout.FillDirection = Enum.FillDirection.Horizontal
+	handsLayout.Padding = UDim.new(0.02, 0)
+	handsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	handsLayout.Parent = hands
+	local function hand(name: string): TextButton
+		local btn = Instance.new("TextButton")
+		btn.Name = name
+		btn.Size = UDim2.fromScale(0.32, 1)
+		btn.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+		btn.TextColor3 = Color3.fromRGB(245, 245, 245)
+		btn.Font = Enum.Font.GothamBold
+		btn.TextScaled = true
+		btn.AutoLocalize = false
+		btn.Parent = hands
+		HudHelpers.corner(btn, 8)
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MinTextSize = 11
+		cap.MaxTextSize = 16
+		cap.Parent = btn
+		local min = Instance.new("UISizeConstraint")
+		min.MinSize = Vector2.new(72, 40)
+		min.Parent = btn
+		return btn
+	end
+	meleeBtn = hand("Melee")
+	gunBtn = hand("Gun")
+	pieceBtn = hand("Piece")
+
+	signalRow = Instance.new("Frame")
+	signalRow.Name = "Signals"
+	signalRow.AnchorPoint = Vector2.new(0.5, 1)
+	signalRow.Position = UDim2.fromScale(0.5, 0.6)
+	signalRow.Size = UDim2.fromScale(0.42, 0.055)
+	signalRow.BackgroundTransparency = 1
+	signalRow.Visible = false
+	signalRow.Parent = gui
+	local signalLayout = Instance.new("UIListLayout")
+	signalLayout.FillDirection = Enum.FillDirection.Horizontal
+	signalLayout.Padding = UDim.new(0.02, 0)
+	signalLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	signalLayout.Parent = signalRow
+	local function signal(name: string, key: string): TextButton
+		local btn = Instance.new("TextButton")
+		btn.Name = name
+		btn.Size = UDim2.fromScale(0.3, 1)
+		btn.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
+		btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		btn.Font = Enum.Font.GothamBold
+		btn.TextScaled = true
+		btn.AutoLocalize = false
+		btn.Parent = signalRow
+		HudHelpers.corner(btn, 8)
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MinTextSize = 12
+		cap.MaxTextSize = 16
+		cap.Parent = btn
+		btn.Activated:Connect(function()
+			local fn = handlers[key]
+			if fn then
+				fn()
+			end
+		end)
+		return btn
+	end
+	local hereBtn = signal("Here", "here")
+	local careBtn = signal("Care", "care")
+	local nudgeBtn = signal("Nudge", "nudge")
+	local function paintSignals()
+		hereBtn.Text = i18n.t("Here", locale)
+		careBtn.Text = i18n.t("Careful", locale)
+		nudgeBtn.Text = i18n.t("Nudge", locale)
+	end
+	paintSignals()
+
+	local function setHold(down: boolean)
+		local state = ReplicatedStorage:FindFirstChild(Names.State)
+		local phaseNow = if state then state:GetAttribute("Phase") else ""
+		if down and phaseNow ~= "build" and phaseNow ~= "break" then
+			return
+		end
+		if down and not holdingSkip then
+			holdingSkip = true
+			holdStarted = os.clock()
+			local fn = handlers.skipDown
+			if fn then
+				fn()
+			end
+		elseif not down and holdingSkip then
+			holdingSkip = false
+			holdFill.Size = UDim2.fromScale(0, 1)
+			local fn = handlers.skipUp
+			if fn then
+				fn()
+			end
+		end
+	end
+	holdBtn.MouseButton1Down:Connect(function()
+		setHold(true)
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+			or input.KeyCode == Enum.KeyCode.H
+		then
+			setHold(false)
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or input.KeyCode ~= Enum.KeyCode.H then
+			return
+		end
+		setHold(true)
+	end)
+	RunService.Heartbeat:Connect(function()
+		if not holdingSkip then
+			return
+		end
+		local alpha = math.clamp((os.clock() - holdStarted) / Balance.HoldSkip, 0, 1)
+		holdFill.Size = UDim2.fromScale(alpha, 1)
+	end)
+	meleeBtn.Activated:Connect(function()
+		local fn = handlers.equipMelee
+		if fn then
+			fn()
+		end
+	end)
+	gunBtn.Activated:Connect(function()
+		local fn = handlers.equipGun
+		if fn then
+			fn()
+		end
+	end)
+	pieceBtn.Activated:Connect(function()
+		local fn = handlers.piece
+		if fn then
+			fn()
+		end
+	end)
+
+	task.spawn(function()
+		local tagged = CollectionService:GetTagged(Names.Tags.Trophy)
+		local host = tagged[1]
+		if not host or not host:IsA("BasePart") then
+			host = CollectionService:GetInstanceAddedSignal(Names.Tags.Trophy):Wait()
+		end
+		if not host or not host:IsA("BasePart") or host:FindFirstChild("TrophyLife") then
+			return
+		end
+		local board = Instance.new("BillboardGui")
+		board.Name = "TrophyLife"
+		board.Size = UDim2.fromScale(5, 1.2)
+		board.StudsOffset = Vector3.new(0, 3.4, 0)
+		board.MaxDistance = 180
+		board.AlwaysOnTop = false
+		board.Parent = host
+		worldRead = Instance.new("TextLabel")
+		worldRead.Size = UDim2.fromScale(1, 0.45)
+		worldRead.BackgroundTransparency = 1
+		worldRead.TextColor3 = Color3.fromRGB(255, 230, 140)
+		worldRead.Font = Enum.Font.GothamBold
+		worldRead.TextScaled = true
+		worldRead.AutoLocalize = false
+		worldRead.Parent = board
+		local back = Instance.new("Frame")
+		back.Position = UDim2.fromScale(0, 0.5)
+		back.Size = UDim2.fromScale(1, 0.4)
+		back.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+		back.BorderSizePixel = 0
+		back.Parent = board
+		worldFill = Instance.new("Frame")
+		worldFill.Name = "Fill"
+		worldFill.Size = UDim2.fromScale(1, 1)
+		worldFill.BackgroundColor3 = Color3.fromRGB(196, 30, 58)
+		worldFill.BorderSizePixel = 0
+		worldFill.Parent = back
+		refresh()
+	end)
+
+	local nudged = 0
+	task.spawn(function()
+		local state = ReplicatedStorage:WaitForChild(Names.State, 30)
+		if not state then
+			return
+		end
+		state:GetAttributeChangedSignal("SkipNudge"):Connect(function()
+			local stamp = state:GetAttribute("SkipNudge")
+			if typeof(stamp) ~= "number" or stamp == nudged then
+				return
+			end
+			nudged = stamp
+			holdBtn.BackgroundColor3 = Color3.fromRGB(255, 214, 70)
+			task.delay(0.35, function()
+				if holdBtn.Parent then
+					holdBtn.BackgroundColor3 = Color3.fromRGB(36, 120, 64)
+				end
+			end)
+		end)
+	end)
+
 	shopBtn.MouseButton1Click:Connect(function()
 		local fn = handlers.shop
 		if fn then
@@ -456,6 +844,7 @@ function DefenseHud.mount()
 	localeBtn.MouseButton1Click:Connect(function()
 		locale = LocaleController.toggle(player)
 		localeText()
+		paintSignals()
 		refresh()
 		local fn = handlers.locale
 		if fn then
@@ -466,6 +855,7 @@ function DefenseHud.mount()
 	LocaleController.onChanged(function(nextLocale)
 		locale = nextLocale
 		localeText()
+		paintSignals()
 		refresh()
 	end)
 

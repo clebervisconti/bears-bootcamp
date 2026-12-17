@@ -14,6 +14,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
+local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
+local Placement = require(Shared:WaitForChild("Defense"):WaitForChild("Placement"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local DefenseHud = require(script.Parent.DefenseHud)
@@ -21,7 +23,6 @@ local MenuGate = require(script.Parent.MenuGate)
 
 local BuildClient = {}
 
-local REACH = 24
 -- Cheapest material first: wood, then stone, then metal, then the trap (QA B3).
 local ORDER = { WoodDoor = 1, Stairs = 2, StoneWall = 3, MetalDoor = 4, Trap = 5 }
 local VALID = Color3.fromRGB(245, 245, 245)
@@ -32,9 +33,14 @@ local building = false
 local piece = "StoneWall"
 local turn: number? = nil
 local ghost: Part? = nil
+local ring: Part? = nil
+local stain: Part? = nil
+local stainRead: TextLabel? = nil
+local arrow: Part? = nil
+local chosen: Vector3? = nil
 local listeners: { (boolean) -> () } = {}
 local paintButtons: () -> () = function() end
-local setBuildingFn: (boolean) -> () = function() end
+local setBuildingFn: (boolean) -> () = function(_on: boolean) end
 
 local function remote(): RemoteEvent?
 	local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
@@ -62,10 +68,87 @@ local function ensureGhost(): Part
 	return part
 end
 
-local function hideGhost()
+local function marker(name: string, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Parent = Workspace
+	return part
+end
+
+local function ensureRing(): Part
+	if ring and ring.Parent then
+		return ring
+	end
+	local part = marker("PlaceRing", VALID)
+	part.Shape = Enum.PartType.Cylinder
+	part.Size = Vector3.new(0.15, 7, 7)
+	part.Transparency = 0.25
+	ring = part
+	return part
+end
+
+local function ensureStain(): Part
+	if stain and stain.Parent then
+		return stain
+	end
+	local part = marker("PlaceStain", INVALID)
+	part.Shape = Enum.PartType.Cylinder
+	part.Size = Vector3.new(0.12, 5, 5)
+	part.Transparency = 0.35
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(140, 28)
+	board.StudsOffset = Vector3.new(0, 1.6, 0)
+	board.AlwaysOnTop = false
+	board.MaxDistance = 80
+	board.Parent = part
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 0.2
+	text.BackgroundColor3 = Color3.fromRGB(40, 8, 10)
+	text.TextColor3 = Color3.fromRGB(255, 230, 230)
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.AutoLocalize = false
+	text.Parent = board
+	stainRead = text
+	stain = part
+	return part
+end
+
+local function ensureArrow(): Part
+	if arrow and arrow.Parent then
+		return arrow
+	end
+	local part = marker("HintArrow", Color3.fromRGB(255, 214, 70))
+	part.Size = Vector3.new(1.2, 0.4, 2.2)
+	part.Transparency = 0.05
+	arrow = part
+	return part
+end
+
+local function hidePreview()
 	if ghost then
 		ghost.Parent = nil
 	end
+	if ring then
+		ring.Parent = nil
+	end
+	if stain then
+		stain.Parent = nil
+	end
+	if arrow then
+		arrow.Parent = nil
+	end
+end
+
+local function hideGhost()
+	hidePreview()
 end
 
 local function rootPart(): BasePart?
@@ -88,13 +171,6 @@ local function autoYaw(base: Vector3): number
 	return 0
 end
 
--- Same snapping as the server.
-local function ghostCFrame(hitPos: Vector3, size: Vector3): CFrame
-	local base = Vector3.new(math.round(hitPos.X / 4) * 4, hitPos.Y, math.round(hitPos.Z / 4) * 4)
-	local quarter = turn or autoYaw(base)
-	return CFrame.new(base + Vector3.new(0, size.Y / 2, 0)) * CFrame.Angles(0, quarter * (math.pi / 2), 0)
-end
-
 local function haveMaterial(): boolean
 	if piece == "Trap" then
 		return (player:GetAttribute("Trap") or 0) >= 1 or (player:GetAttribute("Metal") or 0) >= Balance.TrapMetalCost
@@ -103,38 +179,46 @@ local function haveMaterial(): boolean
 	return (player:GetAttribute(spec.material) or 0) >= spec.cost
 end
 
--- A rough copy of the server's checks, only to colour the ghost.
-local function valid(hitPos: Vector3, cf: CFrame, size: Vector3): boolean
-	local root = rootPart()
-	if not root or (root.Position - hitPos).Magnitude > REACH or not haveMaterial() then
-		return false
+local function reasonText(reason: string): string
+	local locale = DefenseHud.locale()
+	if reason == "Door" then
+		return i18n.t("Door", locale)
+	elseif reason == "Trophy" then
+		return i18n.t("Trophy", locale)
+	elseif reason == "OnPlayer" then
+		return i18n.t("OnPlayerShort", locale)
+	elseif reason == "Outside" then
+		return i18n.t("Outside", locale)
+	elseif reason == "TooFar" then
+		return i18n.t("TooFar", locale)
+	elseif reason == "NoWood" or reason == "NoStone" or reason == "NoMetal" or reason == "NoTrap" then
+		return i18n.t(reason, locale)
 	end
-	local spec = (Balance.Pieces :: any)[piece]
-	if spec.trap then
-		return true
+	return i18n.t("ReasonFit", locale)
+end
+
+local function ignoreList(): { Instance }
+	local list = {}
+	if player.Character then
+		table.insert(list, player.Character)
 	end
-	local bodies = {}
-	for _, other in Players:GetPlayers() do
-		if other.Character then
-			table.insert(bodies, other.Character)
-		end
+	if ghost then
+		table.insert(list, ghost)
 	end
-	local only = OverlapParams.new()
-	only.FilterType = Enum.RaycastFilterType.Include
-	only.FilterDescendantsInstances = bodies
-	if #Workspace:GetPartBoundsInBox(cf, size + Vector3.new(0.5, 0, 0.5), only) > 0 then
-		return false
+	if ring then
+		table.insert(list, ring)
 	end
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = bodies
-	local shrink = Vector3.new(size.X * 0.75, size.Y * 0.6, size.Z * 0.75)
-	for _, hit in Workspace:GetPartBoundsInBox(cf + Vector3.new(0, size.Y * 0.1, 0), shrink, params) do
-		if hit.CanCollide and hit.Transparency < 1 and not string.find(hit.Name, "Head") and hit ~= ghost then
-			return false
-		end
+	if stain then
+		table.insert(list, stain)
 	end
-	return true
+	if arrow then
+		table.insert(list, arrow)
+	end
+	return list
+end
+
+local function flatRing(part: Part, at: CFrame)
+	part.CFrame = CFrame.new(at.Position.X, 1.05, at.Position.Z) * CFrame.Angles(0, 0, math.pi / 2)
 end
 
 local function pieceLabel(id: string): string
@@ -184,23 +268,94 @@ local function groundAt(screen: Vector2): RaycastResult?
 	return Workspace:Raycast(ray.Origin, ray.Direction * 200, params)
 end
 
-local function preview(screen: Vector2): RaycastResult?
-	local hit = groundAt(screen)
-	if not hit then
-		hideGhost()
-		return nil
+local function placeStep(): boolean
+	local state = ReplicatedStorage:FindFirstChild(Names.State)
+	local phase = if state then state:GetAttribute("Phase") else ""
+	if phase ~= "build" and phase ~= "break" then
+		return false
 	end
+	if player:GetAttribute("TutorialDone") == true then
+		return false
+	end
+	local wood = player:GetAttribute("Wood")
+	return typeof(wood) == "number" and wood > 0 and player:GetAttribute("BuiltOnce") ~= true
+end
+
+local function showLegal(cf: CFrame)
 	local spec = (Balance.Pieces :: any)[piece]
 	local part = ensureGhost()
 	part.Size = spec.size
-	part.CFrame = ghostCFrame(hit.Position, spec.size)
-	part.Color = if valid(hit.Position, part.CFrame, spec.size) then VALID else INVALID
-	return hit
+	part.CFrame = cf
+	part.Color = spec.color
+	part.Transparency = 0.55
+	local band = ensureRing()
+	flatRing(band, cf)
+	local mark = ensureArrow()
+	mark.CFrame = CFrame.new(cf.Position.X, 2.4, cf.Position.Z - 1.2)
+	if stain then
+		stain.Parent = nil
+	end
+end
+
+local function showStain(cf: CFrame, reason: string)
+	if ghost then
+		ghost.Parent = nil
+	end
+	if ring then
+		ring.Parent = nil
+	end
+	local pad = ensureStain()
+	flatRing(pad, cf)
+	if stainRead then
+		stainRead.Text = reasonText(reason)
+	end
+end
+
+-- White ring, ghost and hint arrow share one legal cell. They hide together.
+local function preview(screen: Vector2): (RaycastResult?, string)
+	local root = rootPart()
+	local origin = if root then root.Position else Vector3.zero
+	local hit = groundAt(screen)
+	local aimedOk = false
+	local aimedCf: CFrame? = nil
+	local aimedReason = "Blocked"
+	if hit and root then
+		local where = hit.Position
+		if not haveMaterial() then
+			aimedReason = if piece == "Trap" then "NoMetal" else "No" .. ((Balance.Pieces :: any)[piece].material :: string)
+			local _, cf = Placement.check(piece, where, origin, turn, ignoreList())
+			aimedCf = cf
+		else
+			aimedReason, aimedCf = Placement.check(piece, where, origin, turn, ignoreList())
+			aimedOk = aimedReason == "ok" and aimedCf ~= nil
+		end
+	end
+	local legal = if aimedOk then aimedCf else Placement.suggest(piece, ignoreList())
+	local showGuide = building or placeStep()
+	if showGuide and legal and haveMaterial() then
+		showLegal(legal)
+	else
+		if ghost then
+			ghost.Parent = nil
+		end
+		if ring then
+			ring.Parent = nil
+		end
+		if arrow then
+			arrow.Parent = nil
+		end
+	end
+	if hit and aimedCf and not aimedOk then
+		showStain(aimedCf, aimedReason)
+	elseif stain then
+		stain.Parent = nil
+	end
+	return hit, if aimedOk then "ok" else aimedReason
 end
 
 local function placeAt(screen: Vector2)
-	local hit = preview(screen)
-	if not hit then
+	local hit, reason = preview(screen)
+	if not hit or reason ~= "ok" then
 		return
 	end
 	local ev = remote()
@@ -255,6 +410,7 @@ function BuildClient.cycle(step: number)
 	end)
 	local index = table.find(list, piece) or 1
 	piece = list[((index - 1 + step) % #list) + 1]
+	DefenseHud.setPiece(piece)
 	paintButtons()
 	preview(aimScreen())
 end
@@ -315,6 +471,7 @@ function BuildClient.mount(gui: ScreenGui)
 		buttons[id] = btn
 		btn.Activated:Connect(function()
 			piece = id
+			DefenseHud.setPiece(piece)
 			paint()
 		end)
 	end
@@ -324,9 +481,10 @@ function BuildClient.mount(gui: ScreenGui)
 		building = value
 		bar.Visible = value
 		DefenseHud.setBuildLabel(value)
-		if not value then
+		if not value and not placeStep() then
 			hideGhost()
 			turn = nil
+			chosen = nil
 		end
 		paint()
 		for _, fn in listeners do
@@ -354,7 +512,19 @@ function BuildClient.mount(gui: ScreenGui)
 			local screen = if input.UserInputType == Enum.UserInputType.Touch
 				then Vector2.new(input.Position.X, input.Position.Y)
 				else aimScreen()
-			placeAt(screen)
+			-- Touch: first tap chooses the cell, the second tap places it.
+			if input.UserInputType == Enum.UserInputType.Touch then
+				local hit = groundAt(screen)
+				if hit and chosen and (hit.Position - chosen).Magnitude < 4 then
+					placeAt(screen)
+					chosen = nil
+				elseif hit then
+					chosen = hit.Position
+					preview(screen)
+				end
+			else
+				placeAt(screen)
+			end
 		end
 	end)
 
@@ -362,7 +532,13 @@ function BuildClient.mount(gui: ScreenGui)
 	-- gamepad and touch, ten times a second.
 	local since = 0
 	RunService.Heartbeat:Connect(function(dt)
-		if not building or MenuGate.isOpen() then
+		if MenuGate.isOpen() then
+			return
+		end
+		if not building and not placeStep() then
+			if ring and ring.Parent then
+				hidePreview()
+			end
 			return
 		end
 		since += dt
@@ -372,6 +548,7 @@ function BuildClient.mount(gui: ScreenGui)
 		since = 0
 		preview(aimScreen())
 	end)
+	DefenseHud.setPiece(piece)
 end
 
 return BuildClient

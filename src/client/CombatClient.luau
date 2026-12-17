@@ -117,6 +117,47 @@ local function swing(override: Vector3?)
 	if dir and ev then
 		ev:FireServer("swing", dir)
 	end
+	local character = player.Character
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	local weaponId = tool and tool:GetAttribute("WeaponId")
+	if weaponId == "Pistol" or weaponId == "Pump" then
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local puff = Instance.new("Part")
+			puff.Name = "Muzzle"
+			puff.Anchored = true
+			puff.CanCollide = false
+			puff.CanQuery = false
+			puff.CanTouch = false
+			puff.Transparency = 1
+			puff.Size = Vector3.new(0.4, 0.4, 0.4)
+			puff.CFrame = root.CFrame * CFrame.new(0, 1.2, -2)
+			puff.Parent = Workspace
+			local dust = Instance.new("ParticleEmitter")
+			dust.Color = ColorSequence.new(Color3.fromRGB(245, 245, 245))
+			dust.LightEmission = 0.2
+			dust.Size = NumberSequence.new(0.35, 0)
+			dust.Lifetime = NumberRange.new(0.08, 0.16)
+			dust.Speed = NumberRange.new(1, 3)
+			dust.Rate = 0
+			dust.Parent = puff
+			dust:Emit(8)
+			task.delay(0.3, function()
+				puff:Destroy()
+			end)
+		end
+	end
+	if weaponId == "Pump" then
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.CameraOffset = Vector3.new(0, 0.12, 0.35)
+			task.delay(0.08, function()
+				if humanoid.Parent then
+					humanoid.CameraOffset = Vector3.zero
+				end
+			end)
+		end
+	end
 end
 
 local function hook(tool: Tool)

@@ -147,6 +147,29 @@ function CombatService.sync(player: Player)
 	end
 end
 
+function CombatService.prefer(player: Player, id: string)
+	CombatService.sync(player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local function find(container: Instance?): Tool?
+		if not container then
+			return nil
+		end
+		for _, child in container:GetChildren() do
+			if child:IsA("Tool") and child:GetAttribute("WeaponId") == id then
+				return child
+			end
+		end
+		return nil
+	end
+	local tool = find(player.Character) or find(player:FindFirstChild("Backpack"))
+	if tool then
+		humanoid:EquipTool(tool)
+	end
+end
+
 function CombatService.onCharacter(player: Player, _character: Model)
 	task.spawn(function()
 		player:WaitForChild("Backpack", 5)

@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
 local Colors = Config.Colors
@@ -358,7 +359,46 @@ function SchoolBuilder.build()
 	shopPrompt.Parent = desk
 	tag(desk, Names.Tags.Shop)
 
-	-- No chests in the school: materials come only from the house chests (Cleber, 2026-12-14).
+	-- Ten shared courtyard chests. The sign says wood before anyone opens one.
+	local function groupChest(index: number, position: Vector3)
+		local box = part(
+			root,
+			"GroupChest" .. tostring(index),
+			Vector3.new(3, 2, 2),
+			CFrame.new(position),
+			Color3.fromRGB(120, 76, 40),
+			{ material = Enum.Material.Wood }
+		)
+		part(
+			root,
+			"GroupChestLid" .. tostring(index),
+			Vector3.new(3.1, 0.4, 2.1),
+			CFrame.new(position + Vector3.new(0, 1.2, 0)),
+			Color3.fromRGB(230, 180, 50),
+			{ material = Enum.Material.Wood, canCollide = false }
+		)
+		box:SetAttribute("Pieces", Balance.CratePieces)
+		box:SetAttribute("Opened", false)
+		box:SetAttribute("FixedMaterial", "Wood")
+		box:SetAttribute("GroupChest", true)
+		box:SetAttribute("LabelPt", "Madeira")
+		box:SetAttribute("LabelEn", "Wood")
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "CratePrompt"
+		prompt.ActionText = "Abrir baú / Open chest"
+		prompt.ObjectText = "Madeira / Wood"
+		prompt.HoldDuration = 0.2
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.ClickablePrompt = false
+		prompt.Parent = box
+		tag(box, Names.Tags.Crate)
+	end
+	for index = 0, 9 do
+		local x = if index < 5 then -48 else -40
+		local z = -16 + (index % 5) * 8
+		groupChest(index + 1, Vector3.new(x, FLOOR + 1.2, z))
+	end
 
 	-- The trophy hides in the far corner of the south-east classroom.
 	-- If a zombie reaches it, the night is lost.

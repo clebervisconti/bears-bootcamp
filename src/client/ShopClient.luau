@@ -138,6 +138,11 @@ local function setOpen(value: boolean)
 	UserInputService.MouseIconEnabled = true
 	if value then
 		fill()
+		local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
+		local remote = folder and folder:FindFirstChild(Remotes.DefenseAction)
+		if remote and remote:IsA("RemoteEvent") then
+			remote:FireServer("sawShop")
+		end
 	end
 end
 

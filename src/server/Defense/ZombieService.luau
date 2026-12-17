@@ -55,6 +55,8 @@ local popsThisSecond = 0
 local popWindow = 0
 local started = false
 local trophyHandler: (() -> ())? = nil
+local trophyHurt: ((number) -> ())? = nil
+local alarmHandler: ((boolean) -> ())? = nil
 
 local function trophyPosition(): Vector3?
 	for _, inst in CollectionService:GetTagged(Names.Tags.Trophy) do
@@ -82,6 +84,14 @@ end
 
 function ZombieService.onTrophy(fn: () -> ())
 	trophyHandler = fn
+end
+
+function ZombieService.onTrophyHurt(fn: (number) -> ())
+	trophyHurt = fn
+end
+
+function ZombieService.onAlarm(fn: (boolean) -> ())
+	alarmHandler = fn
 end
 
 local function poolFolder(): Folder
@@ -618,6 +628,13 @@ local function stepAgent(agent: Agent)
 	local chasing = player ~= nil
 		and target ~= nil
 		and (trophy == nil or (target - agent.root.Position).Magnitude <= Balance.Aggro)
+	-- The king walks to the pedestal and ignores bears until it is close.
+	if agent.typeName == "King" and trophy then
+		local toTrophy = trophy - agent.root.Position
+		if Vector3.new(toTrophy.X, 0, toTrophy.Z).Magnitude > Balance.KingNear then
+			chasing = false
+		end
+	end
 	if not chasing then
 		if not trophy then
 			return
@@ -632,8 +649,13 @@ local function stepAgent(agent: Agent)
 			local wall = stand and coverBlocking(agent.root.Position, stand.Position, { agent.model, stand })
 			if not wall then
 				stopWalking(agent)
-				if trophyHandler then
-					trophyHandler()
+				if now >= agent.nextSwing then
+					agent.nextSwing = now + spec.swing
+					if trophyHurt then
+						trophyHurt(Balance.damageFor(agent.typeName, agent.wave))
+					elseif trophyHandler then
+						trophyHandler()
+					end
 				end
 				return
 			end
@@ -776,9 +798,7 @@ function ZombieService.hurt(
 	if agent.health <= 0 then
 		local spec = Balance.Zombies[agent.typeName]
 		dropAgent(agent)
-		if attacker then
-			PlayerState.addCoins(attacker, spec.coins)
-		end
+		PlayerState.splitPot(spec.coins)
 		return true
 	end
 	return false
@@ -819,6 +839,16 @@ function ZombieService.init()
 	RunService.Heartbeat:Connect(function()
 		pop()
 		local now = os.clock()
+		local near = false
+		local trophy = trophyPosition()
+		for _, agent in agents do
+			if agent.alive and trophy and (agent.root.Position - trophy).Magnitude <= Balance.TrophyAlarm then
+				near = true
+			end
+		end
+		if alarmHandler then
+			alarmHandler(near)
+		end
 		for _, agent in agents do
 			if agent.alive and (now * 10 + agent.id) % 2 < 1 then
 				stepAgent(agent)
