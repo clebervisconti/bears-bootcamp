@@ -24,7 +24,7 @@ local MenuGate = require(script.Parent.MenuGate)
 local BuildClient = {}
 
 -- Cheapest material first: wood, then stone, then metal, then the trap (QA B3).
-local ORDER = { WoodDoor = 1, Stairs = 2, StoneWall = 3, MetalDoor = 4, Trap = 5 }
+local ORDER = { WoodDoor = 1, Stairs = 2, StoneWall = 3, MetalDoor = 4, Trap = 5, BearPost = 6 }
 local VALID = Color3.fromRGB(245, 245, 245)
 local INVALID = Color3.fromRGB(230, 40, 50)
 

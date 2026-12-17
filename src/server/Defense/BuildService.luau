@@ -20,7 +20,7 @@ local Placement = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 
 local BuildService = {}
 
-local PIECES = { WoodDoor = true, MetalDoor = true, StoneWall = true, Stairs = true, Trap = true }
+local PIECES = { WoodDoor = true, MetalDoor = true, StoneWall = true, Stairs = true, Trap = true, BearPost = true }
 
 local function finite(v: Vector3): boolean
 	return v.X == v.X and v.Y == v.Y and v.Z == v.Z and math.abs(v.X) < 1000 and math.abs(v.Z) < 1000
@@ -263,6 +263,57 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3, tur
 	end
 	if spec.trap then
 		placeTrap(player, cf)
+		player:SetAttribute("BuiltOnce", true)
+		placePuff(cf.Position)
+		return nil
+	end
+	if spec.tower then
+		local towers = 0
+		for _, inst in CollectionService:GetTagged(Names.Tags.BearTower) do
+			if inst:IsA("BasePart") and inst.Parent then
+				towers += 1
+			end
+		end
+		if towers >= Balance.TowerCap then
+			PlayerState.addMaterial(player, spec.material, spec.cost)
+			return "TowerCap"
+		end
+		local post = Instance.new("Part")
+		post.Name = "BearPost"
+		post.Shape = Enum.PartType.Cylinder
+		post.Size = Vector3.new(spec.size.Y, 2.4, 2.4)
+		post.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, 0, math.pi / 2)
+		post.Color = spec.color
+		post.Material = Enum.Material.Wood
+		post.Anchored = true
+		post.CanCollide = false
+		post.TopSurface = Enum.SurfaceType.Smooth
+		post.BottomSurface = Enum.SurfaceType.Smooth
+		local band = Instance.new("Part")
+		band.Name = "Band"
+		band.Size = Vector3.new(0.5, 2.8, 2.8)
+		band.CFrame = post.CFrame
+		band.Color = Color3.fromRGB(245, 245, 245)
+		band.Material = Enum.Material.SmoothPlastic
+		band.Anchored = true
+		band.CanCollide = false
+		band.CanQuery = false
+		band.Parent = post
+		local cap = Instance.new("Part")
+		cap.Name = "Cap"
+		cap.Shape = Enum.PartType.Ball
+		cap.Size = Vector3.new(2.2, 2.2, 2.2)
+		cap.CFrame = CFrame.new(cf.Position + Vector3.new(0, spec.size.Y / 2, 0))
+		cap.Color = Color3.fromRGB(28, 28, 28)
+		cap.Anchored = true
+		cap.CanCollide = false
+		cap.CanQuery = false
+		cap.Parent = post
+		post:SetAttribute("Tier", 1)
+		post:SetAttribute("NextFire", 0)
+		post:SetAttribute("Owner", player.UserId)
+		post.Parent = coverFolder()
+		CollectionService:AddTag(post, Names.Tags.BearTower)
 		player:SetAttribute("BuiltOnce", true)
 		placePuff(cf.Position)
 		return nil

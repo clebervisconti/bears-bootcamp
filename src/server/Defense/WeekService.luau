@@ -119,6 +119,22 @@ local function grant(player: Player, day: number)
 	end
 end
 
+function WeekService.grantScarf(player: Player)
+	player:SetAttribute("Scarf", true)
+	dress(player)
+	local saved = store()
+	if not saved then
+		return
+	end
+	pcall(function()
+		saved:UpdateAsync(keyOf(player), function(old)
+			local data = if typeof(old) == "table" then table.clone(old) else {}
+			data.scarf = true
+			return data
+		end)
+	end)
+end
+
 function WeekService.load(player: Player)
 	local profile = blank()
 	local saved = store()

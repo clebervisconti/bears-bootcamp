@@ -18,6 +18,8 @@ local TeleportBar = {}
 local TARGETS = {
 	{ id = "school", key = "TeleportSchool" },
 	{ id = "gunshop", key = "TeleportGunShop" },
+	{ id = "yard", key = "TeleportYard", night = "yard" },
+	{ id = "church", key = "TeleportChurch", night = "church" },
 }
 
 function TeleportBar.mount(gui: ScreenGui)
@@ -25,7 +27,7 @@ function TeleportBar.mount(gui: ScreenGui)
 	bar.Name = "TeleportBar"
 	bar.AnchorPoint = Vector2.new(0, 0.5)
 	bar.Position = UDim2.fromScale(0.02, 0.42)
-	bar.Size = UDim2.fromScale(0.16, 0.22)
+	bar.Size = UDim2.fromScale(0.18, 0.36)
 	local barMin = Instance.new("UISizeConstraint")
 	barMin.MinSize = Vector2.new(220, 40)
 	barMin.Parent = bar
@@ -42,7 +44,7 @@ function TeleportBar.mount(gui: ScreenGui)
 		local btn = Instance.new("TextButton")
 		btn.Name = target.id
 		btn.LayoutOrder = index
-		btn.Size = UDim2.fromScale(1, 0.46)
+		btn.Size = UDim2.fromScale(1, 0.22)
 		btn.BackgroundColor3 = Color3.fromRGB(30, 60, 140)
 		btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 		btn.Font = Enum.Font.GothamBold
@@ -64,15 +66,22 @@ function TeleportBar.mount(gui: ScreenGui)
 			local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
 			local remote = folder and folder:FindFirstChild(Remotes.DefenseAction)
 			if remote and remote:IsA("RemoteEvent") then
-				remote:FireServer("teleport", target.id)
+				if target.night then
+					remote:FireServer("night", target.night)
+				else
+					remote:FireServer("teleport", target.id)
+				end
 			end
 		end)
-		buttons[target.key] = btn
+		buttons[target.id] = btn
 	end
 	local function paint()
 		local locale = DefenseHud.locale()
-		for key, btn in buttons do
-			btn.Text = i18n.t(key, locale)
+		for _, target in TARGETS do
+			local btn = buttons[target.id]
+			if btn then
+				btn.Text = i18n.t(target.key, locale)
+			end
 		end
 	end
 	paint()
@@ -85,7 +94,17 @@ function TeleportBar.mount(gui: ScreenGui)
 			return
 		end
 		local function sync()
-			bar.Visible = state:GetAttribute("Phase") ~= "wave"
+			local phase = state:GetAttribute("Phase")
+			bar.Visible = phase ~= "wave"
+			local open = state:GetAttribute("SchoolHeld") == true and phase == "clear"
+			local yard = buttons.yard
+			local church = buttons.church
+			if yard then
+				yard.Visible = open
+			end
+			if church then
+				church.Visible = open
+			end
 		end
 		state.AttributeChanged:Connect(sync)
 		sync()

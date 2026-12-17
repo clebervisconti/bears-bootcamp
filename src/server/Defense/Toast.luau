@@ -46,6 +46,18 @@ local ALLOWED = {
 	Crate = true,
 	ReadyWait = true,
 	Downed = true,
+	TowerCap = true,
+	TowerMax = true,
+	TowerUp = true,
+	CrateWood = true,
+	CrateStone = true,
+	CrateCoins = true,
+	CrateScarf = true,
+	ChurchLocked = true,
+	YardNight = true,
+	ChurchNight = true,
+	YardSafe = true,
+	ChurchSafe = true,
 }
 
 local function event(): RemoteEvent

@@ -359,12 +359,16 @@ function PlayerState.beginAttempt()
 	PlayerState.restoreAll()
 end
 
-function PlayerState.gather()
+function PlayerState.gather(site: string?)
+	local wantChurch = site == "church"
 	local spawn: BasePart? = nil
 	for _, inst in CollectionService:GetTagged(Names.Tags.Spawn) do
 		if inst:IsA("BasePart") then
-			spawn = inst
-			break
+			local isChurch = inst:GetAttribute("Site") == "church"
+			if wantChurch == isChurch then
+				spawn = inst
+				break
+			end
 		end
 	end
 	if not spawn then

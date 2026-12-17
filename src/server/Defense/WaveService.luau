@@ -14,7 +14,9 @@ local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
 local PlayerState = require(script.Parent.PlayerState)
 local SchoolBuilder = require(script.Parent.Parent.School.SchoolBuilder)
+local ChurchBuilder = require(script.Parent.Parent.Church.ChurchBuilder)
 local CityBuilder = require(script.Parent.Parent.City.CityBuilder)
+local CrateService = require(script.Parent.CrateService)
 local Toast = require(script.Parent.Toast)
 local WeekService = require(script.Parent.WeekService)
 local ZombieService = require(script.Parent.ZombieService)
@@ -33,6 +35,18 @@ local trophyHp = Balance.TrophyHealth
 local trophyClean = true
 local holding: { [Player]: number } = {}
 local alarmOn = false
+local site = "school"
+local schoolHeld = false
+
+local function nightProfile(): any
+	if site == "yard" then
+		return Balance.Yard
+	end
+	if site == "church" then
+		return Balance.Church
+	end
+	return nil
+end
 
 local function folder(): Folder
 	if stateFolder and stateFolder.Parent then
@@ -92,6 +106,9 @@ local function publish(clockLeft: number, releasing: boolean, banner: string)
 	node:SetAttribute("TrophyMax", Balance.TrophyHealth)
 	node:SetAttribute("TrophyClean", trophyClean)
 	node:SetAttribute("TrophyAlarm", alarmOn)
+	node:SetAttribute("Site", site)
+	node:SetAttribute("Night", if site == "yard" then 2 else 1)
+	node:SetAttribute("SchoolHeld", schoolHeld)
 end
 
 function WaveService.phase(): string
@@ -135,10 +152,15 @@ local function runWave(gen: number, index: number)
 		folder():SetAttribute("KingWarn", os.clock())
 	end
 	local count = math.max(1, PlayerState.playerCount())
-	local quota = Balance.quota(count, index)
+	local extra = nightProfile()
+	local quota = if extra
+		then math.max(1, count) * (extra.WaveMultiplier[index] or 5)
+		else Balance.quota(count, index)
 	shownQuota = quota
-	local call = Balance.rollCall(quota, index)
-	local clockSeconds = Balance.Clock.Wave[index]
+	local call = if extra
+		then Balance.rollCallWeights(quota, extra.WaveMix[index])
+		else Balance.rollCall(quota, index)
+	local clockSeconds = if extra then extra.Clock.Wave[index] else Balance.Clock.Wave[index]
 	-- Zombies come in groups of 3 to 5, not one at a time (QA M4).
 	local groups = math.max(1, math.ceil(quota / 4))
 	local interval = math.min(14, clockSeconds * 0.6 / groups)
@@ -189,7 +211,7 @@ local function runWave(gen: number, index: number)
 	if gen ~= generation or failed or not PlayerState.someoneHolding() then
 		return
 	end
-	local pay = Balance.WavePay[index] or 0
+	local pay = if extra then (extra.WavePay[index] or 0) else (Balance.WavePay[index] or 0)
 	local paid = PlayerState.payWave(pay, trophyClean)
 	Toast.all("WavePay", paid)
 	if trophyClean then
@@ -210,13 +232,23 @@ local function loop(gen: number)
 	folder():SetAttribute("AmmoDrop", false)
 	PlayerState.beginAttempt()
 	PlayerState.clearReady()
-	SchoolBuilder.build()
-	CityBuilder.ensure()
-	PlayerState.gather()
+	local extra = nightProfile()
+	if site == "church" then
+		ChurchBuilder.build()
+		ZombieService.setSite("church")
+	else
+		SchoolBuilder.build()
+		CityBuilder.ensure()
+		ZombieService.setSite("school")
+	end
+	CrateService.ensure()
+	PlayerState.gather(site)
 	ZombieService.clear()
-	publish(Balance.Clock.Opening, false, "Hold")
-	print("[Bears Bootcamp] opening build")
-	waitClock(gen, Balance.Clock.Opening, "Hold")
+	local opening = if extra then extra.Clock.Opening else Balance.Clock.Opening
+	local openBanner = if site == "yard" then "YardNight" elseif site == "church" then "ChurchNight" else "Hold"
+	publish(opening, false, openBanner)
+	print("[Bears Bootcamp] opening build " .. site)
+	waitClock(gen, opening, openBanner)
 	if gen ~= generation or failed then
 		return
 	end
@@ -230,8 +262,9 @@ local function loop(gen: number)
 			PlayerState.restoreAll()
 			CityBuilder.refill()
 			PlayerState.clearReady()
-			publish(Balance.Clock.Break, false, "BreakTime")
-			waitClock(gen, Balance.Clock.Break, "BreakTime")
+			local breakFor = if nightProfile() then nightProfile().Clock.Break else Balance.Clock.Break
+			publish(breakFor, false, "BreakTime")
+			waitClock(gen, breakFor, "BreakTime")
 			if gen ~= generation or failed then
 				return
 			end
@@ -244,11 +277,51 @@ local function loop(gen: number)
 	for _, player in Players:GetPlayers() do
 		WeekService.markTutorial(player)
 	end
-	PlayerState.payStarted(Balance.PlacePay)
-	Toast.all("PlacePay", Balance.PlacePay)
+	local payout = if nightProfile() then nightProfile().PlacePay else Balance.PlacePay
+	if site == "school" then
+		schoolHeld = true
+	end
+	PlayerState.payStarted(payout)
+	Toast.all("PlacePay", payout)
 	ZombieService.clear()
-	publish(0, false, "Safe")
-	print("[Bears Bootcamp] school held")
+	local banner = if site == "yard" then "YardSafe" elseif site == "church" then "ChurchSafe" else "Safe"
+	publish(0, false, banner)
+	print("[Bears Bootcamp] " .. site .. " held")
+end
+
+function WaveService.startYard(): boolean
+	if not schoolHeld or phase ~= "clear" then
+		return false
+	end
+	site = "yard"
+	generation += 1
+	failed = false
+	task.spawn(loop, generation)
+	return true
+end
+
+function WaveService.startChurch(): boolean
+	if not schoolHeld or phase ~= "clear" then
+		return false
+	end
+	site = "church"
+	generation += 1
+	failed = false
+	task.spawn(loop, generation)
+	return true
+end
+
+function WaveService.debugOpen(which: string): boolean
+	schoolHeld = true
+	phase = "clear"
+	folder():SetAttribute("SchoolHeld", true)
+	if which == "yard" then
+		return WaveService.startYard()
+	end
+	if which == "church" then
+		return WaveService.startChurch()
+	end
+	return false
 end
 
 function WaveService.fail()
