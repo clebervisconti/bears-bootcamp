@@ -183,7 +183,11 @@ function GameFeel.mount(gui: ScreenGui)
 			summary.Visible = true
 			local coins = tonumber(player:GetAttribute("Coins")) or 0
 			local banner = if state then state:GetAttribute("Banner") else ""
-			local cause = if banner == "TrophyLost" then "TrophyLost" elseif phase == "clear" then "Safe" else "Lost"
+			local cause = if banner == "TrophyLost"
+				then "TrophyLost"
+				elseif banner == "BearFell" then "BearFell"
+				elseif phase == "clear" then "Safe"
+				else "Lost"
 			summary.Text = i18n.t("Summary", locale)
 				.. "\n"
 				.. i18n.t(cause, locale)

@@ -254,7 +254,10 @@ local function refresh()
 	elseif phase == "clear" then
 		detail.Text = i18n.t("SafeDetail", locale)
 	elseif phase == "lost" then
-		local cause = if bannerKey == "TrophyLost" then "TrophyLostDetail" else "LostDetail"
+		local cause = if bannerKey == "TrophyLost"
+			then "TrophyLostDetail"
+			elseif bannerKey == "BearFell" then "BearFellDetail"
+			else "LostDetail"
 		detail.Text = i18n.t(cause, locale)
 	else
 		detail.Text = i18n.f("BreakDetail", locale, clock)
