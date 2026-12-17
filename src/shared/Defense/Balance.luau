@@ -26,6 +26,10 @@ Balance.TrophyAlarm = 24
 -- The king ignores bears until it is this close to the trophy.
 Balance.KingNear = 16
 Balance.HoldSkip = 1.35
+-- Wave 1 is the lesson. One zombie arrives first and does not hurt during this window.
+Balance.Wave1Lesson = 18
+-- Enough wood for one wood door, so the first cover can be placed before a chest.
+Balance.StarterWood = 3
 -- Each extra bear removes a tenth of the wave bonus. It never falls below half.
 Balance.WaveGroupCut = 0.1
 Balance.WaveGroupFloor = 0.5
@@ -245,7 +249,7 @@ end
 Balance.AmmoMax = { Pistol = 120, Pump = 36 }
 
 Balance.Ammo = {
-	PistolAmmo = { price = 40, amount = 36, weapon = "Pistol" },
+	PistolAmmo = { price = 10, amount = 36, weapon = "Pistol" },
 	PumpAmmo = { price = 70, amount = 12, weapon = "Pump" },
 }
 

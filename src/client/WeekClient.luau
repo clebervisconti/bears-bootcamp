@@ -67,7 +67,7 @@ function WeekClient.mount(gui: ScreenGui)
 	local opener = Instance.new("TextButton")
 	opener.Name = "WeekButton"
 	opener.LayoutOrder = 1
-	opener.Size = UDim2.new(1, 0, 0, 28)
+	opener.Size = UDim2.new(1, 0, 0, 48)
 	opener.BackgroundTransparency = 1
 	opener.TextColor3 = Color3.fromRGB(255, 230, 160)
 	opener.Font = Enum.Font.GothamBold
@@ -97,7 +97,7 @@ function WeekClient.mount(gui: ScreenGui)
 	local claim = Instance.new("TextButton")
 	claim.Name = "Claim"
 	claim.LayoutOrder = 20
-	claim.Size = UDim2.new(1, 0, 0, 28)
+	claim.Size = UDim2.new(1, 0, 0, 48)
 	claim.BackgroundColor3 = Color3.fromRGB(196, 30, 58)
 	claim.TextColor3 = Color3.fromRGB(255, 255, 255)
 	claim.Font = Enum.Font.GothamBold
@@ -111,7 +111,7 @@ function WeekClient.mount(gui: ScreenGui)
 	local close = Instance.new("TextButton")
 	close.Name = "CloseWeek"
 	close.LayoutOrder = 21
-	close.Size = UDim2.new(1, 0, 0, 24)
+	close.Size = UDim2.new(1, 0, 0, 44)
 	close.BackgroundTransparency = 1
 	close.TextColor3 = Color3.fromRGB(220, 220, 220)
 	close.Font = Enum.Font.Gotham

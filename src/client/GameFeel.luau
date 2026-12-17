@@ -177,7 +177,8 @@ function GameFeel.mount(gui: ScreenGui)
 		}, "\n")
 		local state = ReplicatedStorage:FindFirstChild(Names.State)
 		local phase = if state then state:GetAttribute("Phase") else "build"
-		list.Visible = player:GetAttribute("TutorialDone") ~= true and (phase == "build" or phase == "break")
+		-- The one next-step line carries the lesson. This card covered the chest.
+		list.Visible = false
 		placeChecklist()
 		if phase == "lost" or phase == "clear" then
 			summary.Visible = true
@@ -474,24 +475,17 @@ function GameFeel.mount(gui: ScreenGui)
 			return
 		end
 		inviting = true
-		task.spawn(function()
-			local SocialService = game:GetService("SocialService")
-			local ok, canInvite = pcall(function()
-				return SocialService:CanSendGameInviteAsync(player)
-			end)
-			local sent = false
-			if ok and canInvite == true then
-				sent = pcall(function()
-					local options = Instance.new("ExperienceInviteOptions")
-					options.PromptMessage = i18n.t("InvitePrompt", DefenseHud.locale())
-					SocialService:PromptGameInvite(player, options)
-				end)
-			end
-			if not sent then
-				DefenseHud.toast(i18n.t("InviteFallback", DefenseHud.locale()))
-			end
-			inviting = false
+		-- PromptGameInvite must run in the click, before any yield, or the list never opens.
+		local SocialService = game:GetService("SocialService")
+		local options = Instance.new("ExperienceInviteOptions")
+		options.PromptMessage = i18n.t("InvitePrompt", DefenseHud.locale())
+		local sent = pcall(function()
+			SocialService:PromptGameInvite(player, options)
 		end)
+		if not sent then
+			DefenseHud.toast(i18n.t("InviteFallback", DefenseHud.locale()))
+		end
+		inviting = false
 	end)
 
 	local hint = Instance.new("TextLabel")
@@ -511,6 +505,9 @@ function GameFeel.mount(gui: ScreenGui)
 	hint.Parent = gui
 
 	local function placeHint()
+		if hint.Parent ~= gui then
+			return
+		end
 		local fit = gui:FindFirstChild("Fit")
 		local scale = if fit and fit:IsA("UIScale") and fit.Scale > 0 then fit.Scale else 1
 		local top = (row.AbsolutePosition.Y - gui.AbsolutePosition.Y) / scale

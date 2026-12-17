@@ -14,11 +14,13 @@ local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local Config = require(Shared:WaitForChild("Config"))
 
 local PlayerState = require(script.Parent.PlayerState)
+local Toast = require(script.Parent.Toast)
 local ZombieService = require(script.Parent.ZombieService)
 
 local CombatService = {}
 
 local lastSwing: { [Player]: number } = {}
+local lastMiss: { [Player]: number } = {}
 local reloadToken: { [Player]: {} } = {}
 
 local function unit(v: Vector3): Vector3?
@@ -211,16 +213,16 @@ end
 
 -- A short bright streak from the gun to where the shot landed, so every
 -- shot is visible.
-local function tracer(from: Vector3, to: Vector3)
+local function tracer(from: Vector3, to: Vector3, hit: boolean)
 	local length = (to - from).Magnitude
 	if length < 0.2 then
 		return
 	end
 	local streak = Instance.new("Part")
 	streak.Name = "ShotTracer"
-	streak.Size = Vector3.new(0.12, 0.12, length)
+	streak.Size = Vector3.new(0.18, 0.18, length)
 	streak.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2)
-	streak.Color = Color3.fromRGB(255, 214, 120)
+	streak.Color = if hit then Color3.fromRGB(80, 220, 120) else Color3.fromRGB(180, 180, 190)
 	streak.Material = Enum.Material.Neon
 	streak.Anchored = true
 	streak.CanCollide = false
@@ -244,6 +246,32 @@ local function applyGunDamage(player: Player, model: Model, origin: Vector3, ran
 		scaled = scaled * math.clamp(1 - (dist - 12) / 28, 0.35, 1)
 	end
 	ZombieService.hurt(model, scaled, player, knock)
+	if root then
+		local board = Instance.new("BillboardGui")
+		board.Name = "HitMark"
+		board.Size = UDim2.fromOffset(72, 32)
+		board.StudsOffset = Vector3.new(0, 3.2, 0)
+		board.AlwaysOnTop = true
+		board.MaxDistance = 120
+		board.Parent = root
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = "-" .. tostring(math.floor(scaled + 0.5))
+		label.TextColor3 = Color3.fromRGB(255, 70, 70)
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 22
+		label.Parent = board
+		local mark = Instance.new("Highlight")
+		mark.FillColor = Color3.fromRGB(255, 240, 160)
+		mark.FillTransparency = 0.35
+		mark.OutlineTransparency = 0.2
+		mark.Parent = model
+		task.delay(0.4, function()
+			board:Destroy()
+			mark:Destroy()
+		end)
+	end
 end
 
 -- A spherecast that starts inside a zombie reports nothing. Point-blank
@@ -294,9 +322,9 @@ local function rayHit(
 	local close = closeZombie(player, origin, direction)
 	if close then
 		local root = close.PrimaryPart
-		tracer(origin, if root then root.Position else origin + direction * 3)
+		tracer(origin, if root then root.Position else origin + direction * 3, true)
 		applyGunDamage(player, close, origin, range, damage, knock)
-		return
+		return true
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -305,14 +333,45 @@ local function rayHit(
 	-- Start behind the chest so a zombie overlapping the player is not the cast origin.
 	local pulled = origin - direction * 1.5
 	local hit = Workspace:Spherecast(pulled, 0.6, direction * (range + 1.5), params)
-	tracer(origin, if hit then hit.Position else origin + direction * range)
-	if not hit then
-		return
+	local direct = if hit then ZombieService.modelFromHit(hit.Instance) else nil
+	tracer(origin, if hit then hit.Position else origin + direction * range, direct ~= nil)
+	if direct then
+		applyGunDamage(player, direct, origin, range, damage, knock)
+		return true
 	end
-	local model = ZombieService.modelFromHit(hit.Instance)
-	if model then
-		applyGunDamage(player, model, origin, range, damage, knock)
+	-- A doorway frame sits in front of the zombie. A shot aimed at it still counts
+	-- when the zombie is in that cone and the wall is only a few studs in front.
+	local folder = Workspace:FindFirstChild("Zombies")
+	local best: Model? = nil
+	local bestDist = range
+	if folder then
+		for _, inst in folder:GetChildren() do
+			if inst:IsA("Model") and inst:GetAttribute("Alive") == true and inst.PrimaryPart then
+				local zroot = inst.PrimaryPart
+				local offset = zroot.Position - origin
+				local dist = offset.Magnitude
+				if dist > 0.5 and dist < bestDist and offset.Unit:Dot(direction) > 0.82 then
+					local block = RaycastParams.new()
+					block.FilterType = Enum.RaycastFilterType.Exclude
+					local list = excludePlayers(player.Character)
+					table.insert(list, inst)
+					block.FilterDescendantsInstances = list
+					block.RespectCanCollide = true
+					local wall = Workspace:Raycast(origin, offset, block)
+					if not wall or wall.Distance + 8 >= dist then
+						best = inst
+						bestDist = dist
+					end
+				end
+			end
+		end
 	end
+	if best and best.PrimaryPart then
+		tracer(origin, best.PrimaryPart.Position, true)
+		applyGunDamage(player, best, origin, range, damage, knock)
+		return true
+	end
+	return false
 end
 
 local function melee(player: Player, dir: Vector3, id: string): string?
@@ -502,15 +561,22 @@ function CombatService.swing(player: Player, direction: Vector3): string?
 	local origin = root.Position + Vector3.new(0, 1.5, 0)
 	local tip = tool and tool:FindFirstChild("Handle")
 	puff(if tip and tip:IsA("BasePart") then tip.Position else origin + dir * 2)
+	local landed = false
 	if id == "Pump" then
 		for _ = 1, spec.pellets :: number do
 			local rx = math.rad((math.random() - 0.5) * 10)
 			local ry = math.rad((math.random() - 0.5) * 10)
 			local shot = (CFrame.lookAt(Vector3.zero, dir) * CFrame.Angles(rx, ry, 0)).LookVector
-			rayHit(player, origin, shot, spec.reach, spec.damage, false)
+			if rayHit(player, origin, shot, spec.reach, spec.damage, false) then
+				landed = true
+			end
 		end
 	else
-		rayHit(player, origin, dir, spec.reach, spec.damage, false)
+		landed = rayHit(player, origin, dir, spec.reach, spec.damage, false)
+	end
+	if not landed and os.clock() - (lastMiss[player] or 0) > 1.4 then
+		lastMiss[player] = os.clock()
+		Toast.send(player, "ShotMiss")
 	end
 	return nil
 end

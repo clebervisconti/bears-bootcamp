@@ -168,6 +168,12 @@ local function runWave(gen: number, index: number)
 	releasedCount = 0
 	local nextAt = os.clock()
 	local deadline = os.clock() + clockSeconds
+	-- Wave 1 on the school: one zombie first, and it cannot hurt during the lesson.
+	local lesson = index == 1 and extra == nil
+	local lessonEnd = if lesson then game:GetService("Workspace"):GetServerTimeNow() + Balance.Wave1Lesson else 0
+	if lesson then
+		folder():SetAttribute("LessonUntil", lessonEnd)
+	end
 	folder():SetAttribute("Quota", quota)
 	print(string.format("[Bears Bootcamp] wave %d quota %d", index, quota))
 	task.spawn(function()
@@ -182,12 +188,24 @@ local function runWave(gen: number, index: number)
 		end)
 	end)
 	while gen == generation and not failed and released < quota and os.clock() < deadline do
+		local nowServer = game:GetService("Workspace"):GetServerTimeNow()
+		if lesson and nowServer >= lessonEnd then
+			folder():SetAttribute("LessonUntil", 0)
+			lesson = false
+			nextAt = os.clock()
+		end
 		if os.clock() >= nextAt then
-			for _ = 1, math.min(quota - released, math.random(3, 5)) do
+			local teaching = lesson and nowServer < lessonEnd
+			local room = quota - released
+			local batch = if teaching then (if released < 1 then 1 else 0) else math.min(room, math.random(3, 5))
+			for _ = 1, batch do
 				released += 1
 				releasedCount = released
 				local kind = call[released] or "Zombie"
 				ZombieService.enqueue(kind, index)
+			end
+			if batch > 0 then
+				nextAt += interval
 			end
 			if index == 3 and released >= math.ceil(quota / 2) and folder():GetAttribute("AmmoDrop") ~= true then
 				folder():SetAttribute("AmmoDrop", true)
@@ -196,7 +214,6 @@ local function runWave(gen: number, index: number)
 					PlayerState.addAmmo(player, "Pump", 4)
 				end
 			end
-			nextAt += interval
 		end
 		if released == quota and ZombieService.remaining() == 0 then
 			break

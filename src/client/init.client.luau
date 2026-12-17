@@ -22,6 +22,8 @@ local Controls = require(script.Controls)
 local GameFeel = require(script.GameFeel)
 local PathArrows = require(script.PathArrows)
 local WeekClient = require(script.WeekClient)
+local MatchChrome = require(script.MatchChrome)
+local SignText = require(script.SignText)
 
 local player = Players.LocalPlayer
 local locale = LocaleController.resolve(player)
@@ -30,8 +32,14 @@ pcall(function()
 	StarterGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 	player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 end)
-pcall(function()
-	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+task.spawn(function()
+	for _ = 1, 8 do
+		pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+		end)
+		task.wait(0.5)
+	end
 end)
 task.spawn(function()
 	for _ = 1, 8 do
@@ -63,6 +71,8 @@ WallBars.mount()
 TeleportBar.mount(gui)
 PathArrows.mount()
 WeekClient.mount(gui)
+MatchChrome.mount(gui)
+SignText.start()
 
 local function fire(action: string, a: any?)
 	local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
@@ -114,6 +124,7 @@ end)
 
 Controls.mount(gui, {
 	fire = CombatClient.fire,
+	fireButton = CombatClient.fireButton,
 	reload = function()
 		DefenseHud.press("reload")
 	end,
