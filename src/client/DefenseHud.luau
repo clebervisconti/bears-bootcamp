@@ -153,7 +153,9 @@ local function spectate(out: boolean)
 	end
 	watching = nil
 	for _, other in Players:GetPlayers() do
-		local hum = other ~= player and other.Character and other.Character:FindFirstChildOfClass("Humanoid")
+		local hum = other ~= player
+			and other.Character
+			and other.Character:FindFirstChildOfClass("Humanoid")
 		if hum and other:GetAttribute("Finished") ~= true then
 			watching = other
 			cam.CameraSubject = hum
@@ -272,7 +274,12 @@ local function refresh()
 			then Color3.fromRGB(60, 200, 90)
 			elseif share > 0.25 then Color3.fromRGB(240, 180, 40)
 			else Color3.fromRGB(220, 40, 50)
-		lifeText.Text = string.format("%s %d / %d", i18n.t("Health", locale), math.ceil(tonumber(health) or 0), max)
+		lifeText.Text = string.format(
+			"%s %d / %d",
+			i18n.t("Health", locale),
+			math.ceil(tonumber(health) or 0),
+			max
+		)
 	end
 	-- Health has its own bar. R$ sits in the corner chip.
 	stats.Text = ""
@@ -298,13 +305,15 @@ local function refresh()
 		count.Text = tostring(player:GetAttribute(id) or 0)
 	end
 	local interval = phase == "build" or phase == "break"
-	readyBtn.Visible = interval
+	local solo = #Players:GetPlayers() <= 1
+	-- Solo has nobody to wait for and nobody to ping.
+	readyBtn.Visible = interval and not solo
 	if holdBtn then
 		holdBtn.Visible = interval
 		holdBtn.Text = i18n.t("HoldSkip", locale)
 	end
 	if signalRow then
-		signalRow.Visible = phase == "build" or phase == "break" or phase == "wave"
+		signalRow.Visible = not solo and (phase == "build" or phase == "break" or phase == "wave")
 	end
 	if meleeBtn then
 		local meleeId = player:GetAttribute("MeleeId")
@@ -517,7 +526,7 @@ function DefenseHud.mount()
 	localeMin.MinSize = Vector2.new(72, 36)
 	localeMin.Parent = localeBtn
 	local function localeText()
-		localeBtn.Text = if locale == "pt" then "PT · en" else "pt · EN"
+		localeBtn.Text = if locale == "pt" then "Português" else "English"
 	end
 	localeText()
 
@@ -896,6 +905,10 @@ function DefenseHud.toast(text: string)
 end
 
 function DefenseHud.locale(): string
+	local attr = player:GetAttribute("Locale")
+	if attr == "en" or attr == "pt" then
+		return attr
+	end
 	return locale
 end
 

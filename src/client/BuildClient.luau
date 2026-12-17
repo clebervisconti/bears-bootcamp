@@ -30,7 +30,7 @@ local INVALID = Color3.fromRGB(230, 40, 50)
 
 local player = Players.LocalPlayer
 local building = false
-local piece = "StoneWall"
+local piece = "WoodDoor"
 local turn: number? = nil
 local ghost: Part? = nil
 local ring: Part? = nil
@@ -297,12 +297,24 @@ local function showLegal(cf: CFrame)
 	end
 end
 
+local lastRefusal = ""
+local lastRefusalAt = 0
+
 local function showStain(cf: CFrame, reason: string)
 	-- The white ring stays on the legal cell. This stain only marks the refused one.
 	local pad = ensureStain()
 	flatRing(pad, cf)
 	if stainRead then
-		stainRead.Text = reasonText(reason)
+		stainRead.Text = ""
+		stainRead.Visible = false
+	end
+	-- The word sits on the HUD. Preview runs every move, so say it once.
+	local said = reasonText(reason)
+	local now = os.clock()
+	if said ~= lastRefusal or now - lastRefusalAt > 2.4 then
+		lastRefusal = said
+		lastRefusalAt = now
+		DefenseHud.toast(said)
 	end
 end
 
@@ -415,8 +427,8 @@ function BuildClient.mount(gui: ScreenGui)
 	local bar = Instance.new("Frame")
 	bar.Name = "BuildBar"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.fromScale(0.5, 0.8)
-	bar.Size = UDim2.fromScale(0.56, 0.12)
+	bar.Position = UDim2.new(0.5, 0, 1, -188)
+	bar.Size = UDim2.new(0.7, 0, 0, 108)
 	bar.BackgroundTransparency = 1
 	bar.Visible = false
 	bar.Parent = gui

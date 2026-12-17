@@ -27,6 +27,7 @@ local Controls = {}
 
 export type Handlers = {
 	fire: () -> (),
+	fireButton: () -> (),
 	reload: () -> (),
 	ready: () -> (),
 	build: () -> (),
@@ -115,7 +116,10 @@ function Controls.mount(gui: ScreenGui, handlers: Handlers, label: (string) -> s
 	play.Name = "PlayContext"
 	play.Priority = 2000
 	play.Parent = folder
-	action(play, "Fire", { { key = Enum.KeyCode.F }, { button = fireBtn } }, handlers.fire)
+	action(play, "Fire", { { key = Enum.KeyCode.F } }, handlers.fire)
+	fireBtn.Activated:Connect(function()
+		handlers.fireButton()
+	end)
 	action(play, "Reload", { { key = Enum.KeyCode.R }, { key = Enum.KeyCode.ButtonX } }, handlers.reload)
 	action(play, "Ready", { { key = Enum.KeyCode.G }, { key = Enum.KeyCode.DPadUp } }, handlers.ready)
 	action(play, "Build", { { key = Enum.KeyCode.B }, { key = Enum.KeyCode.ButtonY } }, handlers.build)
@@ -138,14 +142,128 @@ function Controls.mount(gui: ScreenGui, handlers: Handlers, label: (string) -> s
 	action(build, "NextPiece", { { key = Enum.KeyCode.Q }, { key = Enum.KeyCode.DPadRight } }, handlers.nextPiece)
 	action(build, "PrevPiece", { { key = Enum.KeyCode.DPadLeft } }, handlers.prevPiece)
 
+	fireBtn.Size = UDim2.fromOffset(128, 52)
+	fireBtn.TextSize = 18
+	fireBtn.TextScaled = false
+	local pauseBtn = roundButton(gui, "PauseButton", UDim2.fromOffset(12, 108), Color3.fromRGB(32, 32, 38))
+	pauseBtn.AnchorPoint = Vector2.new(0, 0)
+	pauseBtn.Size = UDim2.fromOffset(96, 48)
+	pauseBtn.TextSize = 18
+	pauseBtn.TextScaled = false
+	pauseBtn.Activated:Connect(function()
+		pcall(function()
+			game:GetService("GuiService"):SetMenuIsOpen(true)
+		end)
+	end)
+
+	local stick = Instance.new("Frame")
+	stick.Name = "MoveStick"
+	stick.AnchorPoint = Vector2.new(0, 1)
+	stick.Position = UDim2.new(0, 20, 1, -20)
+	stick.Size = UDim2.fromOffset(128, 128)
+	stick.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+	stick.BackgroundTransparency = 0.35
+	stick.Active = true
+	stick.Visible = false
+	stick.Parent = gui
+	local stickCorner = Instance.new("UICorner")
+	stickCorner.CornerRadius = UDim.new(1, 0)
+	stickCorner.Parent = stick
+	local knob = Instance.new("Frame")
+	knob.Name = "Knob"
+	knob.AnchorPoint = Vector2.new(0.5, 0.5)
+	knob.Position = UDim2.fromScale(0.5, 0.5)
+	knob.Size = UDim2.fromOffset(52, 52)
+	knob.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+	knob.Parent = stick
+	local knobCorner = Instance.new("UICorner")
+	knobCorner.CornerRadius = UDim.new(1, 0)
+	knobCorner.Parent = knob
+	local stickInput: InputObject? = nil
+	local stickVector = Vector3.zero
+	local function setKnob(localX: number, localY: number)
+		local dx = math.clamp(localX - 64, -48, 48)
+		local dy = math.clamp(localY - 64, -48, 48)
+		knob.Position = UDim2.new(0.5, dx, 0.5, dy)
+		local mag = Vector2.new(dx, dy).Magnitude
+		if mag < 8 then
+			stickVector = Vector3.zero
+		else
+			stickVector = Vector3.new(dx / 48, 0, dy / 48)
+		end
+	end
+	stick.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			stickInput = input
+			local rel = Vector2.new(input.Position.X, input.Position.Y) - stick.AbsolutePosition
+			setKnob(rel.X, rel.Y)
+		end
+	end)
+	stick.InputChanged:Connect(function(input)
+		if input == stickInput then
+			local rel = Vector2.new(input.Position.X, input.Position.Y) - stick.AbsolutePosition
+			setKnob(rel.X, rel.Y)
+		end
+	end)
+	local function releaseStick(input: InputObject)
+		if input == stickInput then
+			stickInput = nil
+			stickVector = Vector3.zero
+			knob.Position = UDim2.fromScale(0.5, 0.5)
+			local character = player.Character
+			local hum = character and character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum:Move(Vector3.zero, true)
+			end
+		end
+	end
+	stick.InputEnded:Connect(releaseStick)
+	UserInputService.InputEnded:Connect(releaseStick)
+	game:GetService("RunService").RenderStepped:Connect(function()
+		if stickVector.Magnitude < 0.05 then
+			return
+		end
+		local character = player.Character
+		local hum = character and character:FindFirstChildOfClass("Humanoid")
+		local cam = workspace.CurrentCamera
+		if not hum or not cam then
+			return
+		end
+		local look = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+		local right = Vector3.new(cam.CFrame.RightVector.X, 0, cam.CFrame.RightVector.Z)
+		if look.Magnitude < 0.05 or right.Magnitude < 0.05 then
+			return
+		end
+		-- Stick Z is positive toward the bottom of the screen. Up walks forward.
+		local world = right.Unit * stickVector.X + look.Unit * (-stickVector.Z)
+		hum:Move(world, false)
+	end)
+
+	local function wantsStick(): boolean
+		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+			return false
+		end
+		local cam = workspace.CurrentCamera
+		local size = if cam then cam.ViewportSize else Vector2.new(1280, 800)
+		return size.X <= 1100 or size.Y <= 720
+	end
+
 	local function layout()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local building = handlers.isBuilding()
+		local narrow = wantsStick()
 		build.Enabled = building
-		fireBtn.Visible = touch and not building and handlers.hasWeapon()
-		rotateBtn.Visible = touch and building
+		fireBtn.Visible = not building and handlers.hasWeapon()
+		rotateBtn.Visible = (touch or narrow) and building
+		pauseBtn.Visible = touch or narrow
+		stick.Visible = narrow and not building
 		fireBtn.Text = label("Fire")
 		rotateBtn.Text = label("Rotate")
+		pauseBtn.Text = label("Pause")
+		if not stick.Visible then
+			stickVector = Vector3.zero
+			knob.Position = UDim2.fromScale(0.5, 0.5)
+		end
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
 	handlers.onBuilding(function()

@@ -105,8 +105,12 @@ local function autoAim(): Vector3?
 	return best or facing
 end
 
-local function swing(override: Vector3?)
-	if gated() then
+local function swing(override: Vector3?, fromButton: boolean?)
+	if fromButton then
+		if MenuGate.isOpen() or GuiService.MenuIsOpen then
+			return
+		end
+	elseif gated() then
 		return
 	end
 	if player:GetAttribute("Downed") == true or player:GetAttribute("Finished") == true then
@@ -187,12 +191,21 @@ local function watch(container: Instance)
 end
 
 -- F, or the fire button on a phone: shoot or swing at the nearest zombie in front.
-function CombatClient.fire()
+local function shoot(fromButton: boolean)
 	local character = player.Character
 	local tool = character and character:FindFirstChildOfClass("Tool")
 	if tool and typeof(tool:GetAttribute("WeaponId")) == "string" then
-		swing(autoAim())
+		swing(autoAim(), fromButton)
 	end
+end
+
+function CombatClient.fire()
+	shoot(false)
+end
+
+-- The on-screen button must shoot even while the chat box is open.
+function CombatClient.fireButton()
+	shoot(true)
 end
 
 function CombatClient.mount()

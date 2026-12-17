@@ -35,6 +35,7 @@ export type Record = {
 	pumpReserve: number,
 	pumpMag: number,
 	lastHit: number,
+	safeUntil: number,
 	ready: boolean,
 	started: boolean,
 	reloading: boolean,
@@ -263,7 +264,7 @@ function PlayerState.onJoin(player: Player, started: boolean)
 		downedHurt = 0,
 		finished = false,
 		pieces = 0,
-		wood = 0,
+		wood = Balance.StarterWood,
 		stone = 0,
 		metal = 0,
 		traps = 0,
@@ -276,6 +277,7 @@ function PlayerState.onJoin(player: Player, started: boolean)
 		pumpReserve = 0,
 		pumpMag = 0,
 		lastHit = 0,
+		safeUntil = 0,
 		ready = false,
 		started = started,
 		reloading = false,
@@ -425,6 +427,9 @@ function PlayerState.hurt(player: Player, amount: number, _source: Vector3?)
 	if now - rec.lastHit < Balance.HitGate then
 		return
 	end
+	if os.clock() < rec.safeUntil then
+		return
+	end
 	rec.lastHit = now
 	if rec.downed then
 		rec.downedHurt += amount
@@ -438,7 +443,33 @@ function PlayerState.hurt(player: Player, amount: number, _source: Vector3?)
 	end
 	rec.health = math.max(0, rec.health - amount)
 	if rec.health <= 0 then
-		if PlayerState.solo() then
+		local state = ReplicatedStorage:FindFirstChild(Names.State)
+		local trophy = state and state:GetAttribute("TrophyHealth")
+		local trophyUp = typeof(trophy) ~= "number" or trophy > 0
+		-- One fall does not end the night while the trophy is still up.
+		-- Solo has nobody to press revive, so the bear stands back up.
+		if PlayerState.solo() and trophyUp then
+			rec.downed = true
+			rec.health = 0
+			rec.downedHurt = 0
+			applyMove(player, rec)
+			mirror(player, rec)
+			Toast.send(player, "GetUp")
+			task.delay(2.2, function()
+				if not player.Parent or rec.finished then
+					return
+				end
+				rec.downed = false
+				rec.health = Balance.ReviveHealth
+				rec.safeUntil = os.clock() + 3
+				applyMove(player, rec)
+				local hum = humanoidOf(player)
+				if hum then
+					hum.PlatformStand = false
+				end
+				mirror(player, rec)
+			end)
+		elseif PlayerState.solo() then
 			finish(player, rec)
 			checkWipe()
 		else

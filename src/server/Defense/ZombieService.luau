@@ -738,7 +738,10 @@ local function stepAgent(agent: Agent)
 			return
 		end
 	end
-	if player and dist <= spec.reach and not lineCover then
+	local lessonState = ReplicatedStorage:FindFirstChild(Names.State)
+	local lessonMark = if lessonState then lessonState:GetAttribute("LessonUntil") else nil
+	local teaching = typeof(lessonMark) == "number" and lessonMark > Workspace:GetServerTimeNow()
+	if player and dist <= spec.reach and not lineCover and not teaching then
 		if now >= agent.nextSwing then
 			agent.nextSwing = now + spec.swing
 			local params = RaycastParams.new()

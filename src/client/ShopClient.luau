@@ -74,7 +74,7 @@ local function fill()
 	for _, row in ROWS do
 		local btn = Instance.new("TextButton")
 		-- 44 px rows: big enough to tap on a phone (QA UI review).
-		btn.Size = UDim2.new(1, 0, 0, 44)
+		btn.Size = UDim2.new(1, 0, 0, 48)
 		btn.BackgroundColor3 = HudTheme.PanelSoft
 		btn.TextColor3 = HudTheme.Text
 		btn.Font = HudTheme.FontBody
@@ -84,7 +84,7 @@ local function fill()
 		local name = i18n.t(row.id, locale)
 		local spec = (Balance.Weapons :: any)[row.id]
 		if spec then
-			name ..= string.format("  dmg %d", spec.damage)
+			name ..= string.format("  %s %d", i18n.t("DamageWord", locale), spec.damage)
 		end
 		if
 			row.id == "Knife"

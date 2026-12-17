@@ -73,8 +73,16 @@ local function stand(name: string, position: Vector3)
 	label.TextWrapped = true
 	label.TextColor3 = Color3.fromRGB(255, 255, 255)
 	label.Text = string.format(
-		"R$ %d\n50%% wood / madeira\n25%% stone / pedra\n15%% R$ 20\n10%% scarf / cachecol",
+		"R$ %d\n50%% madeira\n25%% pedra\n15%% mais R$ 20\n10%% cachecol",
 		Balance.MysteryCrate.price
+	)
+	label:SetAttribute(
+		"Both",
+		string.format(
+			"R$ %d\n50%% madeira\n25%% pedra\n15%% mais R$ 20\n10%% cachecol / R$ %d\n50%% wood\n25%% stone\n15%% more R$ 20\n10%% scarf",
+			Balance.MysteryCrate.price,
+			Balance.MysteryCrate.price
+		)
 	)
 	label.Parent = gui
 	local prompt = Instance.new("ProximityPrompt")
@@ -127,7 +135,11 @@ function CrateService.buy(player: Player, from: BasePart?): string?
 	if not rec or rec.downed or rec.finished or not root or not root:IsA("BasePart") then
 		return "CantNow"
 	end
-	if not from or not from:IsA("BasePart") or not CollectionService:HasTag(from, Names.Tags.MysteryCrate) then
+	if
+		not from
+		or not from:IsA("BasePart")
+		or not CollectionService:HasTag(from, Names.Tags.MysteryCrate)
+	then
 		local nearest: BasePart? = nil
 		local nearestDist = 12
 		for _, inst in CollectionService:GetTagged(Names.Tags.MysteryCrate) do
@@ -157,7 +169,11 @@ function CrateService.buy(player: Player, from: BasePart?): string?
 		local id = if row.id == "scarf" and ownedScarf then "wood" else row.id
 		if roll <= cursor then
 			if id == "wood" then
-				PlayerState.addMaterial(player, "Wood", if row.id == "wood" then row.amount or 4 else 4)
+				PlayerState.addMaterial(
+					player,
+					"Wood",
+					if row.id == "wood" then row.amount or 4 else 4
+				)
 				granted = "CrateWood"
 			elseif id == "stone" and row.amount then
 				PlayerState.addMaterial(player, "Stone", row.amount)
