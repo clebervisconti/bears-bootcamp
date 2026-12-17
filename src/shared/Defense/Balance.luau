@@ -4,9 +4,9 @@
 	Three zombie types since 2026-12-13. They only ever attack players and cover.
 ]]
 
-export type ZombieType = "Zombie" | "Lava" | "King"
+export type ZombieType = "Zombie" | "Lava" | "King" | "Yard"
 export type WeaponId = "Knife" | "Hammer" | "Bat" | "Pistol" | "Pump"
-export type PieceId = "WoodDoor" | "MetalDoor" | "StoneWall" | "Stairs"
+export type PieceId = "WoodDoor" | "MetalDoor" | "StoneWall" | "Stairs" | "BearPost"
 export type ShopId = WeaponId | "PistolAmmo" | "PumpAmmo" | "Pieces" | "Trap"
 
 local Balance = {}
@@ -85,6 +85,16 @@ Balance.Zombies = {
 		coins = 50,
 		scale = 1.45,
 	},
+	-- Second night only. Walks the long edge of the yard, then cuts in.
+	Yard = {
+		speed = 13,
+		health = 55,
+		swing = 1.3,
+		reach = 5,
+		weapon = "Knife",
+		coins = 18,
+		scale = 1,
+	},
 }
 
 -- Wave 1 damage. Wave 2 = x1.5, wave 3 = x2. Integers are the script values.
@@ -92,6 +102,7 @@ Balance.Damage = {
 	Zombie = { 4, 9, 12 },
 	Lava = { 10, 15, 20 },
 	King = { 18, 27, 36 },
+	Yard = { 6, 10, 14 },
 }
 
 Balance.Weapons = {
@@ -187,9 +198,24 @@ Balance.Pieces = {
 		trap = true,
 		color = Color3.fromRGB(90, 92, 98),
 	},
+	-- A post the bear places. It shoots by itself. It is not a wall.
+	BearPost = {
+		material = "Wood",
+		cost = 4,
+		size = Vector3.new(3, 6, 3),
+		health = 80,
+		tower = true,
+		color = Color3.fromRGB(196, 30, 58),
+	},
 }
 
-Balance.PieceOrder = { "WoodDoor", "MetalDoor", "StoneWall", "Stairs", "Trap" }
+Balance.PieceOrder = { "WoodDoor", "MetalDoor", "StoneWall", "Stairs", "Trap", "BearPost" }
+Balance.TowerCap = 8
+Balance.TowerTiers = {
+	{ range = 28, interval = 1.2, damage = 8, upgrade = 0 },
+	{ range = 38, interval = 0.9, damage = 14, upgrade = 70 },
+	{ range = 48, interval = 0.65, damage = 20, upgrade = 140 },
+}
 
 export type WeekReward = { kind: string, amount: number? }
 -- Fixed row. Day 7 is a scarf and does not change a shot.
@@ -245,7 +271,53 @@ Balance.EdgeSpawns = {
 	{ id = "CornerSouth", x = -96, z = 96 },
 }
 
-local TYPE_ORDER: { ZombieType } = { "Zombie", "Lava", "King" }
+local TYPE_ORDER: { ZombieType } = { "Zombie", "Lava", "King", "Yard" }
+
+-- Second night on the same school yard. Longer, one extra zombie, pays more.
+Balance.Yard = {
+	Clock = {
+		Opening = 40,
+		Wave = { 90, 140, 210 },
+		Break = 50,
+	},
+	WaveMultiplier = { 4, 12, 22 },
+	WavePay = { 50, 100, 180 },
+	PlacePay = 280,
+	WaveMix = {
+		{ Zombie = 0.8, Yard = 0.2 },
+		{ Zombie = 0.6, Lava = 0.2, Yard = 0.2 },
+		{ Zombie = 0.55, Lava = 0.15, Yard = 0.15, King = 0.15 },
+	},
+}
+
+-- Generic neighborhood church. Three waves, only after the school is held.
+Balance.ChurchOrigin = Vector3.new(360, 0, 0)
+Balance.Church = {
+	Clock = {
+		Opening = 45,
+		Wave = { 60, 90, 130 },
+		Break = 40,
+	},
+	WaveMultiplier = { 3, 8, 16 },
+	WavePay = { 50, 90, 150 },
+	PlacePay = 240,
+	WaveMix = {
+		{ Zombie = 0.85, Yard = 0.15 },
+		{ Zombie = 0.7, Lava = 0.15, Yard = 0.15 },
+		{ Zombie = 0.6, Lava = 0.15, Yard = 0.1, King = 0.15 },
+	},
+}
+
+-- Earned R$ only. Weights are the odds and sum to 100. No Robux.
+Balance.MysteryCrate = {
+	price = 40,
+	outcomes = {
+		{ id = "wood", weight = 50, material = "Wood", amount = 4 },
+		{ id = "stone", weight = 25, material = "Stone", amount = 2 },
+		{ id = "coins", weight = 15, amount = 20 },
+		{ id = "scarf", weight = 10 },
+	},
+}
 
 function Balance.quota(playerCount: number, wave: number): number
 	local capped = math.clamp(playerCount, 1, Balance.PlayerCapForQuota)
@@ -263,6 +335,7 @@ function Balance.allocate(quota: number, weights: { [string]: number }): { [Zomb
 		Zombie = 0,
 		Lava = 0,
 		King = 0,
+		Yard = 0,
 	}
 	local sum = 0
 	for _, name in TYPE_ORDER do
@@ -275,12 +348,11 @@ function Balance.allocate(quota: number, weights: { [string]: number }): { [Zomb
 	return counts
 end
 
-function Balance.rollCall(quota: number, wave: number): { ZombieType }
-	local weights = Balance.WaveMix[wave] or Balance.WaveMix[1]
+function Balance.rollCallWeights(quota: number, weights: { [string]: number }): { ZombieType }
 	local counts = Balance.allocate(quota, weights)
 	local list: { ZombieType } = {}
 	for _, name in TYPE_ORDER do
-		for _ = 1, counts[name] do
+		for _ = 1, counts[name] or 0 do
 			table.insert(list, name)
 		end
 	end
@@ -289,6 +361,11 @@ function Balance.rollCall(quota: number, wave: number): { ZombieType }
 		list[i], list[j] = list[j], list[i]
 	end
 	return list
+end
+
+function Balance.rollCall(quota: number, wave: number): { ZombieType }
+	local weights = Balance.WaveMix[wave] or Balance.WaveMix[1]
+	return Balance.rollCallWeights(quota, weights)
 end
 
 function Balance.entranceFor(_typeName: ZombieType, _wave: number): string

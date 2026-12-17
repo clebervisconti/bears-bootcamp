@@ -186,6 +186,8 @@ function GameFeel.mount(gui: ScreenGui)
 			local cause = if banner == "TrophyLost"
 				then "TrophyLost"
 				elseif banner == "BearFell" then "BearFell"
+				elseif banner == "YardSafe" then "YardSafe"
+				elseif banner == "ChurchSafe" then "ChurchSafe"
 				elseif phase == "clear" then "Safe"
 				else "Lost"
 			summary.Text = i18n.t("Summary", locale)

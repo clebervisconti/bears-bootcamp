@@ -1,10 +1,11 @@
 --!strict
 --[[
-	Stable names for the school place. No church, lot, or mansion instances.
+	Stable names. The church is a generic neighborhood building, not a real one.
 ]]
 
 local Names = {
 	School = "School",
+	Church = "Church",
 	Zombies = "Zombies",
 	Cover = "PlayerCover",
 	State = "DefenseState",
@@ -19,6 +20,8 @@ local Names = {
 		Entrance = "ZombieEntrance",
 		Boundary = "PlayerBoundary",
 		Cover = "Cover",
+		BearTower = "BearTower",
+		MysteryCrate = "MysteryCrate",
 		Zombie = "Zombie",
 		Trophy = "Trophy",
 		Trap = "ZombieTrap",

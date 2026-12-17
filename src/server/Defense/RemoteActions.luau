@@ -17,6 +17,8 @@ local Toast = require(script.Parent.Toast)
 local WaveService = require(script.Parent.WaveService)
 local WeekService = require(script.Parent.WeekService)
 local ZombieService = require(script.Parent.ZombieService)
+local TowerService = require(script.Parent.TowerService)
+local CrateService = require(script.Parent.CrateService)
 
 local RemoteActions = {}
 
@@ -37,6 +39,9 @@ local MIN = {
 	signal = 1.2,
 	claim = 0.4,
 	sawShop = 0.4,
+	night = 2,
+	upgrade = 0.4,
+	crate = 0.6,
 }
 
 local function finiteVector(v: any): Vector3?
@@ -63,7 +68,14 @@ function RemoteActions.handle(
 	if typeof(action) ~= "string" or not player or not player.Parent then
 		return nil
 	end
-	if action == "debugHurt" or action == "debugCoins" or action == "debugKill" or action == "debugMaterials" then
+	if
+		action == "debugHurt"
+		or action == "debugCoins"
+		or action == "debugKill"
+		or action == "debugMaterials"
+		or action == "debugSpawn"
+		or action == "debugNight"
+	then
 		if not fromStudio or not RunService:IsStudio() then
 			return nil
 		end
@@ -76,6 +88,13 @@ function RemoteActions.handle(
 		if action == "debugHurt" and typeof(a) == "number" then
 			PlayerState.hurt(player, a, nil)
 			return "hurt"
+		end
+		if action == "debugSpawn" and (a == "Zombie" or a == "Lava" or a == "King" or a == "Yard") then
+			ZombieService.enqueue(a, 1)
+			return "spawn"
+		end
+		if action == "debugNight" and (a == "yard" or a == "church") then
+			return if WaveService.debugOpen(a) then "night" else "locked"
 		end
 		if action == "debugCoins" and typeof(a) == "number" and a > 0 and a <= 5000 then
 			PlayerState.addCoins(player, a)
@@ -189,6 +208,26 @@ function RemoteActions.handle(
 	if action == "retry" then
 		WaveService.retry()
 		return nil
+	end
+	if action == "night" and (a == "yard" or a == "church") then
+		local opened = if a == "yard" then WaveService.startYard() else WaveService.startChurch()
+		if not opened then
+			Toast.send(player, "ChurchLocked")
+			return "Locked"
+		end
+		return nil
+	end
+	if action == "upgrade" then
+		local reason = TowerService.upgrade(player)
+		Toast.send(player, if reason then reason else "TowerUp")
+		return reason
+	end
+	if action == "crate" then
+		local reason = CrateService.buy(player, nil)
+		if reason then
+			Toast.send(player, reason)
+		end
+		return reason
 	end
 	if action == "buy" and typeof(a) == "string" then
 		local reason = ShopService.buy(player, a)

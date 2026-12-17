@@ -21,6 +21,7 @@ local PlayerState = require(script.Defense.PlayerState)
 local CombatService = require(script.Defense.CombatService)
 local BuildService = require(script.Defense.BuildService)
 local WaveService = require(script.Defense.WaveService)
+local TowerService = require(script.Defense.TowerService)
 local ZombieService = require(script.Defense.ZombieService)
 local TrapService = require(script.Defense.TrapService)
 local ClassService = require(script.Defense.ClassService)
@@ -98,6 +99,7 @@ else
 	warn("[Bears Bootcamp] this server is private, so Roblox Join cannot follow into it. The public game does not reserve a server.")
 end
 
+TowerService.start()
 WaveService.start()
 
 for _, player in Players:GetPlayers() do

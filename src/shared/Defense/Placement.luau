@@ -33,15 +33,24 @@ function Placement.snap(where: Vector3, size: Vector3, origin: Vector3, turn: nu
 	return CFrame.new(base + Vector3.new(0, size.Y / 2, 0)) * CFrame.Angles(0, yaw, 0)
 end
 
-local function insideCourtyard(point: Vector3): boolean
-	local school = Workspace:FindFirstChild(Names.School)
-	local ground = school and school:FindFirstChild("Ground")
-	if not ground or not ground:IsA("BasePart") then
+local function onPad(pad: Instance?, point: Vector3): boolean
+	if not pad or not pad:IsA("BasePart") then
 		return false
 	end
-	local localPoint = ground.CFrame:PointToObjectSpace(point)
-	local half = ground.Size * 0.5
-	return math.abs(localPoint.X) <= half.X - 3 and math.abs(localPoint.Z) <= half.Z - 3
+	local localPoint = pad.CFrame:PointToObjectSpace(point)
+	local half = pad.Size * 0.5
+	return math.abs(localPoint.X) <= half.X - 3
+		and math.abs(localPoint.Z) <= half.Z - 3
+		and math.abs(localPoint.Y) < half.Y + 8
+end
+
+local function insideCourtyard(point: Vector3): boolean
+	local school = Workspace:FindFirstChild(Names.School)
+	if onPad(school and school:FindFirstChild("Ground"), point) then
+		return true
+	end
+	local church = Workspace:FindFirstChild(Names.Church)
+	return onPad(church and church:FindFirstChild("Ground"), point)
 end
 
 local function nearTrophy(point: Vector3): boolean

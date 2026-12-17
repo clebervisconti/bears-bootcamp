@@ -21,7 +21,7 @@ local BuildService = require(script.Parent.BuildService)
 local CollisionGroups = require(script.Parent.CollisionGroups)
 local PlayerState = require(script.Parent.PlayerState)
 
-type ZombieType = "Zombie" | "Lava" | "King"
+type ZombieType = "Zombie" | "Lava" | "King" | "Yard"
 type Queued = { typeName: ZombieType, wave: number }
 
 type Agent = {
@@ -42,6 +42,7 @@ type Agent = {
 	stunUntil: number,
 	alive: boolean,
 	id: number,
+	cut: boolean,
 }
 
 local ZombieService = {}
@@ -57,10 +58,23 @@ local started = false
 local trophyHandler: (() -> ())? = nil
 local trophyHurt: ((number) -> ())? = nil
 local alarmHandler: ((boolean) -> ())? = nil
+local activeSite = "school"
+
+local function trophyMatches(inst: Instance): boolean
+	local mark = inst:GetAttribute("Site")
+	if activeSite == "church" then
+		return mark == "church"
+	end
+	return mark ~= "church"
+end
+
+function ZombieService.setSite(nextSite: string)
+	activeSite = if nextSite == "church" then "church" else "school"
+end
 
 local function trophyPosition(): Vector3?
 	for _, inst in CollectionService:GetTagged(Names.Tags.Trophy) do
-		if inst:IsA("BasePart") then
+		if inst:IsA("BasePart") and trophyMatches(inst) then
 			-- Aim at the floor in front of the stand, so a path can reach it.
 			local approach = inst:GetAttribute("Approach")
 			if typeof(approach) == "Vector3" then
@@ -75,7 +89,7 @@ end
 
 local function trophyPart(): BasePart?
 	for _, inst in CollectionService:GetTagged(Names.Tags.Trophy) do
-		if inst:IsA("BasePart") then
+		if inst:IsA("BasePart") and trophyMatches(inst) then
 			return inst
 		end
 	end
@@ -214,6 +228,7 @@ local function makeRig(typeName: ZombieType): Model
 		torso.Color = if typeName == "Lava"
 			then Color3.fromRGB(255, 90, 20)
 			elseif typeName == "King" then Color3.fromRGB(110, 40, 150)
+			elseif typeName == "Yard" then Color3.fromRGB(230, 210, 140)
 			else Config.Colors.ZombieShirt
 		if typeName == "Lava" then
 			torso.Material = Enum.Material.Neon
@@ -479,7 +494,11 @@ local function spawnOne(item: Queued)
 	model:SetAttribute("Health", spec.health)
 	model:SetAttribute("MaxHealth", spec.health)
 	model:SetAttribute("Alive", true)
-	model:PivotTo(entranceCFrame(Balance.entranceFor(item.typeName, item.wave)))
+	local entranceId = Balance.entranceFor(item.typeName, item.wave)
+	if activeSite == "church" then
+		entranceId = if math.random() < 0.5 then "ChurchWest" else "ChurchEast"
+	end
+	model:PivotTo(entranceCFrame(entranceId))
 	model.Parent = liveFolder()
 	nextId += 1
 	local agent: Agent = {
@@ -500,6 +519,7 @@ local function spawnOne(item: Queued)
 		stunUntil = 0,
 		alive = true,
 		id = nextId,
+		cut = false,
 	}
 	table.insert(agents, agent)
 end
@@ -666,6 +686,13 @@ local function stepAgent(agent: Agent)
 			end
 			stopWalking(agent)
 			return
+		end
+	end
+	if agent.typeName == "Yard" and not agent.cut and trophy and not chasing then
+		if math.abs(agent.root.Position.Z - trophy.Z) > 14 then
+			target = Vector3.new(agent.root.Position.X, trophy.Y, trophy.Z)
+		else
+			agent.cut = true
 		end
 	end
 	if not target then
