@@ -31,6 +31,7 @@ local detail: TextLabel
 local stats: TextLabel
 local lifeFill: Frame
 local lifeText: TextLabel
+local livesText: TextLabel
 local toastLabel: TextLabel
 local readyBtn: TextButton
 local retryBtn: TextButton
@@ -281,7 +282,14 @@ local function refresh()
 			max
 		)
 	end
-	-- Health has its own bar. R$ sits in the corner chip.
+	if livesText then
+		local livesN = tonumber(player:GetAttribute("Lives"))
+		if livesN == nil then
+			livesN = Balance.Lives
+		end
+		livesText.Text = i18n.f("LivesCount", locale, livesN)
+	end
+	-- Health has its own bar. Lives sit beside it. R$ sits in the corner chip.
 	stats.Text = ""
 	if coinChip then
 		coinChip.Text = string.format("R$ %s", tostring(coins))
@@ -471,13 +479,42 @@ function DefenseHud.mount()
 	lifeText.TextStrokeTransparency = 0.4
 	lifeText.Font = Enum.Font.GothamBold
 	lifeText.TextScaled = true
+	lifeText.TextWrapped = true
 	lifeText.AutoLocalize = false
 	lifeText.ZIndex = 2
 	lifeText.Parent = life
 	local lifeCap = Instance.new("UITextSizeConstraint")
-	lifeCap.MinTextSize = 12
+	lifeCap.MinTextSize = 10
 	lifeCap.MaxTextSize = 22
 	lifeCap.Parent = lifeText
+
+	livesText = Instance.new("TextLabel")
+	livesText.Name = "Lives"
+	livesText.AnchorPoint = Vector2.new(0, 0)
+	livesText.Position = UDim2.fromOffset(250, 56)
+	livesText.Size = UDim2.fromOffset(116, 44)
+	livesText.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+	livesText.BackgroundTransparency = 0.2
+	livesText.BorderSizePixel = 0
+	livesText.TextColor3 = Color3.fromRGB(255, 255, 255)
+	livesText.TextStrokeTransparency = 0.4
+	livesText.Font = Enum.Font.GothamBold
+	livesText.Text = i18n.f("LivesCount", locale, Balance.Lives)
+	livesText.TextScaled = true
+	livesText.TextWrapped = false
+	livesText.AutoLocalize = false
+	livesText.Parent = gui
+	local livesCorner = Instance.new("UICorner")
+	livesCorner.CornerRadius = UDim.new(0, 8)
+	livesCorner.Parent = livesText
+	local livesPad = Instance.new("UIPadding")
+	livesPad.PaddingLeft = UDim.new(0, 6)
+	livesPad.PaddingRight = UDim.new(0, 6)
+	livesPad.Parent = livesText
+	local livesCap = Instance.new("UITextSizeConstraint")
+	livesCap.MinTextSize = 12
+	livesCap.MaxTextSize = 20
+	livesCap.Parent = livesText
 
 	-- Toasts sit under the teleport buttons and above everything else (QA A4).
 	toastLabel = label(gui, "Toast", UDim2.fromScale(0.4, 0.06), UDim2.fromScale(0.5, 0.14))
@@ -893,11 +930,13 @@ function DefenseHud.mount()
 	return gui
 end
 
-function DefenseHud.toast(text: string)
+function DefenseHud.toast(text: string, seconds: number?)
+	local hold = if typeof(seconds) == "number" and seconds > 0 then seconds else 2.2
 	toastLabel.Text = text
+	toastLabel.TextWrapped = true
 	toastLabel.Visible = true
 	toastLabel.AutoLocalize = false
-	task.delay(2.2, function()
+	task.delay(hold, function()
 		if toastLabel.Text == text then
 			toastLabel.Visible = false
 		end

@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
+local HudSlots = require(Shared:WaitForChild("Defense"):WaitForChild("HudSlots"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local DefenseHud = require(script.Parent.DefenseHud)
@@ -343,54 +344,48 @@ function MatchChrome.mount(gui: ScreenGui)
 		if w < 50 or h < 50 then
 			return
 		end
-		local life = gui:FindFirstChild("LifeBar")
-		local match = gui:FindFirstChild("Match")
+		local slots = HudSlots.place(w, h)
+		local function apply(slotName: string, inst: Instance?)
+			local slot = slots[slotName]
+			if not slot or not inst or not inst:IsA("GuiObject") then
+				return
+			end
+			inst.AnchorPoint = Vector2.new(0, 0)
+			inst.Position = UDim2.fromOffset(slot.x, slot.y)
+			inst.Size = UDim2.fromOffset(slot.w, slot.h)
+		end
+		apply("life", gui:FindFirstChild("LifeBar"))
+		apply("lives", gui:FindFirstChild("Lives"))
+		apply("coins", gui:FindFirstChild("Coins"))
+		apply("trophy", gui:FindFirstChild("Match"))
+		apply("locale", localeBtn)
+		apply("toast", gui:FindFirstChild("Toast"))
+		apply("step", step)
+		apply("dock", dock)
+		apply("tool", tool)
 		local coins = gui:FindFirstChild("Coins")
-		if life and life:IsA("GuiObject") then
-			life.Position = UDim2.fromOffset(12, 56)
-			life.Size = UDim2.fromOffset(math.min(220, math.floor(w * 0.34)), 44)
-		end
-		if match and match:IsA("GuiObject") then
-			match.AnchorPoint = Vector2.new(0.5, 0)
-			match.Position = UDim2.fromOffset(math.floor(w / 2), 8)
-			match.Size = UDim2.fromOffset(math.min(300, w - 280), 84)
-		end
-		if coins and coins:IsA("GuiObject") then
-			coins.AnchorPoint = Vector2.new(1, 0)
-			coins.Position = UDim2.fromOffset(w - 12, 56)
-			coins.Size = UDim2.fromOffset(120, 44)
+		if coins and coins:IsA("TextLabel") then
 			coins.TextScaled = false
-			coins.TextSize = 18
+			coins.TextSize = if w < 520 then 16 else 18
+			coins.TextXAlignment = Enum.TextXAlignment.Right
 		end
-		if localeBtn and localeBtn:IsA("GuiObject") then
-			localeBtn.AnchorPoint = Vector2.new(1, 0)
-			localeBtn.Position = UDim2.fromOffset(w - 12, 108)
+		local toast = gui:FindFirstChild("Toast")
+		if toast and toast:IsA("TextLabel") then
+			toast.TextScaled = false
+			toast.TextWrapped = true
+			toast.TextSize = 16
+			toast.TextYAlignment = Enum.TextYAlignment.Center
 		end
-		step.Position = UDim2.fromOffset(12, 160)
-		step.Size = UDim2.fromOffset(w - 24, 64)
-		dock.Position = UDim2.fromOffset(math.floor((w - 352) / 2), 232)
-		dock.Size = UDim2.fromOffset(352, 48)
 		local panelW = math.min(320, w - 24)
-		local panelTop = 288
-		local panelH = math.clamp(h - panelTop - 180, 120, 320)
+		local panelTop = slots.dock.y + slots.dock.h + 8
+		local panelH = math.clamp(h - panelTop - slots.tool.h - 24, 80, 320)
 		for _, panel in { weekPanel, rolePanel, verbPanel } do
 			panel.Position = UDim2.fromOffset(math.floor((w - panelW) / 2), panelTop)
 			panel.Size = UDim2.fromOffset(panelW, panelH)
 		end
-		tool.AnchorPoint = Vector2.new(0.5, 1)
-		tool.Position = UDim2.fromOffset(math.floor(w / 2), h - 24)
-		tool.Size = UDim2.fromOffset(math.min(240, math.floor(w * 0.4)), 48)
 		if retry and retry:IsA("GuiObject") then
 			retry.AnchorPoint = Vector2.new(0.5, 0)
-			retry.Position = UDim2.fromOffset(math.floor(w / 2), 232)
-		end
-		local toast = gui:FindFirstChild("Toast")
-		if toast and toast:IsA("GuiObject") then
-			toast.AnchorPoint = Vector2.new(0.5, 0)
-			toast.Position = UDim2.fromOffset(math.floor(w / 2), 108)
-			toast.Size = UDim2.fromOffset(math.min(280, w - 280), 44)
-			toast.TextScaled = false
-			toast.TextSize = 16
+			retry.Position = UDim2.fromOffset(math.floor(w / 2), slots.dock.y)
 		end
 	end
 

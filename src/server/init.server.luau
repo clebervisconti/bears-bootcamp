@@ -45,6 +45,7 @@ end)
 CollisionGroups.init()
 RemoteBootstrap.init()
 PlayerState.bindCharacter(CombatService.onCharacter)
+PlayerState.bindStand(CombatService.sync)
 ZombieService.init()
 BuildService.init()
 TrapService.init()
@@ -59,11 +60,13 @@ local function joinFixed(player: Player)
 		return
 	end
 	if seats >= CAP then
-		player:Kick(string.format(
-			"Esta sessão já tem %d jogadores. This session already has %d players.",
-			CAP,
-			CAP
-		))
+		player:Kick(
+			string.format(
+				"Esta sessão já tem %d jogadores. This session already has %d players.",
+				CAP,
+				CAP
+			)
+		)
 		return
 	end
 	seats += 1
@@ -90,13 +93,17 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 if game.PrivateServerId == "" then
-	print(string.format(
-		"[Bears Bootcamp] public server cap %d (MaxPlayers %d)",
-		CAP,
-		Players.MaxPlayers
-	))
+	print(
+		string.format(
+			"[Bears Bootcamp] public server cap %d (MaxPlayers %d)",
+			CAP,
+			Players.MaxPlayers
+		)
+	)
 else
-	warn("[Bears Bootcamp] this server is private, so Roblox Join cannot follow into it. The public game does not reserve a server.")
+	warn(
+		"[Bears Bootcamp] this server is private, so Roblox Join cannot follow into it. The public game does not reserve a server."
+	)
 end
 
 TowerService.start()

@@ -12,9 +12,14 @@ export type ShopId = WeaponId | "PistolAmmo" | "PumpAmmo" | "Pieces" | "Trap"
 local Balance = {}
 
 Balance.Health = 100
+-- Three falls end the night for that bear. A fall with lives left stands back up.
+Balance.Lives = 3
+Balance.RespawnWait = 3
+Balance.SpawnProtect = 3
 Balance.WalkSpeed = 16
 Balance.HitGate = 0.4
 Balance.ReviveHold = 2.5
+-- Old half-health get-up. Falls now return at full Health after RespawnWait.
 Balance.ReviveHealth = 50
 Balance.DownedDamage = 30
 Balance.ActiveCap = 30

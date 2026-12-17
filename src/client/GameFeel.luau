@@ -56,7 +56,9 @@ function GameFeel.mount(gui: ScreenGui)
 		local locale = DefenseHud.locale()
 		prompt.ActionText = i18n.t("OpenChest", locale)
 		local host = prompt.Parent
-		local label = if host and locale == "en" then host:GetAttribute("LabelEn") else host and host:GetAttribute("LabelPt")
+		local label = if host and locale == "en"
+			then host:GetAttribute("LabelEn")
+			else host and host:GetAttribute("LabelPt")
 		prompt.ObjectText = if typeof(label) == "string" then label else i18n.t("ChestName", locale)
 	end)
 
@@ -96,6 +98,19 @@ function GameFeel.mount(gui: ScreenGui)
 	title.TextWrapped = true
 	title.Parent = list
 
+	local function edge(
+		obj: GuiObject,
+		scale: number,
+		canvas: number
+	): (number, number, number, number)
+		local rightScale = obj.Position.X.Scale + obj.Size.X.Scale
+		local rightOffset = obj.Position.X.Offset + obj.Size.X.Offset
+		local udimW = obj.Size.X.Scale * canvas + obj.Size.X.Offset
+		local extraW = math.max(0, obj.AbsoluteSize.X / scale - udimW)
+		local rightPx = rightScale * canvas + rightOffset + extraW
+		return rightPx, rightScale, rightOffset, extraW
+	end
+
 	local function placeChecklist()
 		local life = gui:FindFirstChild("LifeBar")
 		if not life or not life:IsA("GuiObject") or life.AbsoluteSize.Y < 2 then
@@ -105,12 +120,17 @@ function GameFeel.mount(gui: ScreenGui)
 		local scale = if fit and fit:IsA("UIScale") and fit.Scale > 0 then fit.Scale else 1
 		local canvas = gui.AbsoluteSize.X / scale
 		local gap = 8
-		-- Stay in LifeBar's UDim space so a short viewport cannot slide the list over the number.
-		local lifeRightScale = life.Position.X.Scale + life.Size.X.Scale
-		local lifeRightOffset = life.Position.X.Offset + life.Size.X.Offset
-		local udimW = life.Size.X.Scale * canvas + life.Size.X.Offset
-		local extraW = math.max(0, life.AbsoluteSize.X / scale - udimW)
-		local lifeRightPx = lifeRightScale * canvas + lifeRightOffset + extraW
+		-- Stay in the vitals row's UDim space so a short viewport cannot slide the list over the number.
+		local anchor: GuiObject = life
+		local livesChip = gui:FindFirstChild("Lives")
+		if livesChip and livesChip:IsA("GuiObject") and livesChip.AbsoluteSize.X > 2 then
+			local livesRight = edge(livesChip, scale, canvas)
+			local lifeRight = edge(life, scale, canvas)
+			if livesRight > lifeRight then
+				anchor = livesChip
+			end
+		end
+		local lifeRightPx, lifeRightScale, lifeRightOffset, extraW = edge(anchor, scale, canvas)
 		local rightLimit = canvas - 12
 		local status = gui:FindFirstChild("Status")
 		if status and status:IsA("GuiObject") and status.AbsoluteSize.X > 2 then
@@ -125,27 +145,38 @@ function GameFeel.mount(gui: ScreenGui)
 		local beside = rightLimit - (lifeRightPx + gap)
 		if beside >= 160 then
 			local width = math.min(300, beside)
-			list.Position = UDim2.new(lifeRightScale, math.floor(lifeRightOffset + extraW + gap), life.Position.Y.Scale, life.Position.Y.Offset)
+			list.Position = UDim2.new(
+				lifeRightScale,
+				math.floor(lifeRightOffset + extraW + gap),
+				life.Position.Y.Scale,
+				life.Position.Y.Offset
+			)
 			list.Size = UDim2.fromOffset(math.floor(width), 0)
 			listCap.MaxSize = Vector2.new(math.floor(width), 110)
 			title.TextSize = 13
 		else
-			local renderedH = life.AbsoluteSize.Y / scale
-			local width = math.max(160, math.floor(udimW + extraW))
-			list.Position = UDim2.new(
-				life.Position.X.Scale,
-				life.Position.X.Offset,
-				life.Position.Y.Scale,
-				life.Position.Y.Offset + math.ceil(renderedH) + gap
-			)
+			-- Under the next-step line, so the list does not cover lives or the fall toast.
+			local host = gui:FindFirstChild("NextStep")
+			local hostObj: GuiObject = if host and host:IsA("GuiObject") then host else life
+			local width = math.min(220, math.max(160, math.floor(canvas - 24)))
+			local topScale = hostObj.Position.Y.Scale + hostObj.Size.Y.Scale
+			local topOffset = hostObj.Position.Y.Offset + hostObj.Size.Y.Offset + gap
+			list.Position = UDim2.new(0, 12, topScale, topOffset)
 			list.Size = UDim2.fromOffset(width, 0)
 			local room = 72
-			local teleport = gui:FindFirstChild("TeleportBar")
-			if teleport and teleport:IsA("GuiObject") and teleport.AbsolutePosition.Y > life.AbsolutePosition.Y then
-				local top = (life.AbsolutePosition.Y + life.AbsoluteSize.Y - gui.AbsolutePosition.Y) / scale + gap
-				local teleportTop = (teleport.AbsolutePosition.Y - gui.AbsolutePosition.Y) / scale
-				room = math.max(40, teleportTop - top - 4)
+			local function limit(name: string)
+				local block = gui:FindFirstChild(name)
+				if not block or not block:IsA("GuiObject") or block.AbsoluteSize.Y < 2 then
+					return
+				end
+				local blockTop = (block.AbsolutePosition.Y - gui.AbsolutePosition.Y) / scale
+				local listTop = topScale * (gui.AbsoluteSize.Y / scale) + topOffset
+				if blockTop > listTop then
+					room = math.min(room, math.max(36, blockTop - listTop - 4))
+				end
 			end
+			limit("CalmDock")
+			limit("ToolNow")
 			listCap.MaxSize = Vector2.new(width, math.floor(room))
 			title.TextSize = if room < 64 then 11 else 12
 		end
@@ -398,6 +429,12 @@ function GameFeel.mount(gui: ScreenGui)
 	local lifeBar = gui:FindFirstChild("LifeBar")
 	if lifeBar and lifeBar:IsA("GuiObject") then
 		lifeBar:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeChecklist)
+		lifeBar:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeChecklist)
+	end
+	local livesChip = gui:FindFirstChild("Lives")
+	if livesChip and livesChip:IsA("GuiObject") then
+		livesChip:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeChecklist)
+		livesChip:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeChecklist)
 	end
 	if workspace.CurrentCamera then
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeChecklist)
