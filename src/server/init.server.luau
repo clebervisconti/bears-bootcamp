@@ -25,6 +25,7 @@ local ZombieService = require(script.Defense.ZombieService)
 local TrapService = require(script.Defense.TrapService)
 local ClassService = require(script.Defense.ClassService)
 local RemoteActions = require(script.Defense.RemoteActions)
+local WeekService = require(script.Defense.WeekService)
 
 Players.CharacterAutoLoads = false
 pcall(function()
@@ -68,6 +69,7 @@ local function joinFixed(player: Player)
 	admitted[player] = true
 	local started = WaveService.starterJoin()
 	PlayerState.onJoin(player, started)
+	WeekService.bind(player)
 	if started then
 		PlayerState.markStarted(player)
 	end
@@ -82,6 +84,8 @@ Players.PlayerRemoving:Connect(function(player)
 	seats = math.max(0, seats - 1)
 	RemoteActions.forget(player)
 	PlayerState.onLeave(player)
+	WeekService.forget(player)
+	WaveService.hold(player, false)
 end)
 
 if game.PrivateServerId == "" then

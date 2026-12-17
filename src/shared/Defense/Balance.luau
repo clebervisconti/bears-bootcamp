@@ -21,6 +21,16 @@ Balance.ActiveCap = 30
 -- Zombies walk to the trophy and only turn on a player this close. Guess for the first city test.
 Balance.Aggro = 45
 Balance.TrophyReach = 4
+Balance.TrophyHealth = 180
+Balance.TrophyAlarm = 24
+-- The king ignores bears until it is this close to the trophy.
+Balance.KingNear = 16
+Balance.HoldSkip = 1.35
+-- Each extra bear removes a tenth of the wave bonus. It never falls below half.
+Balance.WaveGroupCut = 0.1
+Balance.WaveGroupFloor = 0.5
+Balance.CleanSolo = 0.5
+Balance.CleanGroup = 0.25
 Balance.PopPerSecond = 2
 -- One public server holds at most 5 players. Wave size uses the same cap.
 Balance.ServerCap = 5
@@ -180,6 +190,18 @@ Balance.Pieces = {
 }
 
 Balance.PieceOrder = { "WoodDoor", "MetalDoor", "StoneWall", "Stairs", "Trap" }
+
+export type WeekReward = { kind: string, amount: number? }
+-- Fixed row. Day 7 is a scarf and does not change a shot.
+Balance.Week = {
+	{ kind = "coins", amount = 20 },
+	{ kind = "wood", amount = 4 },
+	{ kind = "coins", amount = 40 },
+	{ kind = "wood", amount = 4 },
+	{ kind = "coins", amount = 60 },
+	{ kind = "wood", amount = 8 },
+	{ kind = "scarf" },
+} :: { WeekReward }
 
 function Balance.rollMaterial(): Material
 	local r = math.random()

@@ -15,6 +15,7 @@ local PlayerState = require(script.Parent.PlayerState)
 local ShopService = require(script.Parent.ShopService)
 local Toast = require(script.Parent.Toast)
 local WaveService = require(script.Parent.WaveService)
+local WeekService = require(script.Parent.WeekService)
 local ZombieService = require(script.Parent.ZombieService)
 
 local RemoteActions = {}
@@ -32,6 +33,10 @@ local MIN = {
 	role = 0.4,
 	challenge = 0.4,
 	hat = 0.4,
+	skip = 0.1,
+	signal = 1.2,
+	claim = 0.4,
+	sawShop = 0.4,
 }
 
 local function finiteVector(v: any): Vector3?
@@ -106,6 +111,25 @@ function RemoteActions.handle(
 		WaveService.ready(player)
 		return nil
 	end
+	if action == "skip" then
+		WaveService.hold(player, a == true)
+		return nil
+	end
+	if action == "signal" and (a == "here" or a == "care" or a == "skip") then
+		WaveService.signal(player, a)
+		return nil
+	end
+	if action == "claim" then
+		local reason = WeekService.claim(player)
+		if reason then
+			Toast.send(player, reason)
+		end
+		return reason
+	end
+	if action == "sawShop" then
+		player:SetAttribute("OpenedShop", true)
+		return nil
+	end
 	if action == "teleport" and typeof(a) == "string" then
 		-- Buttons at the top: the school door or the gun shop counter.
 		local rec = PlayerState.get(player)
@@ -173,6 +197,10 @@ function RemoteActions.handle(
 		else
 			Toast.send(player, "Bought")
 			CombatService.sync(player)
+			if a == "Hammer" or a == "Bat" or a == "Pistol" or a == "Pump" then
+				CombatService.prefer(player, a)
+				player:SetAttribute("BuyFlash", os.clock())
+			end
 		end
 		return reason
 	end

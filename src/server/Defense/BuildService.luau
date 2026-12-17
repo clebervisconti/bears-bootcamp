@@ -5,7 +5,6 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,16 +16,14 @@ local CollisionGroups = require(script.Parent.CollisionGroups)
 local PlayerState = require(script.Parent.PlayerState)
 local Toast = require(script.Parent.Toast)
 
+local Placement = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Defense"):WaitForChild("Placement"))
+
 local BuildService = {}
 
 local PIECES = { WoodDoor = true, MetalDoor = true, StoneWall = true, Stairs = true, Trap = true }
 
 local function finite(v: Vector3): boolean
 	return v.X == v.X and v.Y == v.Y and v.Z == v.Z and math.abs(v.X) < 1000 and math.abs(v.Z) < 1000
-end
-
-local function snap4(n: number): number
-	return math.round(n / 4) * 4
 end
 
 local function rootPos(player: Player): Vector3?
@@ -83,7 +80,8 @@ local function hookCrate(box: Instance)
 		box:SetAttribute("Opened", true)
 		prompt.Enabled = false
 		box.Color = Color3.fromRGB(90, 90, 90)
-		local material = Balance.rollMaterial()
+		local fixed = box:GetAttribute("FixedMaterial")
+		local material = if typeof(fixed) == "string" then fixed else Balance.rollMaterial()
 		local amount = box:GetAttribute("Pieces")
 		if typeof(amount) ~= "number" then
 			amount = Balance.ChestAmount
@@ -91,7 +89,8 @@ local function hookCrate(box: Instance)
 		if material == "Trap" then
 			amount = Balance.ChestTrapAmount
 		end
-		if player:GetAttribute("Role") == "Builder" then
+		-- Courtyard chests are one shared pile. A builder role does not double them.
+		if player:GetAttribute("Role") == "Builder" and box:GetAttribute("GroupChest") ~= true then
 			amount *= 2
 		end
 		PlayerState.addMaterial(player, material, amount)
@@ -226,7 +225,9 @@ local function placeTrap(player: Player, cf: CFrame)
 	CollectionService:AddTag(pad, Names.Tags.Trap)
 end
 
--- Anywhere in the city, within reach. The piece faces the builder, snapped to 90 degrees.
+local placePuff: (Vector3) -> ()
+
+-- The server accepts a cell only when Placement.check returns ok.
 function BuildService.place(player: Player, pieceId: string, where: Vector3, turn: number?): string?
 	if not PIECES[pieceId] then
 		return "Blocked"
@@ -244,45 +245,13 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3, tur
 	end
 	local spec = (Balance.Pieces :: any)[pieceId]
 	local size: Vector3 = spec.size
-	local toward = Vector3.new(origin.X - where.X, 0, origin.Z - where.Z)
-	local yaw = 0
-	if turn then
-		yaw = turn * (math.pi / 2)
-	elseif toward.Magnitude > 0.1 then
-		yaw = math.round(math.atan2(-toward.X, -toward.Z) / (math.pi / 2)) * (math.pi / 2)
-	end
-	local base = Vector3.new(snap4(where.X), where.Y, snap4(where.Z))
-	-- -Z of the piece points at the builder, so a ramp starts at their feet.
-	local cf = CFrame.new(base + Vector3.new(0, size.Y / 2, 0)) * CFrame.Angles(0, yaw, 0)
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local exclude = {}
+	local ignore = {}
 	if player.Character then
-		table.insert(exclude, player.Character)
+		table.insert(ignore, player.Character)
 	end
-	params.FilterDescendantsInstances = exclude
-	-- Never build on top of a player, who would be stuck inside (QA M2).
-	local bodies = {}
-	for _, other in Players:GetPlayers() do
-		if other.Character then
-			table.insert(bodies, other.Character)
-		end
-	end
-	if not spec.trap and #bodies > 0 then
-		local only = OverlapParams.new()
-		only.FilterType = Enum.RaycastFilterType.Include
-		only.FilterDescendantsInstances = bodies
-		if #Workspace:GetPartBoundsInBox(cf, size + Vector3.new(0.5, 0, 0.5), only) > 0 then
-			return "OnPlayer"
-		end
-	end
-	if not spec.trap then
-		local shrink = Vector3.new(size.X * 0.75, size.Y * 0.6, size.Z * 0.75)
-		for _, hit in Workspace:GetPartBoundsInBox(cf + Vector3.new(0, size.Y * 0.1, 0), shrink, params) do
-			if hit.CanCollide and hit.Transparency < 1 and not string.find(hit.Name, "Head") then
-				return "Blocked"
-			end
-		end
+	local reason, cf = Placement.check(pieceId, where, origin, turn, ignore)
+	if reason ~= "ok" or not cf then
+		return reason
 	end
 	if pieceId == "Trap" then
 		-- A trap from a chest or the shop, or built from metal (Cleber, 2026-12-14).
@@ -294,6 +263,8 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3, tur
 	end
 	if spec.trap then
 		placeTrap(player, cf)
+		player:SetAttribute("BuiltOnce", true)
+		placePuff(cf.Position)
 		return nil
 	end
 	local block: BasePart
@@ -325,7 +296,39 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3, tur
 	block.Parent = coverFolder()
 	-- Stairs have health too: a bar, and zombies can break them (QA M1).
 	CollectionService:AddTag(block, Names.Tags.Cover)
+	player:SetAttribute("BuiltOnce", true)
+	placePuff(cf.Position)
 	return nil
+end
+
+placePuff = function(position: Vector3)
+	local host = Instance.new("Part")
+	host.Name = "PlacePuff"
+	host.Anchored = true
+	host.CanCollide = false
+	host.CanQuery = false
+	host.CanTouch = false
+	host.Transparency = 1
+	host.Size = Vector3.new(1, 1, 1)
+	host.Position = position
+	host.Parent = Workspace
+	local dust = Instance.new("ParticleEmitter")
+	dust.Color = ColorSequence.new(Color3.fromRGB(245, 245, 245))
+	dust.LightEmission = 0
+	dust.Size = NumberSequence.new(0.45, 0)
+	dust.Lifetime = NumberRange.new(0.25, 0.45)
+	dust.Speed = NumberRange.new(2, 5)
+	dust.Rate = 0
+	dust.Parent = host
+	dust:Emit(12)
+	local sound = Instance.new("Sound")
+	sound.SoundId = "rbxasset://sounds/button.wav"
+	sound.Volume = 0.45
+	sound.Parent = host
+	sound:Play()
+	task.delay(1, function()
+		host:Destroy()
+	end)
 end
 
 return BuildService

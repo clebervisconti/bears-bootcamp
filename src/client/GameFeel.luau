@@ -22,11 +22,17 @@ local DefenseHud = require(script.Parent.DefenseHud)
 local GameFeel = {}
 
 local player = Players.LocalPlayer
+local mix = Instance.new("SoundGroup")
+mix.Name = "BootcampMix"
+mix.Volume = 1
+mix.Parent = SoundService
+local volumeStep = 1
 
-local function cue(id: string, volume: number)
+local function cue(id: string, volume: number, speed: number?)
 	local sound = Instance.new("Sound")
 	sound.SoundId = id
-	sound.Volume = volume
+	sound.Volume = volume * mix.Volume
+	sound.PlaybackSpeed = speed or 1
 	sound.Parent = SoundService
 	sound:Play()
 	task.delay(2, function()
@@ -49,7 +55,9 @@ function GameFeel.mount(gui: ScreenGui)
 		end
 		local locale = DefenseHud.locale()
 		prompt.ActionText = i18n.t("OpenChest", locale)
-		prompt.ObjectText = i18n.t("ChestName", locale)
+		local host = prompt.Parent
+		local label = if host and locale == "en" then host:GetAttribute("LabelEn") else host and host:GetAttribute("LabelPt")
+		prompt.ObjectText = if typeof(label) == "string" then label else i18n.t("ChestName", locale)
 	end)
 
 	-- Sits beside the health bar, or under it when the screen is too narrow.
@@ -161,11 +169,10 @@ function GameFeel.mount(gui: ScreenGui)
 			i18n.t("Tutorial2", locale) .. if built then " ✓" else "",
 			i18n.t("Tutorial3", locale) .. if shop then " ✓" else "",
 			i18n.t("Tutorial4", locale),
-			i18n.t("Sites", locale),
 		}, "\n")
 		local state = ReplicatedStorage:FindFirstChild(Names.State)
 		local phase = if state then state:GetAttribute("Phase") else "build"
-		list.Visible = phase == "build" or phase == "break"
+		list.Visible = player:GetAttribute("TutorialDone") ~= true and (phase == "build" or phase == "break")
 		placeChecklist()
 		if phase == "lost" or phase == "clear" then
 			summary.Visible = true
@@ -199,6 +206,93 @@ function GameFeel.mount(gui: ScreenGui)
 		paint()
 	end)
 
+	local kingLine = Instance.new("TextLabel")
+	kingLine.Name = "KingLine"
+	kingLine.AnchorPoint = Vector2.new(0.5, 0)
+	kingLine.Position = UDim2.fromScale(0.5, 0.16)
+	kingLine.Size = UDim2.fromScale(0.55, 0.1)
+	kingLine.BackgroundColor3 = Color3.fromRGB(20, 16, 8)
+	kingLine.BackgroundTransparency = 0.1
+	kingLine.TextColor3 = Color3.fromRGB(255, 214, 70)
+	kingLine.Font = Enum.Font.GothamBold
+	kingLine.TextScaled = true
+	kingLine.TextWrapped = true
+	kingLine.AutoLocalize = false
+	kingLine.Visible = false
+	kingLine.ZIndex = 6
+	kingLine.Parent = gui
+	local kingCorner = Instance.new("UICorner")
+	kingCorner.CornerRadius = UDim.new(0, 8)
+	kingCorner.Parent = kingLine
+	local kingCap = Instance.new("UITextSizeConstraint")
+	kingCap.MinTextSize = 14
+	kingCap.MaxTextSize = 22
+	kingCap.Parent = kingLine
+	local crown = Instance.new("Frame")
+	crown.Name = "Crown"
+	crown.AnchorPoint = Vector2.new(0, 0.5)
+	crown.Position = UDim2.new(0, 8, 0.5, 0)
+	crown.Size = UDim2.fromOffset(18, 14)
+	crown.BackgroundColor3 = Color3.fromRGB(255, 196, 40)
+	crown.BorderSizePixel = 0
+	crown.Visible = false
+	crown.ZIndex = 7
+	crown.Parent = kingLine
+
+	local pulse = Instance.new("Frame")
+	pulse.Name = "TrophyPulse"
+	pulse.Size = UDim2.fromScale(1, 1)
+	pulse.BackgroundColor3 = Color3.fromRGB(196, 30, 58)
+	pulse.BackgroundTransparency = 1
+	pulse.BorderSizePixel = 0
+	pulse.Active = false
+	pulse.ZIndex = 1
+	pulse.Parent = gui
+
+	local soundBtn = Instance.new("TextButton")
+	soundBtn.Name = "Sound"
+	soundBtn.AnchorPoint = Vector2.new(1, 0)
+	soundBtn.Position = UDim2.fromScale(0.99, 0.17)
+	soundBtn.Size = UDim2.fromOffset(88, 32)
+	soundBtn.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
+	soundBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	soundBtn.Font = Enum.Font.GothamBold
+	soundBtn.TextSize = 13
+	soundBtn.AutoLocalize = false
+	soundBtn.Text = i18n.t("SoundOn", DefenseHud.locale())
+	soundBtn.Parent = gui
+	local soundCorner = Instance.new("UICorner")
+	soundCorner.CornerRadius = UDim.new(0, 8)
+	soundCorner.Parent = soundBtn
+	soundBtn.Activated:Connect(function()
+		volumeStep = (volumeStep % 3) + 1
+		if volumeStep == 1 then
+			mix.Volume = 1
+			soundBtn.Text = i18n.t("SoundOn", DefenseHud.locale())
+		elseif volumeStep == 2 then
+			mix.Volume = 0.4
+			soundBtn.Text = i18n.t("SoundHalf", DefenseHud.locale())
+		else
+			mix.Volume = 0
+			soundBtn.Text = i18n.t("SoundOff", DefenseHud.locale())
+		end
+	end)
+
+	local kingToken = 0
+	local function showKing()
+		kingToken += 1
+		local token = kingToken
+		kingLine.Text = i18n.t("KingNext", "pt") .. "\n" .. i18n.t("KingNext", "en")
+		kingLine.Visible = true
+		crown.Visible = true
+		task.delay(4.5, function()
+			if token == kingToken then
+				kingLine.Visible = false
+				crown.Visible = false
+			end
+		end)
+	end
+
 	task.spawn(function()
 		local state = ReplicatedStorage:WaitForChild(Names.State, 30)
 		if state then
@@ -209,10 +303,46 @@ function GameFeel.mount(gui: ScreenGui)
 						cue("rbxasset://sounds/electronicpingshort.wav", 0.35)
 					end
 					paint()
+				elseif name == "KingWarn" then
+					showKing()
+				elseif name == "TrophyHurt" then
+					pulse.BackgroundTransparency = 0.55
+					task.delay(0.18, function()
+						if pulse.Parent then
+							pulse.BackgroundTransparency = 1
+						end
+					end)
+				elseif name == "TrophyAlarm" and state:GetAttribute("TrophyAlarm") == true then
+					cue("rbxasset://sounds/electronicpingshort.wav", 0.4, 1.35)
 				end
 			end)
 		end
 		paint()
+	end)
+
+	player:GetAttributeChangedSignal("BuyFlash"):Connect(function()
+		local character = player.Character
+		if not character then
+			return
+		end
+		local highlight = character:FindFirstChild("BuyFlash")
+		if not highlight then
+			local created = Instance.new("Highlight")
+			created.Name = "BuyFlash"
+			created.FillColor = Color3.fromRGB(245, 245, 245)
+			created.OutlineColor = Color3.fromRGB(196, 30, 58)
+			created.FillTransparency = 0.4
+			created.Parent = character
+			highlight = created
+		end
+		if highlight:IsA("Highlight") then
+			highlight.Enabled = true
+			task.delay(0.45, function()
+				if highlight.Parent and highlight:IsA("Highlight") then
+					highlight.Enabled = false
+				end
+			end)
+		end
 	end)
 
 	local function watchZombie(inst: Instance)

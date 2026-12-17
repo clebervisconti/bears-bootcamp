@@ -14,6 +14,7 @@ local i18n = require(Shared:WaitForChild("i18n"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
 local CollisionGroups = require(script.Parent.CollisionGroups)
+local Toast = require(script.Parent.Toast)
 
 export type Record = {
 	coins: number,
@@ -506,6 +507,77 @@ function PlayerState.payStarted(amount: number)
 			mirror(player, rec)
 		end
 	end
+end
+
+function PlayerState.readyTally(): (number, number)
+	local need = 0
+	local got = 0
+	for player, rec in records do
+		if player.Parent and not rec.finished then
+			need += 1
+			if rec.ready then
+				got += 1
+			end
+		end
+	end
+	return got, need
+end
+
+local function startedPlayers(): { Player }
+	local list = {}
+	for player, rec in records do
+		if player.Parent and rec.started then
+			table.insert(list, player)
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.UserId < b.UserId
+	end)
+	return list
+end
+
+-- Kill coins go into one pot and split across whoever started the night and is still here.
+function PlayerState.splitPot(amount: number)
+	if amount <= 0 then
+		return
+	end
+	local list = startedPlayers()
+	local count = #list
+	if count == 0 then
+		return
+	end
+	local share = math.floor(amount / count)
+	local extra = amount - share * count
+	for index, player in list do
+		local got = share + if index <= extra then 1 else 0
+		if got > 0 then
+			PlayerState.addCoins(player, got)
+			Toast.send(player, "KillPay", got)
+		end
+	end
+end
+
+-- Wave bonus shrinks a tenth per extra bear and never drops below half.
+-- A clean trophy pays an extra slice: half alone, a quarter in a group.
+function PlayerState.payWave(base: number, clean: boolean): number
+	local list = startedPlayers()
+	local count = #list
+	if count == 0 or base <= 0 then
+		return 0
+	end
+	local cut = math.min(1 - Balance.WaveGroupFloor, Balance.WaveGroupCut * (count - 1))
+	local pay = math.floor(base * (1 - cut))
+	if clean then
+		local bonus = if count <= 1 then Balance.CleanSolo else Balance.CleanGroup
+		pay += math.floor(pay * bonus)
+	end
+	if pay <= 0 then
+		return 0
+	end
+	for _, player in list do
+		PlayerState.addCoins(player, pay)
+	end
+	return pay
 end
 
 function PlayerState.trySpend(player: Player, price: number): boolean

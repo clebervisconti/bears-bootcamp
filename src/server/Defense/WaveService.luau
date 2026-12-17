@@ -3,7 +3,10 @@
 	Three school waves. The clock only releases zombies. It never ends the night by itself.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
@@ -13,6 +16,7 @@ local PlayerState = require(script.Parent.PlayerState)
 local SchoolBuilder = require(script.Parent.Parent.School.SchoolBuilder)
 local CityBuilder = require(script.Parent.Parent.City.CityBuilder)
 local Toast = require(script.Parent.Toast)
+local WeekService = require(script.Parent.WeekService)
 local ZombieService = require(script.Parent.ZombieService)
 
 local WaveService = {}
@@ -25,6 +29,10 @@ local releasedCount = 0
 local generation = 0
 local failed = false
 local running = false
+local trophyHp = Balance.TrophyHealth
+local trophyClean = true
+local holding: { [Player]: number } = {}
+local alarmOn = false
 
 local function folder(): Folder
 	if stateFolder and stateFolder.Parent then
@@ -42,6 +50,26 @@ local function folder(): Folder
 	return created
 end
 
+local function skipProgress(): (number, number)
+	local present = 0
+	local got = 0
+	local now = os.clock()
+	for _, player in Players:GetPlayers() do
+		local rec = PlayerState.get(player)
+		if rec and not rec.finished then
+			present += 1
+			local startedHold = holding[player]
+			if startedHold and now - startedHold >= Balance.HoldSkip then
+				got += 1
+			end
+		else
+			holding[player] = nil
+		end
+	end
+	local need = if present <= 1 then math.max(present, 1) else present - 1
+	return got, need
+end
+
 local function publish(clockLeft: number, releasing: boolean, banner: string)
 	local node = folder()
 	node:SetAttribute("Phase", phase)
@@ -54,6 +82,16 @@ local function publish(clockLeft: number, releasing: boolean, banner: string)
 	node:SetAttribute("Left", if phase == "wave" then math.max(0, shownQuota - releasedCount) + ZombieService.remaining() else 0)
 	node:SetAttribute("Releasing", releasing)
 	node:SetAttribute("Banner", banner)
+	local readyGot, readyNeed = PlayerState.readyTally()
+	local skipGot, skipNeed = skipProgress()
+	node:SetAttribute("ReadyGot", readyGot)
+	node:SetAttribute("ReadyNeed", readyNeed)
+	node:SetAttribute("SkipGot", skipGot)
+	node:SetAttribute("SkipNeed", skipNeed)
+	node:SetAttribute("TrophyHealth", trophyHp)
+	node:SetAttribute("TrophyMax", Balance.TrophyHealth)
+	node:SetAttribute("TrophyClean", trophyClean)
+	node:SetAttribute("TrophyAlarm", alarmOn)
 end
 
 function WaveService.phase(): string
@@ -77,6 +115,10 @@ local function waitClock(gen: number, seconds: number, banner: string): boolean
 		if PlayerState.allReady() then
 			return true
 		end
+		local skipGot, skipNeed = skipProgress()
+		if skipNeed > 0 and skipGot >= skipNeed then
+			return true
+		end
 		publish(seconds - (os.clock() - t0), false, banner)
 		task.wait(0.25)
 	end
@@ -86,7 +128,12 @@ end
 local function runWave(gen: number, index: number)
 	wave = index
 	phase = "wave"
+	table.clear(holding)
+	trophyClean = true
 	PlayerState.clearReady()
+	if index == 2 then
+		folder():SetAttribute("KingWarn", os.clock())
+	end
 	local count = math.max(1, PlayerState.playerCount())
 	local quota = Balance.quota(count, index)
 	shownQuota = quota
@@ -118,9 +165,6 @@ local function runWave(gen: number, index: number)
 				released += 1
 				releasedCount = released
 				local kind = call[released] or "Zombie"
-				if kind == "King" then
-					Toast.all("KingComing")
-				end
 				ZombieService.enqueue(kind, index)
 			end
 			if index == 3 and released >= math.ceil(quota / 2) and folder():GetAttribute("AmmoDrop") ~= true then
@@ -145,10 +189,13 @@ local function runWave(gen: number, index: number)
 	if gen ~= generation or failed or not PlayerState.someoneHolding() then
 		return
 	end
-	local pay = Balance.WavePay[index]
-	PlayerState.payStarted(pay)
-	Toast.all("WavePay", pay)
-	print(string.format("[Bears Bootcamp] wave %d clear +%d", index, pay))
+	local pay = Balance.WavePay[index] or 0
+	local paid = PlayerState.payWave(pay, trophyClean)
+	Toast.all("WavePay", paid)
+	if trophyClean then
+		Toast.all("CleanWave")
+	end
+	print(string.format("[Bears Bootcamp] wave %d clear +%d clean %s", index, paid, tostring(trophyClean)))
 end
 
 local function loop(gen: number)
@@ -156,6 +203,10 @@ local function loop(gen: number)
 	wave = 1
 	shownQuota = 0
 	failed = false
+	trophyHp = Balance.TrophyHealth
+	trophyClean = true
+	alarmOn = false
+	table.clear(holding)
 	folder():SetAttribute("AmmoDrop", false)
 	PlayerState.beginAttempt()
 	PlayerState.clearReady()
@@ -190,6 +241,9 @@ local function loop(gen: number)
 		return
 	end
 	phase = "clear"
+	for _, player in Players:GetPlayers() do
+		WeekService.markTutorial(player)
+	end
 	PlayerState.payStarted(Balance.PlacePay)
 	Toast.all("PlacePay", Balance.PlacePay)
 	ZombieService.clear()
@@ -237,6 +291,90 @@ function WaveService.ready(player: Player)
 	PlayerState.setReady(player, true)
 end
 
+function WaveService.hold(player: Player, down: boolean)
+	if phase ~= "build" and phase ~= "break" then
+		holding[player] = nil
+		return
+	end
+	local rec = PlayerState.get(player)
+	if not rec or rec.finished or rec.downed then
+		holding[player] = nil
+		return
+	end
+	if down then
+		if not holding[player] then
+			holding[player] = os.clock()
+		end
+	else
+		holding[player] = nil
+	end
+end
+
+function WaveService.hurtTrophy(amount: number)
+	if phase ~= "wave" or failed or amount <= 0 then
+		return
+	end
+	trophyHp = math.max(0, trophyHp - amount)
+	trophyClean = false
+	local node = folder()
+	node:SetAttribute("TrophyHealth", trophyHp)
+	node:SetAttribute("TrophyClean", false)
+	node:SetAttribute("TrophyHurt", os.clock())
+	if trophyHp <= 0 then
+		WaveService.trophyLost()
+	end
+end
+
+function WaveService.setAlarm(near: boolean)
+	if alarmOn == near then
+		return
+	end
+	alarmOn = near
+	folder():SetAttribute("TrophyAlarm", near)
+end
+
+local function signalMark(position: Vector3, color: Color3, name: string)
+	local pad = Instance.new("Part")
+	pad.Name = name
+	pad.Anchored = true
+	pad.CanCollide = false
+	pad.CanQuery = false
+	pad.CanTouch = false
+	pad.Size = Vector3.new(4, 0.2, 4)
+	pad.Position = Vector3.new(position.X, 1.15, position.Z)
+	pad.Color = color
+	pad.Material = Enum.Material.Neon
+	pad.Parent = Workspace
+	task.delay(4, function()
+		pad:Destroy()
+	end)
+end
+
+function WaveService.signal(player: Player, kind: string)
+	if kind == "skip" then
+		folder():SetAttribute("SkipNudge", os.clock())
+		return
+	end
+	if kind == "here" then
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			signalMark(root.Position, Color3.fromRGB(245, 245, 245), "SignalHere")
+		end
+		return
+	end
+	if kind == "care" then
+		local at = Vector3.new(30, 1, 40)
+		for _, inst in CollectionService:GetTagged(Names.Tags.Trophy) do
+			if inst:IsA("BasePart") then
+				at = inst.Position
+				break
+			end
+		end
+		signalMark(at, Color3.fromRGB(220, 40, 50), "SignalCare")
+	end
+end
+
 function WaveService.start()
 	if running then
 		return
@@ -245,6 +383,8 @@ function WaveService.start()
 	folder()
 	PlayerState.bindWipe(WaveService.fail)
 	ZombieService.onTrophy(WaveService.trophyLost)
+	ZombieService.onTrophyHurt(WaveService.hurtTrophy)
+	ZombieService.onAlarm(WaveService.setAlarm)
 	generation = 1
 	task.spawn(loop, generation)
 end

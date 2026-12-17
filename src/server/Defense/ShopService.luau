@@ -84,7 +84,8 @@ function ShopService.buy(player: Player, itemId: string): string?
 		if not PlayerState.trySpend(player, Balance.ShopPiecePrice) then
 			return "NeedCoins"
 		end
-		PlayerState.addPieces(player, Balance.ShopPiecePack)
+		-- Reserve pile at the counter: 8 wood for the bear who paid.
+		PlayerState.addMaterial(player, "Wood", Balance.ShopPiecePack)
 		return nil
 	end
 	return "CantNow"
