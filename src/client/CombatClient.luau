@@ -226,13 +226,14 @@ function CombatClient.mount()
 			end
 			local locale = DefenseHud.locale()
 			local material = key:match("^Chest(%u%l+)$")
+			local hold = if key == "FellBack" or key == "FellBackOne" then 3.2 else nil
 			if material and typeof(amount) == "number" then
 				-- A chest gave a material: show its picture (Cleber).
 				MaterialIcons.popup(material, i18n.f(key, locale, amount))
 			elseif typeof(amount) == "number" then
-				DefenseHud.toast(i18n.f(key, locale, amount))
+				DefenseHud.toast(i18n.f(key, locale, amount), hold)
 			else
-				DefenseHud.toast(i18n.t(key, locale))
+				DefenseHud.toast(i18n.t(key, locale), hold)
 			end
 		end)
 	end

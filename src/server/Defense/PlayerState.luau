@@ -1,16 +1,17 @@
 --!strict
 --[[
-	Server wallet, health, downed state, and pieces.
+	Server wallet, health, lives, and pieces.
 	Attributes are a mirror for the HUD. Grants read this module, not the client.
+	Health at 0 spends one life. Lives left mean a knockdown, then a respawn.
+	Zero lives finishes that bear. Solo then ends; co-op ends when every bear is out.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
-local i18n = require(Shared:WaitForChild("i18n"))
+local LivesRule = require(Shared:WaitForChild("Defense"):WaitForChild("LivesRule"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
 local CollisionGroups = require(script.Parent.CollisionGroups)
@@ -19,6 +20,9 @@ local Toast = require(script.Parent.Toast)
 export type Record = {
 	coins: number,
 	health: number,
+	lives: number,
+	respawnSerial: number,
+	needsSpawn: boolean,
 	downed: boolean,
 	downedHurt: number,
 	finished: boolean,
@@ -48,10 +52,13 @@ local PlayerState = {}
 local records: { [Player]: Record } = {}
 local onCharacter: ((Player, Model) -> ())? = nil
 local onWipe: (() -> ())? = nil
+local onStand: ((Player) -> ())? = nil
+local spawnSite: string? = nil
 
 local function mirror(player: Player, rec: Record)
 	player:SetAttribute("Coins", rec.coins)
 	player:SetAttribute("Health", if rec.downed then 0 else rec.health)
+	player:SetAttribute("Lives", rec.lives)
 	player:SetAttribute("Downed", rec.downed)
 	player:SetAttribute("Finished", rec.finished)
 	player:SetAttribute("Pieces", rec.pieces)
@@ -86,6 +93,7 @@ local function applyMove(player: Player, rec: Record)
 		return
 	end
 	hum.BreakJointsOnDeath = false
+	-- Dead stays off so a knockdown can stand back up. PlatformStand is the fall.
 	pcall(function()
 		hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
 	end)
@@ -93,6 +101,7 @@ local function applyMove(player: Player, rec: Record)
 		hum.WalkSpeed = 0
 		hum.JumpHeight = 0
 		hum.AutoRotate = false
+		hum.PlatformStand = true
 	else
 		hum.WalkSpeed = Balance.WalkSpeed
 		hum.JumpHeight = 7.2
@@ -140,42 +149,16 @@ local function finish(player: Player, rec: Record)
 	mirror(player, rec)
 end
 
-local function attachPrompt(player: Player, rec: Record)
-	clearPrompt(rec)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
-		return
-	end
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "RevivePrompt"
-	local reviveText = i18n.t("Revive", "pt") .. " / " .. i18n.t("Revive", "en")
-	prompt.ObjectText = reviveText
-	prompt.ActionText = reviveText
-	local hold = Balance.ReviveHold
-	for _, other in Players:GetPlayers() do
-		if other:GetAttribute("Role") == "Medic" then
-			hold = 1.2
-			break
-		end
-	end
-	prompt.HoldDuration = hold
-	prompt.MaxActivationDistance = 8
-	prompt.RequiresLineOfSight = false
-	prompt.ClickablePrompt = false
-	prompt.Parent = root
-	rec.prompt = prompt
-	prompt.Triggered:Connect(function(who: Player)
-		PlayerState.tryRevive(who, player)
-	end)
-end
-
 function PlayerState.bindCharacter(fn: (Player, Model) -> ())
 	onCharacter = fn
 end
 
 function PlayerState.bindWipe(fn: () -> ())
 	onWipe = fn
+end
+
+function PlayerState.bindStand(fn: (Player) -> ())
+	onStand = fn
 end
 
 function PlayerState.get(player: Player): Record?
@@ -222,6 +205,31 @@ function PlayerState.mirror(player: Player)
 	end
 end
 
+local function findSpawn(): BasePart?
+	local wantChurch = spawnSite == "church"
+	local fallback: BasePart? = nil
+	for _, inst in CollectionService:GetTagged(Names.Tags.Spawn) do
+		if inst:IsA("BasePart") then
+			if not fallback then
+				fallback = inst
+			end
+			local isChurch = inst:GetAttribute("Site") == "church"
+			if wantChurch == isChurch then
+				return inst
+			end
+		end
+	end
+	return fallback
+end
+
+local function placeAtSpawn(player: Player)
+	local spawn = findSpawn()
+	local character = player.Character
+	if spawn and character then
+		character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+	end
+end
+
 local function onChar(player: Player, character: Model)
 	local rec = records[player]
 	if not rec then
@@ -229,8 +237,9 @@ local function onChar(player: Player, character: Model)
 	end
 	CollisionGroups.apply(character, CollisionGroups.Players)
 	applyMove(player, rec)
-	if rec.downed then
-		attachPrompt(player, rec)
+	if rec.needsSpawn then
+		placeAtSpawn(player)
+		rec.needsSpawn = false
 	end
 	if onCharacter then
 		onCharacter(player, character)
@@ -260,6 +269,9 @@ function PlayerState.onJoin(player: Player, started: boolean)
 	local rec: Record = {
 		coins = 0,
 		health = Balance.Health,
+		lives = Balance.Lives,
+		respawnSerial = 0,
+		needsSpawn = false,
 		downed = false,
 		downedHurt = 0,
 		finished = false,
@@ -362,23 +374,10 @@ function PlayerState.beginAttempt()
 end
 
 function PlayerState.gather(site: string?)
-	local wantChurch = site == "church"
-	local spawn: BasePart? = nil
-	for _, inst in CollectionService:GetTagged(Names.Tags.Spawn) do
-		if inst:IsA("BasePart") then
-			local isChurch = inst:GetAttribute("Site") == "church"
-			if wantChurch == isChurch then
-				spawn = inst
-				break
-			end
-		end
-	end
-	if not spawn then
-		return
-	end
+	spawnSite = site
 	for player, rec in records do
 		if player.Parent and player.Character and not rec.finished then
-			player.Character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+			placeAtSpawn(player)
 		end
 	end
 end
@@ -399,6 +398,9 @@ end
 function PlayerState.restoreAll()
 	for player, rec in records do
 		if player.Parent then
+			rec.respawnSerial += 1
+			rec.lives = Balance.Lives
+			rec.needsSpawn = false
 			rec.health = Balance.Health
 			rec.downed = false
 			rec.downedHurt = 0
@@ -431,58 +433,63 @@ function PlayerState.hurt(player: Player, amount: number, _source: Vector3?)
 		return
 	end
 	rec.lastHit = now
+	-- A knockdown already spent a life. Hits during the wait do not spend another.
 	if rec.downed then
-		rec.downedHurt += amount
-		if rec.downedHurt >= Balance.DownedDamage then
-			finish(player, rec)
-			checkWipe()
-		else
-			mirror(player, rec)
-		end
 		return
 	end
 	rec.health = math.max(0, rec.health - amount)
 	if rec.health <= 0 then
-		local state = ReplicatedStorage:FindFirstChild(Names.State)
-		local trophy = state and state:GetAttribute("TrophyHealth")
-		local trophyUp = typeof(trophy) ~= "number" or trophy > 0
-		-- One fall does not end the night while the trophy is still up.
-		-- Solo has nobody to press revive, so the bear stands back up.
-		if PlayerState.solo() and trophyUp then
-			rec.downed = true
-			rec.health = 0
-			rec.downedHurt = 0
-			applyMove(player, rec)
-			mirror(player, rec)
-			Toast.send(player, "GetUp")
-			task.delay(2.2, function()
-				if not player.Parent or rec.finished then
-					return
-				end
-				rec.downed = false
-				rec.health = Balance.ReviveHealth
-				rec.safeUntil = os.clock() + 3
-				applyMove(player, rec)
-				local hum = humanoidOf(player)
-				if hum then
-					hum.PlatformStand = false
-				end
-				mirror(player, rec)
-			end)
-		elseif PlayerState.solo() then
-			finish(player, rec)
-			checkWipe()
-		else
+		local left, outcome = LivesRule.spend(rec.lives)
+		rec.lives = left
+		rec.health = 0
+		if outcome == "respawn" then
 			rec.downed = true
 			rec.downedHurt = 0
-			rec.health = 0
+			rec.respawnSerial += 1
+			local serial = rec.respawnSerial
 			applyMove(player, rec)
 			local hum = humanoidOf(player)
 			if hum then
 				hum.PlatformStand = true
+				hum.WalkSpeed = 0
 			end
-			attachPrompt(player, rec)
 			mirror(player, rec)
+			if left == 1 then
+				Toast.send(player, "FellBackOne")
+			else
+				Toast.send(player, "FellBack", left)
+			end
+			task.delay(Balance.RespawnWait, function()
+				if not player.Parent or records[player] ~= rec then
+					return
+				end
+				if rec.finished or rec.respawnSerial ~= serial then
+					return
+				end
+				rec.downed = false
+				rec.downedHurt = 0
+				rec.health = Balance.Health
+				rec.safeUntil = os.clock() + Balance.SpawnProtect
+				rec.needsSpawn = true
+				clearPrompt(rec)
+				applyMove(player, rec)
+				local stand = humanoidOf(player)
+				if stand then
+					stand.PlatformStand = false
+					stand.WalkSpeed = Balance.WalkSpeed
+				end
+				if player.Character then
+					placeAtSpawn(player)
+					rec.needsSpawn = false
+				end
+				mirror(player, rec)
+				if onStand then
+					onStand(player)
+				end
+			end)
+		else
+			finish(player, rec)
+			checkWipe()
 		end
 	else
 		applyMove(player, rec)
@@ -510,16 +517,22 @@ function PlayerState.tryRevive(who: Player, downed: Player): boolean
 	if (a.Position - b.Position).Magnitude > 10 then
 		return false
 	end
+	rec.respawnSerial += 1
 	rec.downed = false
 	rec.downedHurt = 0
-	rec.health = Balance.ReviveHealth
+	rec.health = Balance.Health
+	rec.safeUntil = os.clock() + Balance.SpawnProtect
 	clearPrompt(rec)
+	applyMove(downed, rec)
 	local hum = humanoidOf(downed)
 	if hum then
 		hum.PlatformStand = false
+		hum.WalkSpeed = Balance.WalkSpeed
 	end
-	applyMove(downed, rec)
 	mirror(downed, rec)
+	if onStand then
+		onStand(downed)
+	end
 	return true
 end
 
