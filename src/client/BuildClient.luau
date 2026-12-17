@@ -298,12 +298,7 @@ local function showLegal(cf: CFrame)
 end
 
 local function showStain(cf: CFrame, reason: string)
-	if ghost then
-		ghost.Parent = nil
-	end
-	if ring then
-		ring.Parent = nil
-	end
+	-- The white ring stays on the legal cell. This stain only marks the refused one.
 	local pad = ensureStain()
 	flatRing(pad, cf)
 	if stainRead then

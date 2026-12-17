@@ -117,6 +117,11 @@ function GameFeel.mount(gui: ScreenGui)
 			local statusLeft = (status.AbsolutePosition.X - gui.AbsolutePosition.X) / scale
 			rightLimit = math.min(rightLimit, statusLeft - gap)
 		end
+		local match = gui:FindFirstChild("Match")
+		if match and match:IsA("GuiObject") and match.AbsoluteSize.X > 2 then
+			local matchLeft = (match.AbsolutePosition.X - gui.AbsolutePosition.X) / scale
+			rightLimit = math.min(rightLimit, matchLeft - gap)
+		end
 		local beside = rightLimit - (lifeRightPx + gap)
 		if beside >= 160 then
 			local width = math.min(300, beside)
