@@ -259,8 +259,10 @@ function WaveService.fail()
 	phase = "lost"
 	-- Losing stops the zombies at once (QA A1).
 	ZombieService.clear()
-	publish(0, false, "Lost")
-	print("[Bears Bootcamp] school lost")
+	-- A downed bear with the trophy still up did not lose the school.
+	local banner = if trophyHp > 0 then "BearFell" else "TrophyLost"
+	publish(0, false, banner)
+	print(if trophyHp > 0 then "[Bears Bootcamp] bear fell" else "[Bears Bootcamp] school lost")
 end
 
 function WaveService.trophyLost()
