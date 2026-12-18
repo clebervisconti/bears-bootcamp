@@ -94,6 +94,7 @@ local function body(parent: Instance, name: string): ScrollingFrame
 	frame.CanvasSize = UDim2.fromOffset(0, 0)
 	frame.ScrollingDirection = Enum.ScrollingDirection.Y
 	frame.Active = true
+	frame.ClipsDescendants = true
 	frame.Position = UDim2.fromOffset(0, 40)
 	frame.Size = UDim2.new(1, 0, 1, -40)
 	frame.Parent = parent
@@ -448,12 +449,16 @@ function MatchChrome.mount(gui: ScreenGui)
 		label.Name = name
 		label.LayoutOrder = order
 		label.BackgroundTransparency = 1
-		label.Size = UDim2.new(1, -8, 0, 22)
+		label.Size = UDim2.new(1, -16, 0, 32)
 		label.Font = HudTheme.FontTitle
-		label.TextSize = 13
+		label.TextSize = 16
+		label.TextWrapped = true
+		label.TextTruncate = Enum.TextTruncate.None
 		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Center
 		label.TextColor3 = Color3.fromRGB(255, 220, 160)
 		label.Text = text
+		label.ClipsDescendants = true
 		label.AutoLocalize = false
 		label.ZIndex = 9
 		label.Parent = roleBody
@@ -471,7 +476,9 @@ function MatchChrome.mount(gui: ScreenGui)
 		btn.TextWrapped = true
 		btn.TextTruncate = Enum.TextTruncate.None
 		btn.TextXAlignment = Enum.TextXAlignment.Left
+		btn.TextYAlignment = Enum.TextYAlignment.Center
 		btn.TextStrokeTransparency = 1
+		btn.ClipsDescendants = true
 		btn.AutoLocalize = false
 		btn.Active = true
 		local old = btn:FindFirstChildOfClass("UIStroke")
@@ -495,12 +502,15 @@ function MatchChrome.mount(gui: ScreenGui)
 	perk.Name = "PerkLine"
 	perk.LayoutOrder = 6
 	perk.BackgroundTransparency = 1
-	perk.Size = UDim2.new(1, -8, 0, 32)
+	perk.Size = UDim2.new(1, -16, 0, 40)
 	perk.Font = HudTheme.FontBody
-	perk.TextSize = 13
+	perk.TextSize = 15
 	perk.TextWrapped = true
+	perk.TextTruncate = Enum.TextTruncate.None
 	perk.TextXAlignment = Enum.TextXAlignment.Left
-	perk.TextColor3 = Color3.fromRGB(220, 220, 220)
+	perk.TextYAlignment = Enum.TextYAlignment.Center
+	perk.TextColor3 = Color3.fromRGB(230, 230, 230)
+	perk.ClipsDescendants = true
 	perk.Text = ""
 	perk.AutoLocalize = false
 	perk.Parent = roleBody
@@ -827,6 +837,23 @@ function MatchChrome.mount(gui: ScreenGui)
 		local drawer = slots.drawer
 		edge.Position = UDim2.fromOffset(drawer.x, drawer.y)
 		edge.Size = UDim2.fromOffset(drawer.w, drawer.h)
+		local innerW = math.max(80, drawer.w - 28)
+		for _, name in { "HeaderRole", "HeaderExtra" } do
+			local label = roleBody:FindFirstChild(name)
+			if label and label:IsA("TextLabel") then
+				label.Size = UDim2.fromOffset(innerW, 32)
+			end
+		end
+		local perkLine = roleBody:FindFirstChild("PerkLine")
+		if perkLine and perkLine:IsA("TextLabel") then
+			perkLine.Size = UDim2.fromOffset(innerW, 40)
+		end
+		for _, child in roleBody:GetChildren() do
+			if child:IsA("GuiButton") then
+				child.Size = UDim2.fromOffset(innerW, 44)
+				child.ClipsDescendants = true
+			end
+		end
 		local buildBar = buildBody:FindFirstChild("BuildBar")
 		if buildBar and buildBar:IsA("ScrollingFrame") then
 			local rows = 0
@@ -868,16 +895,102 @@ function MatchChrome.mount(gui: ScreenGui)
 		local fire = gui:FindFirstChild("FireButton")
 		if fire and fire:IsA("GuiObject") then
 			fire.AnchorPoint = Vector2.new(1, 1)
-			fire.Position = UDim2.new(1, -12, 1, -12)
 			fire.Size = UDim2.fromOffset(112, 44)
-			local touch = player:FindFirstChild("PlayerGui")
-			local jump = touch and touch:FindFirstChild("TouchGui")
-			jump = jump and jump:FindFirstChild("JumpButton", true)
-			if jump and jump:IsA("GuiObject") and jump.Visible and jump.AbsoluteSize.Y > 20 then
-				local guiBottom = gui.AbsolutePosition.Y + gui.AbsoluteSize.Y
-				local above = guiBottom - (jump.AbsolutePosition.Y - 8)
-				if above > 12 and above < gui.AbsoluteSize.Y * 0.55 then
-					fire.Position = UDim2.new(1, -12, 1, -above)
+			fire.Position = UDim2.new(1, -12, 1, -12)
+			local guiX = gui.AbsolutePosition.X
+			local guiY = gui.AbsolutePosition.Y
+			local guiRight = guiX + gui.AbsoluteSize.X
+			local guiBottom = guiY + gui.AbsoluteSize.Y
+			local railBottom = guiY
+			local railLeft = guiRight
+			for _, btn in { railBuild, railShop, railRoles, pauseBtn } do
+				if btn.Visible then
+					railBottom = math.max(railBottom, btn.AbsolutePosition.Y + btn.AbsoluteSize.Y)
+					railLeft = math.min(railLeft, btn.AbsolutePosition.X)
+				end
+			end
+			local function hitsRail(left: number, top: number, fw: number, fh: number): boolean
+				for _, btn in { railBuild, railShop, railRoles, pauseBtn } do
+					if
+						btn.Visible
+						and left < btn.AbsolutePosition.X + btn.AbsoluteSize.X
+						and btn.AbsolutePosition.X < left + fw
+						and top < btn.AbsolutePosition.Y + btn.AbsoluteSize.Y
+						and btn.AbsolutePosition.Y < top + fh
+					then
+						return true
+					end
+				end
+				return false
+			end
+			local fromRight = 12
+			local fromBottom = 12
+			local fireW = 112
+			local fireH = 44
+			local touchGui = player:FindFirstChild("PlayerGui")
+			touchGui = touchGui and touchGui:FindFirstChild("TouchGui")
+			local jump = touchGui and touchGui:FindFirstChild("JumpButton", true)
+			-- Sit beside the jump, not on top of it and not up into the rail.
+			if jump and jump:IsA("GuiObject") and jump.Visible and jump.AbsoluteSize.X > 20 then
+				local beside = jump.AbsolutePosition.X - 8
+				if beside - fireW >= guiX + 8 then
+					fromRight = guiRight - beside
+				end
+			end
+			local fireRight = guiRight - fromRight
+			local fireLeft = fireRight - fireW
+			local fireTop = guiBottom - fromBottom - fireH
+			if hitsRail(fireLeft, fireTop, fireW, fireH) then
+				local leftOfRail = railLeft - 8
+				if leftOfRail - fireW >= guiX + 8 then
+					fromRight = guiRight - leftOfRail
+					fireRight = leftOfRail
+					fireLeft = fireRight - fireW
+				end
+				fireTop = guiBottom - fromBottom - fireH
+			end
+			if hitsRail(fireLeft, fireTop, fireW, fireH) then
+				local below = railBottom + 8
+				if below + fireH <= guiBottom - 8 then
+					fromBottom = guiBottom - (below + fireH)
+				end
+			end
+			fire.Position = UDim2.new(1, -fromRight, 1, -fromBottom)
+			fire.Size = UDim2.fromOffset(fireW, fireH)
+
+			local hot = slots.hotbar
+			if hot and hot.w > 0 and hotbar.Visible then
+				local leftLimit = guiX + 8
+				local stick = touchGui and touchGui:FindFirstChild("ThumbstickStart", true)
+				if
+					stick
+					and stick:IsA("GuiObject")
+					and stick.Visible
+					and stick.AbsoluteSize.X > 10
+				then
+					leftLimit =
+						math.max(leftLimit, stick.AbsolutePosition.X + stick.AbsoluteSize.X + 12)
+				end
+				local rightLimit = fireLeft - 8
+				local top = guiY + hot.y
+				local height = hot.h
+				if top < railBottom and rightLimit > railLeft then
+					top = railBottom + 8
+				end
+				if top + height > guiBottom - 4 then
+					top = math.max(railBottom + 8, guiBottom - 4 - height)
+				end
+				local left = math.max(guiX + hot.x, leftLimit)
+				local width = math.min(hot.w, rightLimit - left)
+				if width >= 96 then
+					hotbar.Position = UDim2.fromOffset(left - guiX, top - guiY)
+					hotbar.Size = UDim2.fromOffset(width, height)
+					local gap = 6
+					local each = math.floor((width - gap * 2) / 3)
+					for index, btn in { gunSlot, knifeSlot, reloadSlot } do
+						btn.Position = UDim2.fromOffset((index - 1) * (each + gap), 0)
+						btn.Size = UDim2.fromOffset(each, height)
+					end
 				end
 			end
 		end
