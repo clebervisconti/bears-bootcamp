@@ -275,18 +275,28 @@ function MatchChrome.mount(gui: ScreenGui)
 	helpBtn.TextSize = 16
 	helpBtn.TextScaled = false
 	helpBtn.AutoLocalize = false
-	helpBtn.Text = "Ajuda"
+	helpBtn.Text = "?"
 	helpBtn.ZIndex = 6
 	helpBtn.Parent = gui
 	HudHelpers.corner(helpBtn, 8)
 	pad(helpBtn, 6)
 	helpBtn.Activated:Connect(function()
+		local stateNow = ReplicatedStorage:FindFirstChild(Names.State)
+		local phaseNow = if stateNow then stateNow:GetAttribute("Phase") else nil
+		if phaseNow == "wave" then
+			helpOpen = false
+			helpPanel.Visible = false
+			openName = nil
+			show(nil)
+			BuildClient.close()
+			return
+		end
 		helpOpen = not helpOpen
 		helpPanel.Visible = helpOpen
 		if not helpOpen then
 			openName = nil
+			show(nil)
 		end
-		show(openName)
 	end)
 
 	local buildToggle = Instance.new("TextButton")
@@ -299,6 +309,7 @@ function MatchChrome.mount(gui: ScreenGui)
 	buildToggle.TextTruncate = Enum.TextTruncate.AtEnd
 	buildToggle.AutoLocalize = false
 	buildToggle.Text = "Construir"
+	buildToggle.Visible = false
 	buildToggle.ZIndex = 6
 	buildToggle.Parent = gui
 	HudHelpers.corner(buildToggle, 8)
@@ -582,7 +593,7 @@ function MatchChrome.mount(gui: ScreenGui)
 		weekBtn.Text = i18n.t("Week", locale)
 		roleBtn.Text = i18n.t("RolesButton", locale)
 		verbBtn.Text = i18n.t("ActionsButton", locale)
-		helpBtn.Text = i18n.t("Help", locale)
+		helpBtn.Text = "?"
 		pauseBtn.Text = i18n.t("Pause", locale)
 		continueBtn.Text = i18n.t("Continue", locale)
 		tip.Text = i18n.t("TipCard", locale)
@@ -655,21 +666,20 @@ function MatchChrome.mount(gui: ScreenGui)
 		end
 
 		local mode = modalKind()
+		local fighting = phase == "wave"
 		gui:SetAttribute("HudModal", mode ~= nil)
 		local playing = mode == nil
-		helpOpen = playing and helpOpen
-		helpPanel.Visible = playing and helpOpen
-		helpBtn.Visible = playing
-		buildToggle.Visible = playing
-		pauseBtn.Visible = playing
-		buildToggle.Text = if BuildClient.isBuilding()
-			then i18n.t("BuildOff", locale)
-			else i18n.t("Build", locale)
-		if not playing then
+		-- Funções, Ações and Construção shut the moment a wave is fighting.
+		if fighting or not playing then
+			helpOpen = false
 			openName = nil
 			show(nil)
 			BuildClient.close()
 		end
+		helpPanel.Visible = playing and helpOpen and not fighting
+		helpBtn.Visible = playing
+		buildToggle.Visible = false
+		pauseBtn.Visible = playing
 		for _, name in HIDE_WHEN_MODAL do
 			local inst = gui:FindFirstChild(name)
 			if inst and inst:IsA("GuiObject") then
@@ -677,9 +687,9 @@ function MatchChrome.mount(gui: ScreenGui)
 					if name == "Status" or name == "Tutorial" or name == "Actions" or name == "NightChoices" or name == "TeleportBar" or name == "WaveLine" then
 						inst.Visible = false
 					elseif name == "HelpPanel" then
-						inst.Visible = helpOpen
-					elseif name == "BuildBar" then
-						inst.Visible = BuildClient.isBuilding()
+						inst.Visible = helpOpen and phaseOf() ~= "wave"
+					elseif name == "BuildBar" or name == "BuildToggle" then
+						inst.Visible = name == "BuildBar" and phaseOf() ~= "wave" and BuildClient.isBuilding()
 					elseif name == "Toast" or name == "Fallen" or name == "KingLine" or name == "FireButton" or name == "RotateButton" or name == "MoveStick" then
 						-- Owners of these decide when they show.
 					else
@@ -715,14 +725,36 @@ function MatchChrome.mount(gui: ScreenGui)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	local state = ReplicatedStorage:FindFirstChild(Names.State)
 	if state then
-		state.AttributeChanged:Connect(function()
+		state.AttributeChanged:Connect(function(attr)
+			if attr == "Phase" and state:GetAttribute("Phase") == "wave" then
+				helpOpen = false
+				helpPanel.Visible = false
+				openName = nil
+				show(nil)
+				BuildClient.close()
+				local bar = gui:FindFirstChild("BuildBar")
+				if bar and bar:IsA("GuiObject") then
+					bar.Visible = false
+				end
+			end
 			task.defer(paint)
 		end)
 	else
 		task.spawn(function()
 			local found = ReplicatedStorage:WaitForChild(Names.State, 30)
 			if found then
-				found.AttributeChanged:Connect(function()
+				found.AttributeChanged:Connect(function(attr)
+					if attr == "Phase" and found:GetAttribute("Phase") == "wave" then
+						helpOpen = false
+						helpPanel.Visible = false
+						openName = nil
+						show(nil)
+						BuildClient.close()
+						local bar = gui:FindFirstChild("BuildBar")
+						if bar and bar:IsA("GuiObject") then
+							bar.Visible = false
+						end
+					end
 					task.defer(paint)
 				end)
 				paint()

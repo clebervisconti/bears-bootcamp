@@ -87,7 +87,7 @@ local function stand(name: string, position: Vector3)
 	label.Parent = gui
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "BuyCrate"
-	prompt.ObjectText = oddsText()
+	prompt.ObjectText = "Baú surpresa"
 	prompt.ActionText = string.format("R$ %d", Balance.MysteryCrate.price)
 	prompt.HoldDuration = 0.5
 	prompt.MaxActivationDistance = 12

@@ -88,7 +88,7 @@ function HudSlots.place(width: number, height: number): { [string]: Box }
 	local toast = box(math.floor((w - toastW) / 2), trophy.y + trophy.h + GAP, toastW, toastH)
 
 	local edgeH = if short then 40 else 44
-	local helpW = if narrow then 76 else 84
+	local helpW = 44
 	local buildW = if narrow then 112 else 128
 	local edgeY = toast.y + toast.h + GAP
 	local help = box(MARGIN, edgeY, helpW, edgeH)

@@ -385,8 +385,18 @@ function BuildClient.onChanged(fn: (boolean) -> ())
 	table.insert(listeners, fn)
 end
 
+local function waveFighting(): boolean
+	local state = ReplicatedStorage:FindFirstChild(Names.State)
+	return state ~= nil and state:GetAttribute("Phase") == "wave"
+end
+
 function BuildClient.toggle()
 	if MenuGate.isOpen() then
+		return
+	end
+	-- A wave owns the middle of the screen. Building waits for the break.
+	if waveFighting() then
+		BuildClient.close()
 		return
 	end
 	setBuildingFn(not building)
