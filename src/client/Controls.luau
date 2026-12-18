@@ -4,11 +4,14 @@
 	One action per thing a player does, with a binding for each device.
 
 	                 Keyboard   Gamepad (Xbox / PS)      Touch
-	Fire             F          R2 (the tool itself)     Fire button
-	Reload           R          X / Square               Reload button (HUD)
-	Ready / again    G          D-pad up                 Ready button (HUD)
-	Build on/off     B          Y / Triangle             Build button (HUD)
-	Shop             M          D-pad down               Shop button (HUD)
+	Fire             mouse      R2 (the tool itself)     Fire button
+	Reload           R          X / Square               Reload on the hotbar
+	Equip gun        1          L1                       Gun on the hotbar
+	Equip melee      2          R1                       Knife on the hotbar
+	Build on/off     B          Y / Triangle             Construir
+	Shop             G          D-pad down               Loja
+	Roles            F          D-pad left               Funções
+	Pause            P          D-pad up                 Pausa
 	-- while building (this context sinks R so it does not reload) --
 	Place            click      L2                       tap the ground
 	Rotate           R          B / Circle               Rotate button
@@ -32,6 +35,10 @@ export type Handlers = {
 	ready: () -> (),
 	build: () -> (),
 	shop: () -> (),
+	roles: () -> (),
+	pause: () -> (),
+	equipGun: () -> (),
+	equipMelee: () -> (),
 	place: () -> (),
 	rotate: () -> (),
 	nextPiece: () -> (),
@@ -43,7 +50,12 @@ export type Handlers = {
 
 type Binding = { key: Enum.KeyCode?, button: GuiButton? }
 
-local function action(context: InputContext, name: string, bindings: { Binding }, fn: () -> ()): InputAction
+local function action(
+	context: InputContext,
+	name: string,
+	bindings: { Binding },
+	fn: () -> ()
+): InputAction
 	local act = Instance.new("InputAction")
 	act.Name = name
 	act.Type = Enum.InputActionType.Bool
@@ -101,11 +113,18 @@ local function roundButton(gui: ScreenGui, name: string, offset: UDim2, color: C
 	return btn
 end
 
-function Controls.mount(gui: ScreenGui, handlers: Handlers, label: (string) -> string, onLocale: ((() -> ()) -> ()))
+function Controls.mount(
+	gui: ScreenGui,
+	handlers: Handlers,
+	label: (string) -> string,
+	onLocale: (() -> ()) -> ()
+)
 	local player = Players.LocalPlayer
 	-- Touch buttons sit left of Roblox's jump button, bottom-right.
-	local fireBtn = roundButton(gui, "FireButton", UDim2.new(1, -112, 1, -24), Color3.fromRGB(196, 30, 58))
-	local rotateBtn = roundButton(gui, "RotateButton", UDim2.new(1, -194, 1, -24), Color3.fromRGB(30, 60, 140))
+	local fireBtn =
+		roundButton(gui, "FireButton", UDim2.new(1, -112, 1, -24), Color3.fromRGB(196, 30, 58))
+	local rotateBtn =
+		roundButton(gui, "RotateButton", UDim2.new(1, -194, 1, -24), Color3.fromRGB(30, 60, 140))
 
 	-- Kept on this client only; nothing on the server reads these.
 	local folder = Instance.new("Folder")
@@ -116,14 +135,53 @@ function Controls.mount(gui: ScreenGui, handlers: Handlers, label: (string) -> s
 	play.Name = "PlayContext"
 	play.Priority = 2000
 	play.Parent = folder
-	action(play, "Fire", { { key = Enum.KeyCode.F } }, handlers.fire)
+	action(play, "Fire", {}, handlers.fire)
 	fireBtn.Activated:Connect(function()
 		handlers.fireButton()
 	end)
-	action(play, "Reload", { { key = Enum.KeyCode.R }, { key = Enum.KeyCode.ButtonX } }, handlers.reload)
-	action(play, "Ready", { { key = Enum.KeyCode.G }, { key = Enum.KeyCode.DPadUp } }, handlers.ready)
-	action(play, "Build", { { key = Enum.KeyCode.B }, { key = Enum.KeyCode.ButtonY } }, handlers.build)
-	action(play, "Shop", { { key = Enum.KeyCode.M }, { key = Enum.KeyCode.DPadDown } }, handlers.shop)
+	action(
+		play,
+		"Reload",
+		{ { key = Enum.KeyCode.R }, { key = Enum.KeyCode.ButtonX } },
+		handlers.reload
+	)
+	action(play, "Ready", {}, handlers.ready)
+	action(
+		play,
+		"Build",
+		{ { key = Enum.KeyCode.B }, { key = Enum.KeyCode.ButtonY } },
+		handlers.build
+	)
+	action(
+		play,
+		"Shop",
+		{ { key = Enum.KeyCode.G }, { key = Enum.KeyCode.DPadDown } },
+		handlers.shop
+	)
+	action(
+		play,
+		"Roles",
+		{ { key = Enum.KeyCode.F }, { key = Enum.KeyCode.DPadLeft } },
+		handlers.roles
+	)
+	action(
+		play,
+		"Pause",
+		{ { key = Enum.KeyCode.P }, { key = Enum.KeyCode.DPadUp } },
+		handlers.pause
+	)
+	action(
+		play,
+		"EquipGun",
+		{ { key = Enum.KeyCode.One }, { key = Enum.KeyCode.ButtonL1 } },
+		handlers.equipGun
+	)
+	action(
+		play,
+		"EquipMelee",
+		{ { key = Enum.KeyCode.Two }, { key = Enum.KeyCode.ButtonR1 } },
+		handlers.equipMelee
+	)
 
 	local build = Instance.new("InputContext")
 	build.Name = "BuildContext"
@@ -139,7 +197,12 @@ function Controls.mount(gui: ScreenGui, handlers: Handlers, label: (string) -> s
 		{ { key = Enum.KeyCode.R }, { key = Enum.KeyCode.ButtonB }, { button = rotateBtn } },
 		handlers.rotate
 	)
-	action(build, "NextPiece", { { key = Enum.KeyCode.Q }, { key = Enum.KeyCode.DPadRight } }, handlers.nextPiece)
+	action(
+		build,
+		"NextPiece",
+		{ { key = Enum.KeyCode.Q }, { key = Enum.KeyCode.DPadRight } },
+		handlers.nextPiece
+	)
 	action(build, "PrevPiece", { { key = Enum.KeyCode.DPadLeft } }, handlers.prevPiece)
 
 	fireBtn.Size = UDim2.fromOffset(128, 52)
@@ -183,7 +246,10 @@ function Controls.mount(gui: ScreenGui, handlers: Handlers, label: (string) -> s
 		end
 	end
 	stick.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if
+			input.UserInputType == Enum.UserInputType.Touch
+			or input.UserInputType == Enum.UserInputType.MouseButton1
+		then
 			stickInput = input
 			local rel = Vector2.new(input.Position.X, input.Position.Y) - stick.AbsolutePosition
 			setKnob(rel.X, rel.Y)
@@ -225,7 +291,7 @@ function Controls.mount(gui: ScreenGui, handlers: Handlers, label: (string) -> s
 			return
 		end
 		-- Stick Z is positive toward the bottom of the screen. Up walks forward.
-		local world = right.Unit * stickVector.X + look.Unit * (-stickVector.Z)
+		local world = right.Unit * stickVector.X + look.Unit * -stickVector.Z
 		hum:Move(world, false)
 	end)
 

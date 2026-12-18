@@ -437,6 +437,9 @@ function PlayerState.hurt(player: Player, amount: number, _source: Vector3?)
 	if rec.downed then
 		return
 	end
+	if player:GetAttribute("Role") == "Medic" then
+		amount *= 0.85
+	end
 	rec.health = math.max(0, rec.health - amount)
 	if rec.health <= 0 then
 		local left, outcome = LivesRule.spend(rec.lives)

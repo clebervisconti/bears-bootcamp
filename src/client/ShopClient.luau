@@ -153,8 +153,8 @@ function ShopClient.mount()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "SchoolShop"
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.IgnoreGuiInset = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")

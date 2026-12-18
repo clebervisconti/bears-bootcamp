@@ -137,6 +137,18 @@ Controls.mount(gui, {
 	shop = function()
 		DefenseHud.press("shop")
 	end,
+	roles = function()
+		MatchChrome.open("roles")
+	end,
+	pause = function()
+		MatchChrome.togglePause()
+	end,
+	equipGun = function()
+		DefenseHud.press("equipGun")
+	end,
+	equipMelee = function()
+		DefenseHud.press("equipMelee")
+	end,
 	place = BuildClient.placeCenter,
 	rotate = BuildClient.rotate,
 	nextPiece = function()

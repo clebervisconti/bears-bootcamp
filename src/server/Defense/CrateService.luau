@@ -92,6 +92,7 @@ local function stand(name: string, position: Vector3)
 	prompt.HoldDuration = 0.5
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
+	prompt.ClickablePrompt = false
 	prompt.Parent = box
 	prompt.Triggered:Connect(function(player)
 		local result = CrateService.buy(player, box)

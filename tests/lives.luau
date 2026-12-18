@@ -79,13 +79,15 @@ check(
 	before.coins == after.coins and before.gun == after.gun and before.wood == after.wood
 )
 
-local names = { "pause", "life", "lives", "coins", "trophy", "build", "actions", "roles", "shop", "week", "tool" }
+local names =
+	{ "pause", "life", "lives", "coins", "trophy", "build", "roles", "shop", "hotbar", "drawer" }
 local screens = {
 	{ 1920, 1080 },
 	{ 1280, 720 },
 	{ 1280, 800 },
 	{ 1024, 768 },
 	{ 844, 390 },
+	{ 780, 360 },
 	{ 667, 375 },
 	{ 568, 320 },
 	{ 390, 844 },
@@ -99,7 +101,10 @@ for _, screen in screens do
 	for _, name in names do
 		check(tag .. " has " .. name, slots[name] ~= nil)
 		if slots[name] then
-			check(tag .. " " .. name .. " inside", HudSlots.inside(slots[name], w, h))
+			local item = slots[name]
+			if item.w > 0 and item.h > 0 then
+				check(tag .. " " .. name .. " inside", HudSlots.inside(item, w, h))
+			end
 		end
 	end
 	for i = 1, #names do
@@ -134,7 +139,7 @@ for _, screen in screens do
 		check(tag .. " coins wide", coins.w >= 96)
 	end
 	local tool = slots.tool
-	if tool and w >= 1000 then
+	if tool and tool.w > 0 and w >= 1000 then
 		check(tag .. " weapon name fits", tool.w >= 190)
 	end
 	local trophy = slots.trophy
@@ -152,11 +157,24 @@ for _, screen in screens do
 	local center = { x = w * 0.33, y = h * 0.2, w = w * 0.34, h = h * 0.58 }
 	for _, name in names do
 		local item = slots[name]
-		if item then
+		if item and item.w > 0 and item.h > 0 then
 			check(tag .. " " .. name .. " leaves the center", not HudSlots.overlaps(item, center))
 		end
 	end
+	local hotbar = slots.hotbar
+	local crowded = w <= 1100 or h <= 720
+	if hotbar and hotbar.w > 0 then
+		local stick = { x = 0, y = h - 156, w = 156, h = 156 }
+		local fireW = if crowded then 274 else 160
+		local fire = { x = w - fireW, y = h - 80, w = fireW, h = 80 }
+		check(tag .. " hotbar misses the thumbstick", not HudSlots.overlaps(hotbar, stick))
+		check(tag .. " hotbar misses Atirar", not HudSlots.overlaps(hotbar, fire))
+		check(tag .. " hotbar sits on the bottom edge", hotbar.y + hotbar.h >= h - 12)
+	elseif w >= 600 then
+		check(tag .. " hotbar is present", false)
+	end
 	check(tag .. " no language button", slots.locale == nil)
+	check(tag .. " no actions drawer", slots.actions == nil)
 end
 
 if failed > 0 then
