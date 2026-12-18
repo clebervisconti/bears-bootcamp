@@ -117,10 +117,8 @@ RemoteBootstrap.get(Remotes.DefenseAction).OnServerEvent:Connect(function(player
 	RemoteActions.handle(player, action, a, b, false, c)
 end)
 
-RemoteBootstrap.get(Remotes.LocaleChanged).OnServerEvent:Connect(function(player, locale)
-	if locale == "pt" or locale == "en" then
-		player:SetAttribute("Locale", locale)
-	end
+RemoteBootstrap.get(Remotes.LocaleChanged).OnServerEvent:Connect(function(player, _locale)
+	player:SetAttribute("Locale", "pt")
 end)
 
 local api = Instance.new("BindableFunction")

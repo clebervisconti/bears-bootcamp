@@ -233,15 +233,13 @@ local function refresh()
 	local quietWave = phase == "wave" and wave == 3
 	if waveTitle then
 		waveTitle.Text = i18n.f("Wave", locale, wave)
-		waveTitle.Visible = not short
-		trophyCluster.Visible = not short
-		waveLine.Visible = short
-		if short then
-			if quietWave or phase ~= "wave" then
-				waveLine.Text = i18n.f("WaveLineQuiet", locale, wave, math.ceil(trophyHp))
-			else
-				waveLine.Text = i18n.f("WaveLine", locale, wave, math.ceil(trophyHp), clock)
-			end
+		waveTitle.Visible = false
+		trophyCluster.Visible = false
+		waveLine.Visible = true
+		if quietWave or phase ~= "wave" then
+			waveLine.Text = i18n.f("WaveLineQuiet", locale, wave, math.ceil(trophyHp))
+		else
+			waveLine.Text = i18n.f("WaveLine", locale, wave, math.ceil(trophyHp), clock)
 		end
 	end
 	if phase == "wave" then
@@ -353,8 +351,8 @@ function DefenseHud.mount()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "SchoolHud"
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.IgnoreGuiInset = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local fit = Instance.new("UIScale")
@@ -380,6 +378,7 @@ function DefenseHud.mount()
 	panel.Size = UDim2.fromScale(0.26, 0.34)
 	panel.BackgroundColor3 = HudTheme.Panel
 	panel.BackgroundTransparency = 0.2
+	panel.Visible = false
 	panel.Parent = gui
 	HudHelpers.corner(panel, 10)
 	HudHelpers.stroke(panel, HudTheme.Accent, 1)
@@ -535,6 +534,7 @@ function DefenseHud.mount()
 	actions.Size = UDim2.fromScale(0.2, 0)
 	actions.AutomaticSize = Enum.AutomaticSize.Y
 	actions.BackgroundTransparency = 1
+	actions.Visible = false
 	actions.Parent = gui
 	local actionsMin = Instance.new("UISizeConstraint")
 	actionsMin.MinSize = Vector2.new(200, 0)
@@ -556,16 +556,6 @@ function DefenseHud.mount()
 	shopBtn = button(actions, "Shop", UDim2.new())
 	shopBtn.LayoutOrder = 5
 	retryBtn.Visible = false
-
-	local localeBtn = button(gui, "Locale", UDim2.fromScale(0.99, 0.1))
-	localeBtn.Size = UDim2.fromScale(0.1, 0.06)
-	local localeMin = Instance.new("UISizeConstraint")
-	localeMin.MinSize = Vector2.new(72, 36)
-	localeMin.Parent = localeBtn
-	local function localeText()
-		localeBtn.Text = if locale == "pt" then "Português" else "English"
-	end
-	localeText()
 
 	-- Center of the match: wave, then the shared trophy bar.
 	trophyCluster = Instance.new("Frame")
@@ -890,20 +880,8 @@ function DefenseHud.mount()
 			fn()
 		end
 	end)
-	localeBtn.MouseButton1Click:Connect(function()
-		locale = LocaleController.toggle(player)
-		localeText()
-		paintSignals()
-		refresh()
-		local fn = handlers.locale
-		if fn then
-			fn()
-		end
-	end)
-
-	LocaleController.onChanged(function(nextLocale)
-		locale = nextLocale
-		localeText()
+	LocaleController.onChanged(function()
+		locale = "pt"
 		paintSignals()
 		refresh()
 	end)
@@ -931,9 +909,16 @@ function DefenseHud.mount()
 end
 
 function DefenseHud.toast(text: string, seconds: number?)
+	local screen = toastLabel.Parent
+	if screen and screen:IsA("ScreenGui") and screen:GetAttribute("HudModal") == true then
+		toastLabel.Visible = false
+		return
+	end
 	local hold = if typeof(seconds) == "number" and seconds > 0 then seconds else 2.2
 	toastLabel.Text = text
 	toastLabel.TextWrapped = true
+	toastLabel.TextScaled = false
+	toastLabel.TextSize = 15
 	toastLabel.Visible = true
 	toastLabel.AutoLocalize = false
 	task.delay(hold, function()
@@ -944,11 +929,7 @@ function DefenseHud.toast(text: string, seconds: number?)
 end
 
 function DefenseHud.locale(): string
-	local attr = player:GetAttribute("Locale")
-	if attr == "en" or attr == "pt" then
-		return attr
-	end
-	return locale
+	return "pt"
 end
 
 return DefenseHud

@@ -1,8 +1,11 @@
 --!strict
 --[[
 	Match HUD boxes in screen pixels. MatchChrome applies these.
-	Lives sit on the same row as health, to its right, and every box stays
-	inside the canvas without covering another.
+	The canvas is already inside the top-bar safe area.
+
+	During a fight the only chrome is a top-left vital cluster, a thin
+	wave pill on the top edge, and a slim button rail on the right.
+	Menus use the left drawer, which stops before the center third.
 ]]
 
 local HudSlots = {}
@@ -14,8 +17,8 @@ export type Box = {
 	h: number,
 }
 
-local GAP = 8
-local MARGIN = 12
+local GAP = 6
+local MARGIN = 8
 
 local function box(x: number, y: number, w: number, h: number): Box
 	return { x = x, y = y, w = w, h = h }
@@ -45,89 +48,152 @@ function HudSlots.place(width: number, height: number): { [string]: Box }
 	local w = math.max(1, width)
 	local h = math.max(1, height)
 	local short = h < 430
-	local narrow = w < 520
+	local rowH = if short then 30 else 34
+	local railW = if w < 480 then 76 else 92
+	local railX = w - MARGIN - railW
 
-	local trophyH = if short then 56 else 72
-	local rowH = if short then 36 else 44
-	local localeW = if narrow then 104 else 128
-	local localeH = if short then 32 else 36
-	local coinW = if narrow then 84 else 120
-	local livesW = if narrow then 96 else 116
-	local toastH = if short then 52 else 56
-	local stepH = if short then 44 else 56
-	local dockH = if short then 44 else 48
-	local toolH = if short then 40 else 44
+	local lifeW = if w < 700 then 136 else 160
+	local livesW = 96
+	local coinW = 108
+	local toolW = 210
 
-	local locale = box(w - MARGIN - localeW, 8, localeW, localeH)
-	local bandRight = math.max(MARGIN + 80, locale.x - GAP)
-	local trophyW = math.min(300, bandRight - MARGIN)
-	local trophy = box(math.floor((MARGIN + bandRight - trophyW) / 2), 8, trophyW, trophyH)
-	if HudSlots.overlaps(trophy, locale) or trophy.x + trophy.w > locale.x - GAP then
-		trophy.w = math.max(64, locale.x - GAP - MARGIN)
-		trophy.x = MARGIN
+	local life = box(MARGIN, 4, lifeW, rowH)
+	local lives = box(life.x + life.w + GAP, 4, livesW, rowH)
+	local coins = box(lives.x + lives.w + GAP, 4, coinW, rowH)
+	local pillH = 26
+
+	local function row1Right(): number
+		local right = MARGIN
+		for _, item in { life, lives, coins } do
+			if item.y < 4 + pillH and 4 < item.y + item.h then
+				right = math.max(right, item.x + item.w)
+			end
+		end
+		return right
 	end
 
-	local rowY = trophy.y + trophy.h + GAP
-	local lifeW = math.min(220, math.max(120, math.floor(w * 0.28)))
-	local coins = box(w - MARGIN - coinW, rowY, coinW, rowH)
-	local function used(lw: number, vw: number, cw: number): number
-		return MARGIN + lw + GAP + vw + GAP + cw + MARGIN
-	end
-	while used(lifeW, livesW, coinW) > w and lifeW > 110 do
-		lifeW -= 2
-	end
-	while used(lifeW, livesW, coinW) > w and livesW > 88 do
-		livesW -= 2
-	end
-	while used(lifeW, livesW, coinW) > w and coinW > 72 do
-		coinW -= 2
-	end
-	while used(lifeW, livesW, coinW) > w and lifeW > 72 do
-		lifeW -= 2
-	end
-	coins.w = coinW
-	coins.x = w - MARGIN - coinW
-	local life = box(MARGIN, rowY, lifeW, rowH)
-	local lives = box(life.x + life.w + GAP, rowY, livesW, rowH)
-	if lives.x + lives.w + GAP > coins.x then
-		local overflow = (lives.x + lives.w + GAP) - coins.x
-		life.w = math.max(64, life.w - overflow)
-		lives.x = life.x + life.w + GAP
-		if lives.x + lives.w > coins.x - GAP then
-			lives.w = math.max(64, coins.x - GAP - lives.x)
+	if railX - GAP - (row1Right() + GAP) < 120 then
+		coins.x = MARGIN
+		coins.y = 4 + rowH + 4
+		if railX - GAP - (row1Right() + GAP) < 100 then
+			lives.x = MARGIN
+			lives.y = coins.y
+			coins.x = lives.x + lives.w + GAP
+			if coins.x + coins.w > railX - GAP then
+				coins.w = math.max(96, railX - GAP - coins.x)
+			end
 		end
 	end
 
-	local toast = box(MARGIN, rowY + rowH + GAP, math.max(64, w - MARGIN * 2), toastH)
-	local step = box(MARGIN, toast.y + toast.h + GAP, math.max(64, w - MARGIN * 2), stepH)
-	local dockW = math.min(352, math.max(64, w - MARGIN * 2))
-	local dock = box(math.floor((w - dockW) / 2), step.y + step.h + GAP, dockW, dockH)
-	local toolW = math.min(240, math.max(64, math.floor(w * 0.4)))
-	local tool = box(math.floor((w - toolW) / 2), h - MARGIN - toolH, toolW, toolH)
-	if dock.y + dock.h + GAP > tool.y then
-		local block = dock.y + dock.h + GAP + toolH + MARGIN - h
-		if block > 0 then
-			local shrink = math.ceil(block / 3)
-			toast.h = math.max(36, toast.h - shrink)
-			step.y = toast.y + toast.h + GAP
-			step.h = math.max(36, step.h - shrink)
-			dock.y = step.y + step.h + GAP
-			dock.h = math.max(36, dock.h - shrink)
-			tool.y = math.max(dock.y + dock.h + GAP, h - MARGIN - toolH)
+	local row2 = 4 + rowH + 4
+	local toolH = if short then 24 else 26
+	local tool = box(MARGIN, row2, math.min(toolW, railX - GAP - MARGIN), toolH)
+	local function onRow2(item: Box): boolean
+		return item.y >= row2 - 1
+	end
+	if onRow2(lives) or onRow2(coins) then
+		local right = MARGIN
+		if onRow2(lives) then
+			right = math.max(right, lives.x + lives.w)
+		end
+		if onRow2(coins) then
+			right = math.max(right, coins.x + coins.w)
+		end
+		tool.x = right + GAP
+		tool.y = row2
+		tool.w = toolW
+		if tool.x + tool.w > railX - GAP then
+			tool.w = math.max(100, railX - GAP - tool.x)
+		end
+		if tool.w < 150 then
+			tool.x = MARGIN
+			tool.y = row2
+			tool.w = math.min(toolW, railX - GAP - MARGIN)
+			local drop = tool.y + tool.h + 4
+			local centerY = h * 0.2
+			if drop + rowH <= centerY then
+				if onRow2(lives) then
+					lives.y = drop
+				end
+				if onRow2(coins) then
+					coins.y = drop
+				end
+			else
+				if onRow2(lives) then
+					lives.y = row2
+				end
+				if onRow2(coins) then
+					coins.y = row2
+				end
+				right = MARGIN
+				if onRow2(lives) then
+					right = math.max(right, lives.x + lives.w)
+				end
+				if onRow2(coins) then
+					right = math.max(right, coins.x + coins.w)
+				end
+				tool.x = right + GAP
+				tool.y = row2
+				tool.w = math.max(100, railX - GAP - tool.x)
+			end
 		end
 	end
 
-	return {
-		life = life,
-		lives = lives,
-		coins = coins,
-		trophy = trophy,
-		locale = locale,
-		toast = toast,
-		step = step,
-		dock = dock,
-		tool = tool,
-	}
+	local freeL = row1Right() + GAP
+	local freeR = railX - GAP
+	local freeW = math.max(0, freeR - freeL)
+	local pillW = math.min(280, freeW)
+	local centered = math.floor((w - pillW) / 2)
+	local pillX = if centered >= freeL and centered + pillW <= freeR then centered else freeL
+	local trophy = box(pillX, 4, math.max(0, pillW), pillH)
+
+	local toastW = math.min(280, freeW)
+	local toast = box(freeL + math.floor((freeW - toastW) / 2), trophy.y + trophy.h + 4, toastW, 26)
+	local function hitsVitals(item: Box): boolean
+		return HudSlots.overlaps(item, life)
+			or HudSlots.overlaps(item, lives)
+			or HudSlots.overlaps(item, coins)
+			or HudSlots.overlaps(item, tool)
+			or HudSlots.overlaps(item, trophy)
+	end
+	if hitsVitals(toast) or toast.y + toast.h > h * 0.2 then
+		toast.w = 0
+		toast.h = 0
+	end
+
+	local railTop = 4
+	local railBottom = h - 88
+	local names = { "pause", "build", "actions", "roles", "shop", "week" }
+	local avail = math.max(30, railBottom - railTop)
+	local btnH = math.clamp(math.floor((avail - GAP * 5) / 6), 24, 36)
+	local slots: { [string]: Box } = {}
+	for index, name in names do
+		slots[name] = box(railX, railTop + (index - 1) * (btnH + GAP), railW, btnH)
+	end
+
+	local topBand = math.max(life.y + life.h, lives.y + lives.h, coins.y + coins.h, tool.y + tool.h, trophy.y + trophy.h)
+	if toast.h > 0 then
+		topBand = math.max(topBand, toast.y + toast.h)
+	end
+	local drawerTop = topBand + 8
+	local drawerW = math.min(260, math.floor(w * 0.32) - MARGIN)
+	local limit = math.floor(w * 0.33) - MARGIN - 6
+	if drawerW > limit then
+		drawerW = limit
+	end
+	if w >= 900 then
+		drawerW = math.min(260, limit)
+	end
+	local drawer = box(MARGIN, drawerTop, math.max(1, drawerW), math.max(60, h - 8 - drawerTop))
+
+	slots.life = life
+	slots.lives = lives
+	slots.coins = coins
+	slots.tool = tool
+	slots.trophy = trophy
+	slots.toast = toast
+	slots.drawer = drawer
+	return slots
 end
 
 return HudSlots
