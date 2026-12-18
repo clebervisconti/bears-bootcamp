@@ -427,12 +427,25 @@ function MatchChrome.mount(gui: ScreenGui)
 	end
 
 	local bar = gui:FindFirstChild("BuildBar")
-	if bar and bar:IsA("GuiObject") then
+	if bar and bar:IsA("ScrollingFrame") then
+		-- Fill the drawer. A fixed 360px frame clips the sixth piece
+		-- (six 58px rows plus padding need about 400px).
 		bar.Parent = buildBody
 		bar.AnchorPoint = Vector2.new(0, 0)
 		bar.Position = UDim2.fromOffset(0, 0)
-		bar.Size = UDim2.new(1, -8, 0, 360)
+		bar.AutomaticSize = Enum.AutomaticSize.None
+		bar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		bar.CanvasSize = UDim2.fromOffset(0, 0)
+		bar.ScrollBarThickness = 6
+		bar.ScrollingDirection = Enum.ScrollingDirection.Y
 		bar.BackgroundTransparency = 1
+		local inset = bar:FindFirstChildOfClass("UIPadding")
+		if inset then
+			inset.PaddingTop = UDim.new(0, 4)
+			inset.PaddingBottom = UDim.new(0, 16)
+			inset.PaddingLeft = UDim.new(0, 4)
+			inset.PaddingRight = UDim.new(0, 10)
+		end
 	end
 
 	local shopGui = player:WaitForChild("PlayerGui"):FindFirstChild("SchoolShop")
@@ -566,6 +579,23 @@ function MatchChrome.mount(gui: ScreenGui)
 		local drawer = slots.drawer
 		edge.Position = UDim2.fromOffset(drawer.x, drawer.y)
 		edge.Size = UDim2.fromOffset(drawer.w, drawer.h)
+		local buildBar = buildBody:FindFirstChild("BuildBar")
+		if buildBar and buildBar:IsA("ScrollingFrame") then
+			local rows = 0
+			for _, child in buildBar:GetChildren() do
+				if child:IsA("GuiButton") then
+					rows += 1
+				end
+			end
+			local contentH = 4 + 16 + rows * 58 + math.max(0, rows - 1) * 6
+			-- Stay inside BuildBody's window (title plus its own padding)
+			-- so the outer frame does not clip the last row.
+			local bodyH = math.max(48, drawer.h - 56)
+			local bodyW = math.max(40, drawer.w - 16)
+			buildBar.Position = UDim2.fromOffset(0, 0)
+			buildBar.Size = UDim2.fromOffset(bodyW, bodyH)
+			buildBar.CanvasSize = UDim2.fromOffset(0, math.max(contentH, bodyH))
+		end
 		local shop = gui:FindFirstChild("ShopDrawer")
 		if shop and shop:IsA("GuiObject") then
 			shop.AnchorPoint = Vector2.new(0, 0)

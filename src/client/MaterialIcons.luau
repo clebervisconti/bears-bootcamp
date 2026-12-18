@@ -6,7 +6,7 @@
 ]]
 
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
+local TextService = game:GetService("TextService")
 
 local MaterialIcons = {}
 
@@ -82,7 +82,9 @@ end
 
 local popupGui: ScreenGui? = nil
 
--- Big centered card: the material's picture and "+5 Madeira".
+-- Compact edge toast: the material's picture and "+5 madeira".
+-- Never a center card. Top-right, under the wave pill and left of the rail,
+-- or bottom-left when that corner would reach the center.
 function MaterialIcons.popup(id: string, text: string)
 	local player = Players.LocalPlayer
 	if popupGui then
@@ -91,43 +93,70 @@ function MaterialIcons.popup(id: string, text: string)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "ChestPopup"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 20
+	gui.DisplayOrder = 25
+	gui.IgnoreGuiInset = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	popupGui = gui
+
+	local textSize = 15
+	local measured = TextService:GetTextSize(text, textSize, Enum.Font.GothamBold, Vector2.new(168, 40))
+	local textW = math.clamp(math.ceil(measured.X) + 8, 72, 176)
+	local cardW = 8 + 32 + 8 + textW + 10
+	local cardH = 44
+
 	local card = Instance.new("Frame")
-	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	-- Low and small, out of the crosshair (QA).
-	card.Position = UDim2.fromScale(0.5, 0.7)
-	card.Size = UDim2.fromScale(0.14, 0.16)
-	local aspect = Instance.new("UIAspectRatioConstraint")
-	aspect.AspectRatio = 1.2
-	aspect.Parent = card
+	card.Name = "Toast"
 	card.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
-	card.BackgroundTransparency = 0.15
+	card.BackgroundTransparency = 0.08
+	card.BorderSizePixel = 0
+	card.Size = UDim2.fromOffset(cardW, cardH)
 	card.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.08, 0)
+	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = card
 	local icon = MaterialIcons.make(id)
-	icon.AnchorPoint = Vector2.new(0.5, 0)
-	icon.Position = UDim2.fromScale(0.5, 0.05)
-	icon.Size = UDim2.fromScale(0.9, 0.68)
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.fromOffset(6, 22)
+	icon.Size = UDim2.fromOffset(32, 32)
 	icon.Parent = card
 	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.fromScale(0.5, 0.95)
-	label.Size = UDim2.fromScale(0.9, 0.22)
 	label.BackgroundTransparency = 1
+	label.Position = UDim2.fromOffset(44, 2)
+	label.Size = UDim2.new(1, -52, 1, -4)
 	label.Font = Enum.Font.GothamBold
-	label.TextScaled = true
+	label.TextSize = textSize
+	label.TextScaled = false
+	label.TextWrapped = false
+	label.TextTruncate = Enum.TextTruncate.None
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextYAlignment = Enum.TextYAlignment.Center
 	label.TextColor3 = Color3.fromRGB(255, 230, 160)
 	label.AutoLocalize = false
 	label.Text = text
 	label.Parent = card
-	local scale = Instance.new("UIScale")
-	scale.Scale = 0.6
-	scale.Parent = card
+
+	local function place()
+		local w = gui.AbsoluteSize.X
+		local h = gui.AbsoluteSize.Y
+		if w < 50 or h < 50 then
+			return
+		end
+		local railW = if w >= 480 then 92 else 76
+		local right = w - 8 - railW - 8
+		local top = 40
+		if right - cardW >= w * 0.62 then
+			card.AnchorPoint = Vector2.new(1, 0)
+			card.Position = UDim2.fromOffset(right, top)
+		else
+			card.AnchorPoint = Vector2.new(0, 1)
+			card.Position = UDim2.fromOffset(8, h - 120)
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	gui.Parent = player:WaitForChild("PlayerGui")
-	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	place()
+	task.defer(place)
 	task.delay(2.2, function()
 		if popupGui == gui then
 			gui:Destroy()
