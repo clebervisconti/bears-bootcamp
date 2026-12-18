@@ -43,6 +43,7 @@ local counts: { [string]: TextLabel } = {}
 local watching: Player? = nil
 local waveTitle: TextLabel
 local waveLine: TextLabel
+local hudGui: ScreenGui? = nil
 local trophyFill: Frame
 local trophyText: TextLabel
 local trophyCluster: Frame
@@ -235,7 +236,8 @@ local function refresh()
 		waveTitle.Text = i18n.f("Wave", locale, wave)
 		waveTitle.Visible = false
 		trophyCluster.Visible = false
-		waveLine.Visible = true
+		local modal = hudGui ~= nil and hudGui:GetAttribute("HudModal") == true
+		waveLine.Visible = not modal and phase ~= "lost" and phase ~= "clear"
 		if quietWave or phase ~= "wave" then
 			waveLine.Text = i18n.f("WaveLineQuiet", locale, wave, math.ceil(trophyHp))
 		else
@@ -355,6 +357,7 @@ function DefenseHud.mount()
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
+	hudGui = gui
 	local fit = Instance.new("UIScale")
 	fit.Name = "Fit"
 	fit.Parent = gui

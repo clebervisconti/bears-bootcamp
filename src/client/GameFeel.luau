@@ -26,7 +26,6 @@ local mix = Instance.new("SoundGroup")
 mix.Name = "BootcampMix"
 mix.Volume = 1
 mix.Parent = SoundService
-local volumeStep = 1
 
 local function cue(id: string, volume: number, speed: number?)
 	local sound = Instance.new("Sound")
@@ -307,16 +306,13 @@ function GameFeel.mount(gui: ScreenGui)
 	soundCorner.CornerRadius = UDim.new(0, 8)
 	soundCorner.Parent = soundBtn
 	soundBtn.Activated:Connect(function()
-		volumeStep = (volumeStep % 3) + 1
-		if volumeStep == 1 then
-			mix.Volume = 1
-			soundBtn.Text = i18n.t("SoundOn", DefenseHud.locale())
-		elseif volumeStep == 2 then
-			mix.Volume = 0.4
-			soundBtn.Text = i18n.t("SoundHalf", DefenseHud.locale())
-		else
+		local on = mix.Volume > 0
+		if on then
 			mix.Volume = 0
 			soundBtn.Text = i18n.t("SoundOff", DefenseHud.locale())
+		else
+			mix.Volume = 1
+			soundBtn.Text = i18n.t("SoundOn", DefenseHud.locale())
 		end
 	end)
 
