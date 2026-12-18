@@ -1,23 +1,23 @@
 --!strict
 --[[
 	Brazilian Portuguese match HUD.
-	Health, lives, money, the wave and the tool stay on the edges.
-	Help and building stay closed until their edge buttons open them.
-	A game over, a victory, or pause leaves only that card on screen.
+
+	A fight shows only the vitals, a thin wave pill, and a slim right rail.
+	Construção, Funções, Ações, Loja and Semana each open one left-edge
+	drawer and close the others. Game over, victory and pause are the
+	only center cards, and they hide every drawer.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local HudSlots = require(Shared:WaitForChild("Defense"):WaitForChild("HudSlots"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local BuildClient = require(script.Parent.BuildClient)
-local DefenseHud = require(script.Parent.DefenseHud)
 local MenuGate = require(script.Parent.MenuGate)
+local ShopClient = require(script.Parent.ShopClient)
 local HudHelpers = require(script.Parent.Hud.HudHelpers)
 local HudTheme = require(script.Parent.Hud.HudTheme)
 
@@ -40,6 +40,7 @@ function MatchChrome.togglePause()
 	MenuGate.set(paused)
 	if paused then
 		BuildClient.close()
+		ShopClient.close()
 	end
 	paint()
 end
@@ -57,6 +58,13 @@ local function pad(parent: Instance, px: number)
 	p.Parent = parent
 end
 
+local function dropConstraint(inst: Instance)
+	local cap = inst:FindFirstChildOfClass("UISizeConstraint")
+	if cap then
+		cap:Destroy()
+	end
+end
+
 local function fitButton(btn: GuiObject, order: number)
 	btn.LayoutOrder = order
 	btn.AnchorPoint = Vector2.new(0, 0)
@@ -65,14 +73,14 @@ local function fitButton(btn: GuiObject, order: number)
 	btn.AutomaticSize = Enum.AutomaticSize.None
 	if btn:IsA("TextButton") or btn:IsA("TextLabel") then
 		btn.TextScaled = false
-		btn.TextSize = 16
-		btn.TextWrapped = false
-		btn.TextTruncate = Enum.TextTruncate.AtEnd
+		btn.TextSize = 15
+		btn.TextWrapped = true
+		btn.TextTruncate = Enum.TextTruncate.None
 	end
-	pad(btn, 10)
+	pad(btn, 8)
 end
 
-local function drawer(parent: Instance, name: string): ScrollingFrame
+local function body(parent: Instance, name: string): ScrollingFrame
 	local frame = Instance.new("ScrollingFrame")
 	frame.Name = name
 	frame.Visible = false
@@ -83,44 +91,38 @@ local function drawer(parent: Instance, name: string): ScrollingFrame
 	frame.CanvasSize = UDim2.fromOffset(0, 0)
 	frame.ScrollingDirection = Enum.ScrollingDirection.Y
 	frame.Active = true
-	frame.Size = UDim2.new(1, 0, 0, 180)
+	frame.Position = UDim2.fromOffset(0, 40)
+	frame.Size = UDim2.new(1, 0, 1, -40)
 	frame.Parent = parent
 	local inset = Instance.new("UIPadding")
 	inset.PaddingTop = UDim.new(0, 4)
-	inset.PaddingBottom = UDim.new(0, 4)
-	inset.PaddingLeft = UDim.new(0, 4)
-	inset.PaddingRight = UDim.new(0, 4)
+	inset.PaddingBottom = UDim.new(0, 8)
+	inset.PaddingLeft = UDim.new(0, 8)
+	inset.PaddingRight = UDim.new(0, 8)
 	inset.Parent = frame
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
 	return frame
 end
 
-local HIDE_WHEN_MODAL = {
-	"LifeBar",
-	"Lives",
-	"Coins",
-	"Match",
-	"Toast",
-	"Fallen",
-	"KingLine",
-	"ToolNow",
-	"HelpButton",
-	"HelpPanel",
-	"BuildBar",
-	"BuildToggle",
-	"PauseButton",
-	"FireButton",
-	"RotateButton",
-	"MoveStick",
-	"Status",
-	"Tutorial",
-	"WaveLine",
-	"Actions",
-	"NightChoices",
-	"TeleportBar",
+local SHOW_WHILE_PLAYING = {
+	LifeBar = true,
+	Lives = true,
+	Coins = true,
+	ToolNow = true,
+	WaveLine = true,
+	PauseButton = true,
+	RailBuild = true,
+	RailActions = true,
+	RailRoles = true,
+	RailShop = true,
+	RailWeek = true,
+	FireButton = true,
+	RotateButton = true,
+	MoveStick = true,
+	TrophyPulse = true,
 }
 
 function MatchChrome.mount(gui: ScreenGui)
@@ -129,126 +131,103 @@ function MatchChrome.mount(gui: ScreenGui)
 	if fit then
 		fit:Destroy()
 	end
-
 	local localeBtn = gui:FindFirstChild("Locale")
 	if localeBtn then
 		localeBtn:Destroy()
 	end
 
-	local status = gui:FindFirstChild("Status")
-	if status and status:IsA("GuiObject") then
-		status.Visible = false
-	end
-	local tutorial = gui:FindFirstChild("Tutorial")
-	if tutorial and tutorial:IsA("GuiObject") then
-		tutorial.Visible = false
-	end
-
-	local helpPanel = Instance.new("Frame")
-	helpPanel.Name = "HelpPanel"
-	helpPanel.Visible = false
-	helpPanel.BackgroundColor3 = HudTheme.Panel
-	helpPanel.BackgroundTransparency = 0.08
-	helpPanel.BorderSizePixel = 0
-	helpPanel.AutomaticSize = Enum.AutomaticSize.Y
-	helpPanel.Active = true
-	helpPanel.ZIndex = 8
-	helpPanel.Parent = gui
-	HudHelpers.corner(helpPanel, 10)
-	local helpPad = Instance.new("UIPadding")
-	helpPad.PaddingTop = UDim.new(0, 8)
-	helpPad.PaddingBottom = UDim.new(0, 8)
-	helpPad.PaddingLeft = UDim.new(0, 8)
-	helpPad.PaddingRight = UDim.new(0, 8)
-	helpPad.Parent = helpPanel
-	local helpLayout = Instance.new("UIListLayout")
-	helpLayout.Padding = UDim.new(0, 8)
-	helpLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	helpLayout.Parent = helpPanel
-
-	local weekPanel = drawer(helpPanel, "WeekPanel")
-	local rolePanel = drawer(helpPanel, "RolePanel")
-	local verbPanel = drawer(helpPanel, "VerbPanel")
-	weekPanel.LayoutOrder = 4
-	rolePanel.LayoutOrder = 5
-	verbPanel.LayoutOrder = 6
 	local openName: string? = nil
-	local helpOpen = false
+	local seenPhase = ""
 
-	local function show(name: string?)
-		openName = if openName == name then nil else name
-		weekPanel.Visible = helpOpen and openName == "WeekPanel"
-		rolePanel.Visible = helpOpen and openName == "RolePanel"
-		verbPanel.Visible = helpOpen and openName == "VerbPanel"
+	local edge = Instance.new("Frame")
+	edge.Name = "EdgeDrawer"
+	edge.Visible = false
+	edge.BackgroundColor3 = HudTheme.Panel
+	edge.BackgroundTransparency = 0.06
+	edge.BorderSizePixel = 0
+	edge.Active = true
+	edge.ZIndex = 8
+	edge.Parent = gui
+	HudHelpers.corner(edge, 10)
+
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.fromOffset(12, 4)
+	title.Size = UDim2.new(1, -52, 0, 32)
+	title.Font = HudTheme.FontTitle
+	title.TextSize = 18
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = HudTheme.Text
+	title.Text = "Construção"
+	title.AutoLocalize = false
+	title.ZIndex = 9
+	title.Parent = edge
+
+	local closeBtn = Instance.new("TextButton")
+	closeBtn.Name = "Close"
+	closeBtn.AnchorPoint = Vector2.new(1, 0)
+	closeBtn.Position = UDim2.new(1, -6, 0, 4)
+	closeBtn.Size = UDim2.fromOffset(32, 32)
+	closeBtn.BackgroundColor3 = HudTheme.Accent
+	closeBtn.TextColor3 = HudTheme.Text
+	closeBtn.Font = HudTheme.FontTitle
+	closeBtn.TextSize = 18
+	closeBtn.Text = "X"
+	closeBtn.AutoLocalize = false
+	closeBtn.ZIndex = 9
+	closeBtn.Parent = edge
+	HudHelpers.corner(closeBtn, 8)
+
+	local buildBody = body(edge, "BuildBody")
+	local roleBody = body(edge, "RoleBody")
+	local verbBody = body(edge, "VerbBody")
+	local weekBody = body(edge, "WeekBody")
+
+	local function shutDrawer()
+		openName = nil
+		edge.Visible = false
+		buildBody.Visible = false
+		roleBody.Visible = false
+		verbBody.Visible = false
+		weekBody.Visible = false
+		if BuildClient.isBuilding() then
+			BuildClient.close()
+		end
+		if ShopClient.isOpen() then
+			ShopClient.close()
+		end
 	end
 
-	local step = Instance.new("TextLabel")
-	step.Name = "NextStep"
-	step.LayoutOrder = 1
-	step.BackgroundTransparency = 1
-	step.Size = UDim2.new(1, 0, 0, 0)
-	step.AutomaticSize = Enum.AutomaticSize.Y
-	step.TextColor3 = HudTheme.Text
-	step.Font = HudTheme.FontTitle
-	step.TextSize = 15
-	step.TextScaled = false
-	step.TextWrapped = true
-	step.TextXAlignment = Enum.TextXAlignment.Left
-	step.TextYAlignment = Enum.TextYAlignment.Center
-	step.AutoLocalize = false
-	step.Parent = helpPanel
+	closeBtn.Activated:Connect(function()
+		shutDrawer()
+		paint()
+	end)
 
-	local tip = Instance.new("TextLabel")
-	tip.Name = "HelpTip"
-	tip.LayoutOrder = 2
-	tip.BackgroundTransparency = 1
-	tip.Size = UDim2.new(1, 0, 0, 0)
-	tip.AutomaticSize = Enum.AutomaticSize.Y
-	tip.TextColor3 = HudTheme.Text
-	tip.Font = HudTheme.FontBody
-	tip.TextSize = 14
-	tip.TextWrapped = true
-	tip.TextXAlignment = Enum.TextXAlignment.Left
-	tip.AutoLocalize = false
-	tip.Parent = helpPanel
-
-	local dock = Instance.new("Frame")
-	dock.Name = "CalmDock"
-	dock.LayoutOrder = 3
-	dock.BackgroundTransparency = 1
-	dock.Size = UDim2.new(1, 0, 0, 0)
-	dock.AutomaticSize = Enum.AutomaticSize.Y
-	dock.Parent = helpPanel
-	local dockLayout = Instance.new("UIListLayout")
-	dockLayout.FillDirection = Enum.FillDirection.Vertical
-	dockLayout.Padding = UDim.new(0, 8)
-	dockLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	dockLayout.Parent = dock
-
-	local function dockButton(name: string, key: string, panelName: string): TextButton
+	local function railButton(name: string, label: string): TextButton
 		local btn = Instance.new("TextButton")
 		btn.Name = name
-		btn.Size = UDim2.new(1, 0, 0, 44)
 		btn.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
-		btn.TextColor3 = HudTheme.Text
+		btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 		btn.Font = HudTheme.FontTitle
-		btn.TextSize = 16
+		btn.TextSize = 12
 		btn.TextScaled = false
-		btn.TextTruncate = Enum.TextTruncate.AtEnd
+		btn.TextWrapped = false
+		btn.TextTruncate = Enum.TextTruncate.None
 		btn.AutoLocalize = false
-		btn.Parent = dock
+		btn.Text = label
+		btn.ZIndex = 6
+		btn.Parent = gui
 		HudHelpers.corner(btn, 8)
-		pad(btn, 8)
-		btn.Activated:Connect(function()
-			show(panelName)
-		end)
-		btn:SetAttribute("Key", key)
 		return btn
 	end
 
-	local weekBtn = dockButton("WeekDockButton", "Week", "WeekPanel")
-	local roleBtn = dockButton("RoleDockButton", "RolesButton", "RolePanel")
-	local verbBtn = dockButton("VerbDockButton", "ActionsButton", "VerbPanel")
+	local pauseBtn = railButton("PauseButton", "Pausa")
+	local railBuild = railButton("RailBuild", "Construir")
+	local railActions = railButton("RailActions", "Ações")
+	local railRoles = railButton("RailRoles", "Funções")
+	local railShop = railButton("RailShop", "Loja")
+	local railWeek = railButton("RailWeek", "Semana")
 
 	local tool = Instance.new("TextLabel")
 	tool.Name = "ToolNow"
@@ -256,84 +235,17 @@ function MatchChrome.mount(gui: ScreenGui)
 	tool.BackgroundTransparency = 0.12
 	tool.TextColor3 = HudTheme.Text
 	tool.Font = HudTheme.FontTitle
-	tool.TextSize = 16
+	tool.TextSize = 15
 	tool.TextScaled = false
-	tool.TextTruncate = Enum.TextTruncate.AtEnd
-	tool.TextXAlignment = Enum.TextXAlignment.Center
+	tool.TextWrapped = false
+	tool.TextTruncate = Enum.TextTruncate.None
+	tool.TextXAlignment = Enum.TextXAlignment.Left
 	tool.AutoLocalize = false
 	tool.ZIndex = 5
 	tool.ClipsDescendants = true
 	tool.Parent = gui
 	HudHelpers.corner(tool, 8)
 	pad(tool, 8)
-
-	local helpBtn = Instance.new("TextButton")
-	helpBtn.Name = "HelpButton"
-	helpBtn.BackgroundColor3 = HudTheme.Panel
-	helpBtn.TextColor3 = HudTheme.Text
-	helpBtn.Font = HudTheme.FontTitle
-	helpBtn.TextSize = 16
-	helpBtn.TextScaled = false
-	helpBtn.AutoLocalize = false
-	helpBtn.Text = "?"
-	helpBtn.ZIndex = 6
-	helpBtn.Parent = gui
-	HudHelpers.corner(helpBtn, 8)
-	pad(helpBtn, 6)
-	helpBtn.Activated:Connect(function()
-		local stateNow = ReplicatedStorage:FindFirstChild(Names.State)
-		local phaseNow = if stateNow then stateNow:GetAttribute("Phase") else nil
-		if phaseNow == "wave" then
-			helpOpen = false
-			helpPanel.Visible = false
-			openName = nil
-			show(nil)
-			BuildClient.close()
-			return
-		end
-		helpOpen = not helpOpen
-		helpPanel.Visible = helpOpen
-		if not helpOpen then
-			openName = nil
-			show(nil)
-		end
-	end)
-
-	local buildToggle = Instance.new("TextButton")
-	buildToggle.Name = "BuildToggle"
-	buildToggle.BackgroundColor3 = HudTheme.Panel
-	buildToggle.TextColor3 = HudTheme.Text
-	buildToggle.Font = HudTheme.FontTitle
-	buildToggle.TextSize = 16
-	buildToggle.TextScaled = false
-	buildToggle.TextTruncate = Enum.TextTruncate.AtEnd
-	buildToggle.AutoLocalize = false
-	buildToggle.Text = "Construir"
-	buildToggle.Visible = false
-	buildToggle.ZIndex = 6
-	buildToggle.Parent = gui
-	HudHelpers.corner(buildToggle, 8)
-	pad(buildToggle, 8)
-	buildToggle.Activated:Connect(function()
-		DefenseHud.press("build")
-	end)
-
-	local pauseBtn = Instance.new("TextButton")
-	pauseBtn.Name = "PauseButton"
-	pauseBtn.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
-	pauseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	pauseBtn.Font = Enum.Font.GothamBold
-	pauseBtn.TextSize = 16
-	pauseBtn.TextScaled = false
-	pauseBtn.AutoLocalize = false
-	pauseBtn.Text = "Pausa"
-	pauseBtn.ZIndex = 7
-	pauseBtn.Parent = gui
-	HudHelpers.corner(pauseBtn, 8)
-	pad(pauseBtn, 8)
-	pauseBtn.Activated:Connect(function()
-		MatchChrome.togglePause()
-	end)
 
 	local pauseCard = Instance.new("Frame")
 	pauseCard.Name = "PauseCard"
@@ -376,6 +288,47 @@ function MatchChrome.mount(gui: ScreenGui)
 		end
 	end)
 
+	pauseBtn.Activated:Connect(function()
+		MatchChrome.togglePause()
+	end)
+
+	local function showDrawer(name: string)
+		if name == openName then
+			shutDrawer()
+			paint()
+			return
+		end
+		if name ~= "build" and BuildClient.isBuilding() then
+			BuildClient.close()
+		end
+		if name ~= "shop" and ShopClient.isOpen() then
+			ShopClient.close()
+		end
+		openName = name
+		if name == "build" and not BuildClient.isBuilding() then
+			BuildClient.toggle()
+		elseif name == "shop" then
+			ShopClient.open()
+		end
+		paint()
+	end
+
+	railBuild.Activated:Connect(function()
+		showDrawer("build")
+	end)
+	railActions.Activated:Connect(function()
+		showDrawer("verbs")
+	end)
+	railRoles.Activated:Connect(function()
+		showDrawer("roles")
+	end)
+	railShop.Activated:Connect(function()
+		showDrawer("shop")
+	end)
+	railWeek.Activated:Connect(function()
+		showDrawer("week")
+	end)
+
 	local function adopt(inst: Instance?, order: number, host: Instance)
 		if not inst or not inst:IsA("GuiObject") then
 			return
@@ -385,8 +338,9 @@ function MatchChrome.mount(gui: ScreenGui)
 	end
 
 	local week = gui:FindFirstChild("WeekDock")
-	if week then
-		week.Parent = weekPanel
+	if week and week:IsA("GuiObject") then
+		week.Parent = weekBody
+		week.Visible = true
 		week.Position = UDim2.fromOffset(0, 0)
 		week.Size = UDim2.new(1, -8, 0, 0)
 		week.AutomaticSize = Enum.AutomaticSize.Y
@@ -397,17 +351,19 @@ function MatchChrome.mount(gui: ScreenGui)
 		local order = 1
 		for _, child in nights:GetChildren() do
 			if child:IsA("GuiButton") then
-				adopt(child, order, rolePanel)
+				adopt(child, order, roleBody)
 				order += 1
 			end
 		end
-		nights.Visible = false
+		if nights:IsA("GuiObject") then
+			nights.Visible = false
+		end
 	end
 	local hint = gui:FindFirstChild("FriendJoin")
 	if hint and hint:IsA("TextLabel") then
-		hint.Parent = rolePanel
+		hint.Parent = roleBody
 		hint.LayoutOrder = 20
-		hint.Size = UDim2.new(1, -8, 0, 72)
+		hint.Size = UDim2.new(1, -8, 0, 64)
 		hint.AutomaticSize = Enum.AutomaticSize.None
 		hint.Position = UDim2.fromOffset(0, 0)
 		hint.AnchorPoint = Vector2.new(0, 0)
@@ -421,14 +377,14 @@ function MatchChrome.mount(gui: ScreenGui)
 	local actions = gui:FindFirstChild("Actions")
 	if actions and actions:IsA("GuiObject") then
 		for index, name in verbs do
-			adopt(actions:FindFirstChild(name), index, verbPanel)
+			adopt(actions:FindFirstChild(name), index, verbBody)
 		end
 		actions.Visible = false
 	end
-	adopt(gui:FindFirstChild("HoldSkip"), 5, verbPanel)
+	adopt(gui:FindFirstChild("HoldSkip"), 5, verbBody)
 	local signals = gui:FindFirstChild("Signals")
 	if signals and signals:IsA("GuiObject") then
-		signals.Parent = verbPanel
+		signals.Parent = verbBody
 		signals.LayoutOrder = 6
 		signals.Size = UDim2.new(1, -8, 0, 48)
 		signals.Position = UDim2.fromOffset(0, 0)
@@ -436,7 +392,7 @@ function MatchChrome.mount(gui: ScreenGui)
 	end
 	local hands = gui:FindFirstChild("Hands")
 	if hands and hands:IsA("GuiObject") then
-		hands.Parent = verbPanel
+		hands.Parent = verbBody
 		hands.LayoutOrder = 7
 		hands.Size = UDim2.new(1, -8, 0, 156)
 		hands.Position = UDim2.fromOffset(0, 0)
@@ -449,24 +405,44 @@ function MatchChrome.mount(gui: ScreenGui)
 			if child:IsA("TextButton") then
 				child.Size = UDim2.new(1, 0, 0, 48)
 				child.TextScaled = false
-				child.TextSize = 16
-				child.TextTruncate = Enum.TextTruncate.AtEnd
+				child.TextSize = 15
+				child.TextWrapped = true
 				pad(child, 8)
 			end
 		end
 	end
-	adopt(gui:FindFirstChild("Sound"), 8, verbPanel)
+	adopt(gui:FindFirstChild("Sound"), 8, verbBody)
 	local teleport = gui:FindFirstChild("TeleportBar")
 	if teleport then
 		local order = 30
 		for _, child in teleport:GetChildren() do
 			if child:IsA("GuiButton") then
-				adopt(child, order, verbPanel)
+				adopt(child, order, verbBody)
 				order += 1
 			end
 		end
-		teleport.Visible = false
+		if teleport:IsA("GuiObject") then
+			teleport.Visible = false
+		end
 	end
+
+	local bar = gui:FindFirstChild("BuildBar")
+	if bar and bar:IsA("GuiObject") then
+		bar.Parent = buildBody
+		bar.AnchorPoint = Vector2.new(0, 0)
+		bar.Position = UDim2.fromOffset(0, 0)
+		bar.Size = UDim2.new(1, -8, 0, 360)
+		bar.BackgroundTransparency = 1
+	end
+
+	local shopGui = player:WaitForChild("PlayerGui"):FindFirstChild("SchoolShop")
+	local shopPanel = if shopGui then shopGui:FindFirstChild("Panel") else nil
+	if shopPanel and shopPanel:IsA("GuiObject") then
+		shopPanel.Name = "ShopDrawer"
+		shopPanel.Parent = gui
+		shopPanel.ZIndex = 8
+	end
+
 	local retry = gui:FindFirstChild("Retry", true)
 	if retry and retry:IsA("TextButton") then
 		retry.Parent = gui
@@ -503,76 +479,100 @@ function MatchChrome.mount(gui: ScreenGui)
 		local slots = HudSlots.place(w, h)
 		local function apply(slotName: string, inst: Instance?)
 			local slot = slots[slotName]
-			if not slot or not inst or not inst:IsA("GuiObject") then
+			if not slot or slot.w <= 0 or slot.h <= 0 or not inst or not inst:IsA("GuiObject") then
 				return
 			end
 			inst.AnchorPoint = Vector2.new(0, 0)
 			inst.Position = UDim2.fromOffset(slot.x, slot.y)
 			inst.Size = UDim2.fromOffset(slot.w, slot.h)
 		end
+		for _, name in { "LifeBar", "Lives", "Coins", "WaveLine" } do
+			local inst = gui:FindFirstChild(name)
+			if inst then
+				dropConstraint(inst)
+			end
+		end
 		apply("life", gui:FindFirstChild("LifeBar"))
 		apply("lives", gui:FindFirstChild("Lives"))
 		apply("coins", gui:FindFirstChild("Coins"))
-		apply("trophy", gui:FindFirstChild("Match"))
-		apply("pause", pauseBtn)
-		apply("help", helpBtn)
-		apply("build", buildToggle)
+		apply("trophy", gui:FindFirstChild("WaveLine"))
 		apply("tool", gui:FindFirstChild("ToolNow"))
+		apply("toast", gui:FindFirstChild("Toast"))
+		apply("pause", pauseBtn)
+		apply("build", railBuild)
+		apply("actions", railActions)
+		apply("roles", railRoles)
+		apply("shop", railShop)
+		apply("week", railWeek)
 		local toast = gui:FindFirstChild("Toast")
-		apply("toast", toast)
 		if toast and toast:IsA("TextLabel") then
 			toast.TextScaled = false
-			toast.TextWrapped = true
+			toast.TextWrapped = false
 			toast.TextSize = 15
-			toast.TextTruncate = Enum.TextTruncate.AtEnd
+			toast.TextTruncate = Enum.TextTruncate.None
 			toast.ZIndex = 12
 		end
 		for _, name in { "Fallen", "KingLine" } do
 			local banner = gui:FindFirstChild(name)
 			if banner and banner:IsA("GuiObject") then
-				apply("toast", banner)
-				banner.TextScaled = false
-				banner.TextSize = 15
-				banner.TextWrapped = true
+				if slots.toast.h > 0 then
+					apply("toast", banner)
+				else
+					apply("trophy", banner)
+				end
+				if banner:IsA("TextLabel") then
+					banner.TextScaled = false
+					banner.TextSize = 15
+					banner.TextWrapped = false
+				end
 				banner.ZIndex = 12
 			end
+		end
+		local waveLine = gui:FindFirstChild("WaveLine")
+		if waveLine and waveLine:IsA("TextLabel") then
+			waveLine.TextScaled = false
+			waveLine.TextSize = 14
+			waveLine.TextWrapped = false
+			waveLine.TextTruncate = Enum.TextTruncate.None
+			waveLine.BackgroundTransparency = 0.15
+			waveLine.ZIndex = 6
 		end
 		local coins = gui:FindFirstChild("Coins")
 		if coins and coins:IsA("TextLabel") then
 			coins.TextScaled = false
-			coins.TextSize = if w < 520 then 15 else 18
-			coins.TextXAlignment = Enum.TextXAlignment.Right
-			coins.TextTruncate = Enum.TextTruncate.AtEnd
+			coins.TextSize = 16
+			coins.TextXAlignment = Enum.TextXAlignment.Center
+			coins.TextTruncate = Enum.TextTruncate.None
 			coins.ClipsDescendants = true
-			pad(coins, 8)
+			pad(coins, 6)
 		end
 		local life = gui:FindFirstChild("LifeBar")
 		if life then
 			local lifeText = life:FindFirstChildWhichIsA("TextLabel")
 			if lifeText then
-				lifeText.TextScaled = true
-				pad(lifeText, 6)
+				lifeText.TextScaled = false
+				lifeText.TextSize = 15
+				lifeText.TextWrapped = false
+				pad(lifeText, 4)
 			end
 		end
 		local lives = gui:FindFirstChild("Lives")
 		if lives and lives:IsA("TextLabel") then
-			lives.TextScaled = true
-			lives.TextTruncate = Enum.TextTruncate.AtEnd
-			pad(lives, 6)
+			lives.TextScaled = false
+			lives.TextSize = 15
+			lives.TextTruncate = Enum.TextTruncate.None
+			pad(lives, 4)
 		end
-		local panelW = math.min(280, math.floor(w * 0.42))
-		helpPanel.Position = UDim2.fromOffset(slots.help.x, slots.help.y + slots.help.h + 8)
-		helpPanel.Size = UDim2.fromOffset(panelW, 0)
-		local bar = gui:FindFirstChild("BuildBar")
-		if bar and bar:IsA("GuiObject") then
-			local railW = math.min(176, math.max(120, math.floor(w * 0.32)))
-			local top = slots.build.y + slots.build.h + 8
-			local bottom = math.max(top + 48, slots.tool.y - 8)
-			bar.AnchorPoint = Vector2.new(0, 0)
-			bar.Position = UDim2.fromOffset(w - 12 - railW, top)
-			bar.Size = UDim2.fromOffset(railW, bottom - top)
+		local drawer = slots.drawer
+		edge.Position = UDim2.fromOffset(drawer.x, drawer.y)
+		edge.Size = UDim2.fromOffset(drawer.w, drawer.h)
+		local shop = gui:FindFirstChild("ShopDrawer")
+		if shop and shop:IsA("GuiObject") then
+			shop.AnchorPoint = Vector2.new(0, 0)
+			shop.Position = UDim2.fromOffset(drawer.x, drawer.y)
+			shop.Size = UDim2.fromOffset(math.min(260, drawer.w), drawer.h)
 		end
-		local cardW = math.min(360, w - 24)
+		local cardW = math.min(360, w - 48)
 		local summary = gui:FindFirstChild("Summary")
 		if summary and summary:IsA("GuiObject") then
 			summary.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -586,18 +586,27 @@ function MatchChrome.mount(gui: ScreenGui)
 			retry.AnchorPoint = Vector2.new(0.5, 0)
 			retry.Position = UDim2.new(0.5, 0, 0.42, 72)
 		end
+		local fire = gui:FindFirstChild("FireButton")
+		if fire and fire:IsA("GuiObject") then
+			fire.AnchorPoint = Vector2.new(1, 1)
+			fire.Position = UDim2.new(1, -12, 1, -12)
+			fire.Size = UDim2.fromOffset(112, 44)
+		end
+		local match = gui:FindFirstChild("Match")
+		if match and match:IsA("GuiObject") then
+			match.Visible = false
+		end
 	end
 
 	local function applyPaint()
 		local locale = "pt"
-		weekBtn.Text = i18n.t("Week", locale)
-		roleBtn.Text = i18n.t("RolesButton", locale)
-		verbBtn.Text = i18n.t("ActionsButton", locale)
-		helpBtn.Text = "?"
 		pauseBtn.Text = i18n.t("Pause", locale)
+		railBuild.Text = i18n.t("Build", locale)
+		railActions.Text = i18n.t("ActionsButton", locale)
+		railRoles.Text = i18n.t("RolesButton", locale)
+		railShop.Text = i18n.t("Shop", locale)
+		railWeek.Text = i18n.t("Week", locale)
 		continueBtn.Text = i18n.t("Continue", locale)
-		tip.Text = i18n.t("TipCard", locale)
-		local state = ReplicatedStorage:FindFirstChild(Names.State)
 		local phase = phaseOf()
 		if phase == "lost" or phase == "clear" then
 			if paused then
@@ -605,47 +614,35 @@ function MatchChrome.mount(gui: ScreenGui)
 				MenuGate.set(false)
 			end
 		end
-		local clock = if state then state:GetAttribute("Clock") else 0
-		local left = if state then state:GetAttribute("Left") else 0
-		local lesson = if state then state:GetAttribute("LessonUntil") else 0
-		if typeof(clock) ~= "number" then
-			clock = 0
-		end
-		if typeof(left) ~= "number" then
-			left = 0
-		end
-		local teaching = typeof(lesson) == "number" and lesson > Workspace:GetServerTimeNow()
-		local banner = if state then state:GetAttribute("Banner") else ""
-		local text: string
-		if phase == "lost" then
-			text = if banner == "TrophyLost"
-				then i18n.t("TrophyLost", locale)
-				else i18n.t("BearFellNext", locale)
-		elseif phase == "clear" then
-			text = i18n.t("SafeDetail", locale)
-		elseif teaching or (phase == "wave" and left <= 0) then
-			text = if teaching then i18n.t("NextShoot", locale) else i18n.t("NextFinish", locale)
-		elseif phase == "wave" then
-			text = if left == 1
-				then i18n.t("NextZombieOne", locale)
-				else i18n.f("NextZombies", locale, left)
-		else
-			local coins = tonumber(player:GetAttribute("Coins")) or 0
-			local wood = tonumber(player:GetAttribute("Wood")) or 0
-			local built = player:GetAttribute("BuiltOnce") == true
-			if wood >= 3 and not built then
-				text = i18n.t("NextPlace", locale)
-			elseif coins >= Balance.Ammo.PistolAmmo.price then
-				text = i18n.t("NextBuy", locale)
-			else
-				text = i18n.f("NextWait", locale, clock)
+		if phase == "wave" and seenPhase ~= "wave" then
+			seenPhase = phase
+			openName = nil
+			if BuildClient.isBuilding() then
+				BuildClient.close()
+			end
+			if ShopClient.isOpen() then
+				ShopClient.close()
 			end
 		end
-		step.Text = text
+		seenPhase = phase
+
+		local mode = modalKind()
+		if mode ~= nil then
+			openName = nil
+			if BuildClient.isBuilding() then
+				BuildClient.close()
+			end
+			if ShopClient.isOpen() then
+				ShopClient.close()
+			end
+		end
+		gui:SetAttribute("HudModal", mode ~= nil)
+		local playing = mode == nil
+
 		local equipped = player.Character and player.Character:FindFirstChildOfClass("Tool")
 		local id = equipped and equipped:GetAttribute("WeaponId")
-		local toolName = if typeof(id) == "string" then i18n.t(id, locale) else i18n.t("Knife", locale)
-		if typeof(id) ~= "string" and equipped and equipped.Name ~= "" then
+		local toolName = if typeof(id) == "string" then i18n.t(id, locale) else ""
+		if toolName == "" and equipped and equipped.Name ~= "" then
 			toolName = equipped.Name
 		end
 		if id == "Pistol" then
@@ -653,53 +650,51 @@ function MatchChrome.mount(gui: ScreenGui)
 			local reserve = tonumber(player:GetAttribute("PistolAmmo")) or 0
 			toolName = string.format("%s  %d / %d", toolName, mag, reserve)
 		end
-		local tool = gui:FindFirstChild("ToolNow")
-		if tool and tool:IsA("TextLabel") then
-			tool.Text = toolName
-			tool.TextTruncate = Enum.TextTruncate.AtEnd
-			tool.TextScaled = false
-			tool.TextSize = 16
-		end
-		local friendHint = gui:FindFirstChild("FriendJoin", true)
-		if friendHint and friendHint:IsA("GuiObject") then
-			friendHint.Visible = #Players:GetPlayers() > 1
+		local toolLabel = gui:FindFirstChild("ToolNow")
+		if toolLabel and toolLabel:IsA("TextLabel") then
+			toolLabel.Text = toolName
+			toolLabel.Visible = playing and toolName ~= ""
 		end
 
-		local mode = modalKind()
-		local fighting = phase == "wave"
-		gui:SetAttribute("HudModal", mode ~= nil)
-		local playing = mode == nil
-		-- Funções, Ações and Construção shut the moment a wave is fighting.
-		if fighting or not playing then
-			helpOpen = false
-			openName = nil
-			show(nil)
-			BuildClient.close()
+		local drawerTitle = "Construção"
+		if openName == "roles" then
+			drawerTitle = "Funções"
+		elseif openName == "verbs" then
+			drawerTitle = "Ações"
+		elseif openName == "week" then
+			drawerTitle = "Semana"
 		end
-		helpPanel.Visible = playing and helpOpen and not fighting
-		helpBtn.Visible = playing
-		buildToggle.Visible = false
-		pauseBtn.Visible = playing
-		for _, name in HIDE_WHEN_MODAL do
-			local inst = gui:FindFirstChild(name)
-			if inst and inst:IsA("GuiObject") then
-				if playing then
-					if name == "Status" or name == "Tutorial" or name == "Actions" or name == "NightChoices" or name == "TeleportBar" or name == "WaveLine" then
-						inst.Visible = false
-					elseif name == "HelpPanel" then
-						inst.Visible = helpOpen and phaseOf() ~= "wave"
-					elseif name == "BuildBar" or name == "BuildToggle" then
-						inst.Visible = name == "BuildBar" and phaseOf() ~= "wave" and BuildClient.isBuilding()
-					elseif name == "Toast" or name == "Fallen" or name == "KingLine" or name == "FireButton" or name == "RotateButton" or name == "MoveStick" then
-						-- Owners of these decide when they show.
-					else
-						inst.Visible = true
-					end
-				else
-					inst.Visible = false
+		title.Text = drawerTitle
+		local drawerOn = playing and openName ~= nil and openName ~= "shop"
+		edge.Visible = drawerOn
+		buildBody.Visible = drawerOn and openName == "build"
+		roleBody.Visible = drawerOn and openName == "roles"
+		verbBody.Visible = drawerOn and openName == "verbs"
+		weekBody.Visible = drawerOn and openName == "week"
+		local buildBar = buildBody:FindFirstChild("BuildBar")
+		if buildBar and buildBar:IsA("GuiObject") then
+			buildBar.Visible = buildBody.Visible
+		end
+
+		for _, child in gui:GetChildren() do
+			if child:IsA("GuiObject") and not SHOW_WHILE_PLAYING[child.Name] then
+				if child ~= edge and child.Name ~= "ShopDrawer" and child.Name ~= "Summary" and child.Name ~= "Retry" and child.Name ~= "PauseCard" and child.Name ~= "Toast" and child.Name ~= "Fallen" and child.Name ~= "KingLine" then
+					child.Visible = false
 				end
 			end
 		end
+		for name in SHOW_WHILE_PLAYING do
+			local inst = gui:FindFirstChild(name)
+			if inst and inst:IsA("GuiObject") and name ~= "TrophyPulse" and name ~= "FireButton" and name ~= "RotateButton" and name ~= "MoveStick" and name ~= "ToolNow" then
+				inst.Visible = playing
+			end
+		end
+		local shop = gui:FindFirstChild("ShopDrawer")
+		if shop and shop:IsA("GuiObject") then
+			shop.Visible = playing and openName == "shop"
+		end
+		edge.Visible = drawerOn
+
 		local summary = gui:FindFirstChild("Summary")
 		if summary and summary:IsA("GuiObject") then
 			summary.Visible = mode == "lost" or mode == "clear"
@@ -709,10 +704,18 @@ function MatchChrome.mount(gui: ScreenGui)
 			retry.Visible = mode == "lost" or mode == "clear"
 		end
 		if not playing then
-			local toast = gui:FindFirstChild("Toast")
-			if toast and toast:IsA("GuiObject") then
-				toast.Visible = false
+			local toastLabel = gui:FindFirstChild("Toast")
+			if toastLabel and toastLabel:IsA("GuiObject") then
+				toastLabel.Visible = false
 			end
+			local fallen = gui:FindFirstChild("Fallen")
+			if fallen and fallen:IsA("GuiObject") then
+				fallen.Visible = false
+			end
+		end
+		local friendHint = gui:FindFirstChild("FriendJoin", true)
+		if friendHint and friendHint:IsA("GuiObject") then
+			friendHint.Visible = #Players:GetPlayers() > 1
 		end
 	end
 
@@ -721,42 +724,39 @@ function MatchChrome.mount(gui: ScreenGui)
 		place()
 	end
 
+	player:GetAttributeChangedSignal("ShopOpen"):Connect(function()
+		local shopOn = player:GetAttribute("ShopOpen") == true
+		if shopOn then
+			if openName ~= "shop" then
+				openName = "shop"
+				if BuildClient.isBuilding() then
+					BuildClient.close()
+				end
+			end
+		elseif openName == "shop" then
+			openName = nil
+		end
+		paint()
+	end)
+
 	paint()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	local state = ReplicatedStorage:FindFirstChild(Names.State)
-	if state then
-		state.AttributeChanged:Connect(function(attr)
-			if attr == "Phase" and state:GetAttribute("Phase") == "wave" then
-				helpOpen = false
-				helpPanel.Visible = false
-				openName = nil
-				show(nil)
-				BuildClient.close()
-				local bar = gui:FindFirstChild("BuildBar")
-				if bar and bar:IsA("GuiObject") then
-					bar.Visible = false
-				end
+	local function watch(node: Instance)
+		node.AttributeChanged:Connect(function(attr)
+			if attr == "Phase" and node:GetAttribute("Phase") == "wave" then
+				seenPhase = ""
 			end
 			task.defer(paint)
 		end)
+	end
+	if state then
+		watch(state)
 	else
 		task.spawn(function()
 			local found = ReplicatedStorage:WaitForChild(Names.State, 30)
 			if found then
-				found.AttributeChanged:Connect(function(attr)
-					if attr == "Phase" and found:GetAttribute("Phase") == "wave" then
-						helpOpen = false
-						helpPanel.Visible = false
-						openName = nil
-						show(nil)
-						BuildClient.close()
-						local bar = gui:FindFirstChild("BuildBar")
-						if bar and bar:IsA("GuiObject") then
-							bar.Visible = false
-						end
-					end
-					task.defer(paint)
-				end)
+				watch(found)
 				paint()
 			end
 		end)
@@ -772,7 +772,15 @@ function MatchChrome.mount(gui: ScreenGui)
 		player.Character.ChildAdded:Connect(paint)
 		player.Character.ChildRemoved:Connect(paint)
 	end
-	BuildClient.onChanged(function()
+	BuildClient.onChanged(function(on: boolean)
+		if on then
+			if ShopClient.isOpen() then
+				ShopClient.close()
+			end
+			openName = "build"
+		elseif openName == "build" then
+			openName = nil
+		end
 		paint()
 	end)
 	task.defer(paint)

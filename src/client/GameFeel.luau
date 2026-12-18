@@ -449,6 +449,7 @@ function GameFeel.mount(gui: ScreenGui)
 	row.Size = UDim2.new(0.96, 0, 0, 0)
 	row.AutomaticSize = Enum.AutomaticSize.Y
 	row.BackgroundTransparency = 1
+	row.Visible = false
 	row.Parent = gui
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal

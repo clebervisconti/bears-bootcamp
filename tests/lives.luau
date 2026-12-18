@@ -79,9 +79,10 @@ check(
 	before.coins == after.coins and before.gun == after.gun and before.wood == after.wood
 )
 
-local names = { "pause", "life", "lives", "coins", "trophy", "toast", "help", "build", "tool" }
+local names = { "pause", "life", "lives", "coins", "trophy", "build", "actions", "roles", "shop", "week", "tool" }
 local screens = {
 	{ 1920, 1080 },
+	{ 1280, 720 },
 	{ 1280, 800 },
 	{ 1024, 768 },
 	{ 844, 390 },
@@ -113,28 +114,47 @@ for _, screen in screens do
 	local life = slots.life
 	local lives = slots.lives
 	if life and lives then
-		check(tag .. " lives beside health", math.abs(lives.y - life.y) < 0.5)
-		check(
-			tag .. " lives to the right",
-			math.abs(lives.x - (life.x + life.w + HudSlots.gap())) < 0.5
-		)
 		check(tag .. " lives wide enough", lives.w >= 88)
-		check(tag .. " health wide enough", life.w >= 64)
+		check(tag .. " health wide enough", life.w >= 120)
+		check(tag .. " vitals stay left", life.x + life.w < w * 0.5 and lives.x < w * 0.7)
 	end
 	local toast = slots.toast
-	if toast then
-		check(tag .. " toast slim", toast.h >= 28 and toast.h <= 36)
-		check(tag .. " toast high", toast.y + toast.h < h * 0.55)
+	if toast and toast.h > 0 then
+		check(tag .. " toast slim", toast.h >= 22 and toast.h <= 32)
+		check(tag .. " toast above the playfield", toast.y + toast.h <= h * 0.2 + 0.5)
 	end
 	local pause = slots.pause
 	local coins = slots.coins
 	if pause and life then
-		check(tag .. " pause left of health", pause.x + pause.w + HudSlots.gap() <= life.x + 0.5)
-		check(tag .. " pause same row", math.abs(pause.y - life.y) < 0.5)
+		check(tag .. " pause does not cover health", not HudSlots.overlaps(pause, life))
+		check(tag .. " pause is on the right rail", pause.x > w * 0.6)
 	end
 	if coins then
-		check(tag .. " coins inset", coins.x + coins.w <= w - 12 + 0.5)
+		check(tag .. " coins inside", HudSlots.inside(coins, w, h))
 		check(tag .. " coins wide", coins.w >= 96)
+	end
+	local tool = slots.tool
+	if tool and w >= 1000 then
+		check(tag .. " weapon name fits", tool.w >= 190)
+	end
+	local trophy = slots.trophy
+	if trophy then
+		check(tag .. " wave pill is thin", trophy.h <= 28 and trophy.y <= 8)
+		check(tag .. " wave pill readable", trophy.w >= 100)
+	end
+	local drawer = slots.drawer
+	if drawer then
+		check(tag .. " drawer stops before the center", drawer.x + drawer.w <= w * 0.33 + 0.5)
+		if w >= 900 then
+			check(tag .. " drawer is 220 to 260", drawer.w >= 220 and drawer.w <= 260)
+		end
+	end
+	local center = { x = w * 0.33, y = h * 0.2, w = w * 0.34, h = h * 0.58 }
+	for _, name in names do
+		local item = slots[name]
+		if item then
+			check(tag .. " " .. name .. " leaves the center", not HudSlots.overlaps(item, center))
+		end
 	end
 	check(tag .. " no language button", slots.locale == nil)
 end

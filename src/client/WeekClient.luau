@@ -38,6 +38,7 @@ end
 function WeekClient.mount(gui: ScreenGui)
 	local player = game:GetService("Players").LocalPlayer
 	local open = true
+	-- MatchChrome parents this into the Semana drawer. It must not sit on the yard first.
 
 	local dock = Instance.new("Frame")
 	dock.Name = "WeekDock"
@@ -49,6 +50,7 @@ function WeekClient.mount(gui: ScreenGui)
 	dock.BackgroundTransparency = 0.12
 	dock.Active = true
 	dock.ZIndex = 3
+	dock.Visible = false
 	dock.Parent = gui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)

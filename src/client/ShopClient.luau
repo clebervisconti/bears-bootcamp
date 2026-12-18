@@ -74,11 +74,13 @@ local function fill()
 	for _, row in ROWS do
 		local btn = Instance.new("TextButton")
 		-- 44 px rows: big enough to tap on a phone (QA UI review).
-		btn.Size = UDim2.new(1, 0, 0, 48)
+		btn.Size = UDim2.new(1, 0, 0, 56)
 		btn.BackgroundColor3 = HudTheme.PanelSoft
 		btn.TextColor3 = HudTheme.Text
 		btn.Font = HudTheme.FontBody
-		btn.TextScaled = true
+		btn.TextSize = 14
+		btn.TextWrapped = true
+		btn.TextScaled = false
 		btn.AutoLocalize = false
 		btn.TextXAlignment = Enum.TextXAlignment.Left
 		local name = i18n.t(row.id, locale)
@@ -136,6 +138,7 @@ local function setOpen(value: boolean)
 	MenuGate.set(value)
 	GuiService.SelectedObject = if value then list:FindFirstChildWhichIsA("TextButton") else nil
 	UserInputService.MouseIconEnabled = true
+	player:SetAttribute("ShopOpen", value)
 	if value then
 		fill()
 		local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
@@ -158,12 +161,9 @@ function ShopClient.mount()
 
 	panel = Instance.new("Frame")
 	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.52)
-	panel.Size = UDim2.fromScale(0.48, 0.78)
-	local minSize = Instance.new("UISizeConstraint")
-	minSize.MinSize = Vector2.new(300, 0)
-	minSize.Parent = panel
+	panel.AnchorPoint = Vector2.new(0, 0)
+	panel.Position = UDim2.fromOffset(8, 72)
+	panel.Size = UDim2.fromOffset(260, 420)
 	panel.BackgroundColor3 = HudTheme.Bg
 	panel.Visible = false
 	panel.Active = true
@@ -173,10 +173,11 @@ function ShopClient.mount()
 
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(0.7, 0.08)
-	title.Position = UDim2.fromScale(0.04, 0.02)
+	title.Size = UDim2.new(1, -56, 0, 32)
+	title.Position = UDim2.fromOffset(12, 8)
 	title.Font = HudTheme.FontTitle
-	title.TextScaled = true
+	title.TextSize = 18
+	title.TextScaled = false
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = HudTheme.Text
 	title.AutoLocalize = false
@@ -186,10 +187,12 @@ function ShopClient.mount()
 	local explain = Instance.new("TextLabel")
 	explain.Name = "Explain"
 	explain.BackgroundTransparency = 1
-	explain.Size = UDim2.fromScale(0.92, 0.08)
-	explain.Position = UDim2.fromScale(0.04, 0.1)
+	explain.Size = UDim2.new(1, -24, 0, 36)
+	explain.Position = UDim2.fromOffset(12, 40)
 	explain.Font = HudTheme.FontBody
-	explain.TextScaled = true
+	explain.TextSize = 13
+	explain.TextWrapped = true
+	explain.TextScaled = false
 	explain.TextXAlignment = Enum.TextXAlignment.Left
 	explain.TextColor3 = HudTheme.Muted
 	explain.AutoLocalize = false
@@ -199,17 +202,15 @@ function ShopClient.mount()
 	local close = Instance.new("TextButton")
 	close.Name = "Close"
 	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(0.98, 0.02)
-	close.Size = UDim2.fromScale(0.22, 0.1)
-	local closeMin = Instance.new("UISizeConstraint")
-	closeMin.MinSize = Vector2.new(72, 40)
-	closeMin.Parent = close
+	close.Position = UDim2.new(1, -8, 0, 8)
+	close.Size = UDim2.fromOffset(32, 32)
 	close.BackgroundColor3 = HudTheme.Accent
 	close.TextColor3 = HudTheme.Text
 	close.Font = HudTheme.FontTitle
-	close.TextScaled = true
+	close.TextSize = 18
+	close.TextScaled = false
 	close.AutoLocalize = false
-	close.Text = i18n.t("Close", DefenseHud.locale())
+	close.Text = "X"
 	close.Modal = true
 	close.Parent = panel
 	HudHelpers.corner(close, 6)
@@ -219,8 +220,8 @@ function ShopClient.mount()
 
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "List"
-	scroll.Position = UDim2.fromScale(0.04, 0.2)
-	scroll.Size = UDim2.fromScale(0.92, 0.76)
+	scroll.Position = UDim2.fromOffset(8, 82)
+	scroll.Size = UDim2.new(1, -16, 1, -90)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.CanvasSize = UDim2.new()
@@ -238,12 +239,12 @@ function ShopClient.mount()
 		setOpen(not open)
 		title.Text = i18n.t("Shop", DefenseHud.locale())
 		explain.Text = i18n.t("CoinsExplain", DefenseHud.locale())
-		close.Text = i18n.t("Close", DefenseHud.locale())
+		close.Text = "X"
 	end)
 	DefenseHud.on("locale", function()
 		title.Text = i18n.t("Shop", DefenseHud.locale())
 		explain.Text = i18n.t("CoinsExplain", DefenseHud.locale())
-		close.Text = i18n.t("Close", DefenseHud.locale())
+		close.Text = "X"
 		if open then
 			fill()
 		end
@@ -265,6 +266,22 @@ function ShopClient.mount()
 			setOpen(false)
 		end
 	end)
+end
+
+function ShopClient.isOpen(): boolean
+	return open
+end
+
+function ShopClient.open()
+	if not open then
+		setOpen(true)
+	end
+end
+
+function ShopClient.close()
+	if open then
+		setOpen(false)
+	end
 end
 
 return ShopClient

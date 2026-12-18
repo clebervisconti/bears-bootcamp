@@ -385,18 +385,8 @@ function BuildClient.onChanged(fn: (boolean) -> ())
 	table.insert(listeners, fn)
 end
 
-local function waveFighting(): boolean
-	local state = ReplicatedStorage:FindFirstChild(Names.State)
-	return state ~= nil and state:GetAttribute("Phase") == "wave"
-end
-
 function BuildClient.toggle()
 	if MenuGate.isOpen() then
-		return
-	end
-	-- A wave owns the middle of the screen. Building waits for the break.
-	if waveFighting() then
-		BuildClient.close()
 		return
 	end
 	setBuildingFn(not building)
@@ -485,14 +475,14 @@ function BuildClient.mount(gui: ScreenGui)
 		local btn = Instance.new("TextButton")
 		btn.Name = id
 		btn.LayoutOrder = ORDER[id] or 9
-		btn.Size = UDim2.new(1, 0, 0, 52)
+		btn.Size = UDim2.new(1, 0, 0, 58)
 		btn.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 		btn.TextColor3 = Color3.fromRGB(245, 245, 245)
 		btn.Font = Enum.Font.GothamBold
-		btn.TextSize = 13
+		btn.TextSize = 14
 		btn.TextScaled = false
 		btn.TextWrapped = true
-		btn.TextTruncate = Enum.TextTruncate.AtEnd
+		btn.TextTruncate = Enum.TextTruncate.None
 		btn.AutoLocalize = false
 		btn.Parent = bar
 		local corner = Instance.new("UICorner")

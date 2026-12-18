@@ -1,8 +1,11 @@
 --!strict
 --[[
 	Match HUD boxes in screen pixels. MatchChrome applies these.
-	The canvas is already inside the top-bar safe area. Every box keeps
-	padding, and the center of the screen stays empty.
+	The canvas is already inside the top-bar safe area.
+
+	During a fight the only chrome is a top-left vital cluster, a thin
+	wave pill on the top edge, and a slim button rail on the right.
+	Menus use the left drawer, which stops before the center third.
 ]]
 
 local HudSlots = {}
@@ -14,9 +17,8 @@ export type Box = {
 	h: number,
 }
 
-local GAP = 8
-local MARGIN = 12
-local TOP = 8
+local GAP = 6
+local MARGIN = 8
 
 local function box(x: number, y: number, w: number, h: number): Box
 	return { x = x, y = y, w = w, h = h }
@@ -46,90 +48,152 @@ function HudSlots.place(width: number, height: number): { [string]: Box }
 	local w = math.max(1, width)
 	local h = math.max(1, height)
 	local short = h < 430
-	local narrow = w < 700
+	local rowH = if short then 30 else 34
+	local railW = if w < 480 then 76 else 92
+	local railX = w - MARGIN - railW
 
-	local rowH = if short then 40 else 44
-	local pauseW = if narrow then 76 else 88
-	local livesW = if narrow then 100 else 120
-	local coinW = if narrow then 112 else 136
-	local lifeW = math.min(240, math.max(96, math.floor(w * 0.28)))
+	local lifeW = if w < 700 then 136 else 160
+	local livesW = 96
+	local coinW = 108
+	local toolW = 210
 
-	local function rowWidth(pause: number, life: number, lives: number, coins: number): number
-		return MARGIN + pause + GAP + life + GAP + lives + GAP + coins + MARGIN
+	local life = box(MARGIN, 4, lifeW, rowH)
+	local lives = box(life.x + life.w + GAP, 4, livesW, rowH)
+	local coins = box(lives.x + lives.w + GAP, 4, coinW, rowH)
+	local pillH = 26
+
+	local function row1Right(): number
+		local right = MARGIN
+		for _, item in { life, lives, coins } do
+			if item.y < 4 + pillH and 4 < item.y + item.h then
+				right = math.max(right, item.x + item.w)
+			end
+		end
+		return right
 	end
 
-	while rowWidth(pauseW, lifeW, livesW, coinW) > w and lifeW > 72 do
-		lifeW -= 2
-	end
-	while rowWidth(pauseW, lifeW, livesW, coinW) > w and pauseW > 64 do
-		pauseW -= 2
-	end
-	while rowWidth(pauseW, lifeW, livesW, coinW) > w and coinW > 96 do
-		coinW -= 2
-	end
-	while rowWidth(pauseW, lifeW, livesW, coinW) > w and livesW > 88 do
-		livesW -= 2
-	end
-	while rowWidth(pauseW, lifeW, livesW, coinW) > w and lifeW > 64 do
-		lifeW -= 2
+	if railX - GAP - (row1Right() + GAP) < 120 then
+		coins.x = MARGIN
+		coins.y = 4 + rowH + 4
+		if railX - GAP - (row1Right() + GAP) < 100 then
+			lives.x = MARGIN
+			lives.y = coins.y
+			coins.x = lives.x + lives.w + GAP
+			if coins.x + coins.w > railX - GAP then
+				coins.w = math.max(96, railX - GAP - coins.x)
+			end
+		end
 	end
 
-	local pause = box(MARGIN, TOP, pauseW, rowH)
-	local life = box(pause.x + pause.w + GAP, TOP, lifeW, rowH)
-	local lives = box(life.x + life.w + GAP, TOP, livesW, rowH)
-	local coins = box(w - MARGIN - coinW, TOP, coinW, rowH)
-
-	local trophyH = if short then 36 else 44
-	local trophyW = math.min(280, math.max(64, w - MARGIN * 2))
-	local trophy = box(math.floor((w - trophyW) / 2), TOP + rowH + GAP, trophyW, trophyH)
-
-	local toastH = 32
-	local toastW = math.min(420, math.max(64, w - MARGIN * 2))
-	local toast = box(math.floor((w - toastW) / 2), trophy.y + trophy.h + GAP, toastW, toastH)
-
-	local edgeH = if short then 40 else 44
-	local helpW = 44
-	local buildW = if narrow then 112 else 128
-	local edgeY = toast.y + toast.h + GAP
-	local help = box(MARGIN, edgeY, helpW, edgeH)
-	local build = box(w - MARGIN - buildW, edgeY, buildW, edgeH)
-
-	local toolH = if short then 40 else 44
-	local tool = box(0, h - MARGIN - toolH, 0, toolH)
-	local side = helpW + buildW + GAP * 2
-	tool.w = math.min(280, math.max(96, w - MARGIN * 2 - side))
-	tool.x = math.floor((w - tool.w) / 2)
-
-	local function edgeHitsTool(): boolean
-		return help.y + help.h + GAP > tool.y
+	local row2 = 4 + rowH + 4
+	local toolH = if short then 24 else 26
+	local tool = box(MARGIN, row2, math.min(toolW, railX - GAP - MARGIN), toolH)
+	local function onRow2(item: Box): boolean
+		return item.y >= row2 - 1
 	end
-	if edgeHitsTool() then
-		local block = help.y + help.h + GAP - tool.y
-		trophy.h = math.max(28, trophy.h - math.ceil(block / 2))
-		toast.y = trophy.y + trophy.h + GAP
-		toast.h = math.max(28, toast.h - math.ceil(block / 2))
-		edgeY = toast.y + toast.h + GAP
-		help.y = edgeY
-		build.y = edgeY
-	end
-	if help.x + help.w + GAP > build.x then
-		local share = math.max(64, math.floor((w - MARGIN * 2 - GAP) / 2))
-		help.w = math.min(help.w, share)
-		build.w = math.min(build.w, share)
-		build.x = w - MARGIN - build.w
+	if onRow2(lives) or onRow2(coins) then
+		local right = MARGIN
+		if onRow2(lives) then
+			right = math.max(right, lives.x + lives.w)
+		end
+		if onRow2(coins) then
+			right = math.max(right, coins.x + coins.w)
+		end
+		tool.x = right + GAP
+		tool.y = row2
+		tool.w = toolW
+		if tool.x + tool.w > railX - GAP then
+			tool.w = math.max(100, railX - GAP - tool.x)
+		end
+		if tool.w < 150 then
+			tool.x = MARGIN
+			tool.y = row2
+			tool.w = math.min(toolW, railX - GAP - MARGIN)
+			local drop = tool.y + tool.h + 4
+			local centerY = h * 0.2
+			if drop + rowH <= centerY then
+				if onRow2(lives) then
+					lives.y = drop
+				end
+				if onRow2(coins) then
+					coins.y = drop
+				end
+			else
+				if onRow2(lives) then
+					lives.y = row2
+				end
+				if onRow2(coins) then
+					coins.y = row2
+				end
+				right = MARGIN
+				if onRow2(lives) then
+					right = math.max(right, lives.x + lives.w)
+				end
+				if onRow2(coins) then
+					right = math.max(right, coins.x + coins.w)
+				end
+				tool.x = right + GAP
+				tool.y = row2
+				tool.w = math.max(100, railX - GAP - tool.x)
+			end
+		end
 	end
 
-	return {
-		pause = pause,
-		life = life,
-		lives = lives,
-		coins = coins,
-		trophy = trophy,
-		toast = toast,
-		help = help,
-		build = build,
-		tool = tool,
-	}
+	local freeL = row1Right() + GAP
+	local freeR = railX - GAP
+	local freeW = math.max(0, freeR - freeL)
+	local pillW = math.min(280, freeW)
+	local centered = math.floor((w - pillW) / 2)
+	local pillX = if centered >= freeL and centered + pillW <= freeR then centered else freeL
+	local trophy = box(pillX, 4, math.max(0, pillW), pillH)
+
+	local toastW = math.min(280, freeW)
+	local toast = box(freeL + math.floor((freeW - toastW) / 2), trophy.y + trophy.h + 4, toastW, 26)
+	local function hitsVitals(item: Box): boolean
+		return HudSlots.overlaps(item, life)
+			or HudSlots.overlaps(item, lives)
+			or HudSlots.overlaps(item, coins)
+			or HudSlots.overlaps(item, tool)
+			or HudSlots.overlaps(item, trophy)
+	end
+	if hitsVitals(toast) or toast.y + toast.h > h * 0.2 then
+		toast.w = 0
+		toast.h = 0
+	end
+
+	local railTop = 4
+	local railBottom = h - 88
+	local names = { "pause", "build", "actions", "roles", "shop", "week" }
+	local avail = math.max(30, railBottom - railTop)
+	local btnH = math.clamp(math.floor((avail - GAP * 5) / 6), 24, 36)
+	local slots: { [string]: Box } = {}
+	for index, name in names do
+		slots[name] = box(railX, railTop + (index - 1) * (btnH + GAP), railW, btnH)
+	end
+
+	local topBand = math.max(life.y + life.h, lives.y + lives.h, coins.y + coins.h, tool.y + tool.h, trophy.y + trophy.h)
+	if toast.h > 0 then
+		topBand = math.max(topBand, toast.y + toast.h)
+	end
+	local drawerTop = topBand + 8
+	local drawerW = math.min(260, math.floor(w * 0.32) - MARGIN)
+	local limit = math.floor(w * 0.33) - MARGIN - 6
+	if drawerW > limit then
+		drawerW = limit
+	end
+	if w >= 900 then
+		drawerW = math.min(260, limit)
+	end
+	local drawer = box(MARGIN, drawerTop, math.max(1, drawerW), math.max(60, h - 8 - drawerTop))
+
+	slots.life = life
+	slots.lives = lives
+	slots.coins = coins
+	slots.tool = tool
+	slots.trophy = trophy
+	slots.toast = toast
+	slots.drawer = drawer
+	return slots
 end
 
 return HudSlots

@@ -233,15 +233,13 @@ local function refresh()
 	local quietWave = phase == "wave" and wave == 3
 	if waveTitle then
 		waveTitle.Text = i18n.f("Wave", locale, wave)
-		waveTitle.Visible = not short
-		trophyCluster.Visible = not short
-		waveLine.Visible = short
-		if short then
-			if quietWave or phase ~= "wave" then
-				waveLine.Text = i18n.f("WaveLineQuiet", locale, wave, math.ceil(trophyHp))
-			else
-				waveLine.Text = i18n.f("WaveLine", locale, wave, math.ceil(trophyHp), clock)
-			end
+		waveTitle.Visible = false
+		trophyCluster.Visible = false
+		waveLine.Visible = true
+		if quietWave or phase ~= "wave" then
+			waveLine.Text = i18n.f("WaveLineQuiet", locale, wave, math.ceil(trophyHp))
+		else
+			waveLine.Text = i18n.f("WaveLine", locale, wave, math.ceil(trophyHp), clock)
 		end
 	end
 	if phase == "wave" then
@@ -380,6 +378,7 @@ function DefenseHud.mount()
 	panel.Size = UDim2.fromScale(0.26, 0.34)
 	panel.BackgroundColor3 = HudTheme.Panel
 	panel.BackgroundTransparency = 0.2
+	panel.Visible = false
 	panel.Parent = gui
 	HudHelpers.corner(panel, 10)
 	HudHelpers.stroke(panel, HudTheme.Accent, 1)
@@ -535,6 +534,7 @@ function DefenseHud.mount()
 	actions.Size = UDim2.fromScale(0.2, 0)
 	actions.AutomaticSize = Enum.AutomaticSize.Y
 	actions.BackgroundTransparency = 1
+	actions.Visible = false
 	actions.Parent = gui
 	local actionsMin = Instance.new("UISizeConstraint")
 	actionsMin.MinSize = Vector2.new(200, 0)
