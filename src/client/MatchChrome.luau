@@ -870,6 +870,16 @@ function MatchChrome.mount(gui: ScreenGui)
 			fire.AnchorPoint = Vector2.new(1, 1)
 			fire.Position = UDim2.new(1, -12, 1, -12)
 			fire.Size = UDim2.fromOffset(112, 44)
+			local touch = player:FindFirstChild("PlayerGui")
+			local jump = touch and touch:FindFirstChild("TouchGui")
+			jump = jump and jump:FindFirstChild("JumpButton", true)
+			if jump and jump:IsA("GuiObject") and jump.Visible and jump.AbsoluteSize.Y > 20 then
+				local guiBottom = gui.AbsolutePosition.Y + gui.AbsoluteSize.Y
+				local above = guiBottom - (jump.AbsolutePosition.Y - 8)
+				if above > 12 and above < gui.AbsoluteSize.Y * 0.55 then
+					fire.Position = UDim2.new(1, -12, 1, -above)
+				end
+			end
 		end
 		local match = gui:FindFirstChild("Match")
 		if match and match:IsA("GuiObject") then
