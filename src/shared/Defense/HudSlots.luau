@@ -1,8 +1,8 @@
 --!strict
 --[[
 	Match HUD boxes in screen pixels. MatchChrome applies these.
-	Lives sit on the same row as health, to its right, and every box stays
-	inside the canvas without covering another.
+	The canvas is already inside the top-bar safe area. Every box keeps
+	padding, and the center of the screen stays empty.
 ]]
 
 local HudSlots = {}
@@ -16,6 +16,7 @@ export type Box = {
 
 local GAP = 8
 local MARGIN = 12
+local TOP = 8
 
 local function box(x: number, y: number, w: number, h: number): Box
 	return { x = x, y = y, w = w, h = h }
@@ -45,87 +46,88 @@ function HudSlots.place(width: number, height: number): { [string]: Box }
 	local w = math.max(1, width)
 	local h = math.max(1, height)
 	local short = h < 430
-	local narrow = w < 520
+	local narrow = w < 700
 
-	local trophyH = if short then 56 else 72
-	local rowH = if short then 36 else 44
-	local localeW = if narrow then 104 else 128
-	local localeH = if short then 32 else 36
-	local coinW = if narrow then 84 else 120
-	local livesW = if narrow then 96 else 116
-	local toastH = if short then 52 else 56
-	local stepH = if short then 44 else 56
-	local dockH = if short then 44 else 48
-	local toolH = if short then 40 else 44
+	local rowH = if short then 40 else 44
+	local pauseW = if narrow then 76 else 88
+	local livesW = if narrow then 100 else 120
+	local coinW = if narrow then 112 else 136
+	local lifeW = math.min(240, math.max(96, math.floor(w * 0.28)))
 
-	local locale = box(w - MARGIN - localeW, 8, localeW, localeH)
-	local bandRight = math.max(MARGIN + 80, locale.x - GAP)
-	local trophyW = math.min(300, bandRight - MARGIN)
-	local trophy = box(math.floor((MARGIN + bandRight - trophyW) / 2), 8, trophyW, trophyH)
-	if HudSlots.overlaps(trophy, locale) or trophy.x + trophy.w > locale.x - GAP then
-		trophy.w = math.max(64, locale.x - GAP - MARGIN)
-		trophy.x = MARGIN
+	local function rowWidth(pause: number, life: number, lives: number, coins: number): number
+		return MARGIN + pause + GAP + life + GAP + lives + GAP + coins + MARGIN
 	end
 
-	local rowY = trophy.y + trophy.h + GAP
-	local lifeW = math.min(220, math.max(120, math.floor(w * 0.28)))
-	local coins = box(w - MARGIN - coinW, rowY, coinW, rowH)
-	local function used(lw: number, vw: number, cw: number): number
-		return MARGIN + lw + GAP + vw + GAP + cw + MARGIN
-	end
-	while used(lifeW, livesW, coinW) > w and lifeW > 110 do
+	while rowWidth(pauseW, lifeW, livesW, coinW) > w and lifeW > 72 do
 		lifeW -= 2
 	end
-	while used(lifeW, livesW, coinW) > w and livesW > 88 do
-		livesW -= 2
+	while rowWidth(pauseW, lifeW, livesW, coinW) > w and pauseW > 64 do
+		pauseW -= 2
 	end
-	while used(lifeW, livesW, coinW) > w and coinW > 72 do
+	while rowWidth(pauseW, lifeW, livesW, coinW) > w and coinW > 96 do
 		coinW -= 2
 	end
-	while used(lifeW, livesW, coinW) > w and lifeW > 72 do
+	while rowWidth(pauseW, lifeW, livesW, coinW) > w and livesW > 88 do
+		livesW -= 2
+	end
+	while rowWidth(pauseW, lifeW, livesW, coinW) > w and lifeW > 64 do
 		lifeW -= 2
 	end
-	coins.w = coinW
-	coins.x = w - MARGIN - coinW
-	local life = box(MARGIN, rowY, lifeW, rowH)
-	local lives = box(life.x + life.w + GAP, rowY, livesW, rowH)
-	if lives.x + lives.w + GAP > coins.x then
-		local overflow = (lives.x + lives.w + GAP) - coins.x
-		life.w = math.max(64, life.w - overflow)
-		lives.x = life.x + life.w + GAP
-		if lives.x + lives.w > coins.x - GAP then
-			lives.w = math.max(64, coins.x - GAP - lives.x)
-		end
-	end
 
-	local toast = box(MARGIN, rowY + rowH + GAP, math.max(64, w - MARGIN * 2), toastH)
-	local step = box(MARGIN, toast.y + toast.h + GAP, math.max(64, w - MARGIN * 2), stepH)
-	local dockW = math.min(352, math.max(64, w - MARGIN * 2))
-	local dock = box(math.floor((w - dockW) / 2), step.y + step.h + GAP, dockW, dockH)
-	local toolW = math.min(240, math.max(64, math.floor(w * 0.4)))
-	local tool = box(math.floor((w - toolW) / 2), h - MARGIN - toolH, toolW, toolH)
-	if dock.y + dock.h + GAP > tool.y then
-		local block = dock.y + dock.h + GAP + toolH + MARGIN - h
-		if block > 0 then
-			local shrink = math.ceil(block / 3)
-			toast.h = math.max(36, toast.h - shrink)
-			step.y = toast.y + toast.h + GAP
-			step.h = math.max(36, step.h - shrink)
-			dock.y = step.y + step.h + GAP
-			dock.h = math.max(36, dock.h - shrink)
-			tool.y = math.max(dock.y + dock.h + GAP, h - MARGIN - toolH)
-		end
+	local pause = box(MARGIN, TOP, pauseW, rowH)
+	local life = box(pause.x + pause.w + GAP, TOP, lifeW, rowH)
+	local lives = box(life.x + life.w + GAP, TOP, livesW, rowH)
+	local coins = box(w - MARGIN - coinW, TOP, coinW, rowH)
+
+	local trophyH = if short then 36 else 44
+	local trophyW = math.min(280, math.max(64, w - MARGIN * 2))
+	local trophy = box(math.floor((w - trophyW) / 2), TOP + rowH + GAP, trophyW, trophyH)
+
+	local toastH = 32
+	local toastW = math.min(420, math.max(64, w - MARGIN * 2))
+	local toast = box(math.floor((w - toastW) / 2), trophy.y + trophy.h + GAP, toastW, toastH)
+
+	local edgeH = if short then 40 else 44
+	local helpW = if narrow then 76 else 84
+	local buildW = if narrow then 112 else 128
+	local edgeY = toast.y + toast.h + GAP
+	local help = box(MARGIN, edgeY, helpW, edgeH)
+	local build = box(w - MARGIN - buildW, edgeY, buildW, edgeH)
+
+	local toolH = if short then 40 else 44
+	local tool = box(0, h - MARGIN - toolH, 0, toolH)
+	local side = helpW + buildW + GAP * 2
+	tool.w = math.min(280, math.max(96, w - MARGIN * 2 - side))
+	tool.x = math.floor((w - tool.w) / 2)
+
+	local function edgeHitsTool(): boolean
+		return help.y + help.h + GAP > tool.y
+	end
+	if edgeHitsTool() then
+		local block = help.y + help.h + GAP - tool.y
+		trophy.h = math.max(28, trophy.h - math.ceil(block / 2))
+		toast.y = trophy.y + trophy.h + GAP
+		toast.h = math.max(28, toast.h - math.ceil(block / 2))
+		edgeY = toast.y + toast.h + GAP
+		help.y = edgeY
+		build.y = edgeY
+	end
+	if help.x + help.w + GAP > build.x then
+		local share = math.max(64, math.floor((w - MARGIN * 2 - GAP) / 2))
+		help.w = math.min(help.w, share)
+		build.w = math.min(build.w, share)
+		build.x = w - MARGIN - build.w
 	end
 
 	return {
+		pause = pause,
 		life = life,
 		lives = lives,
 		coins = coins,
 		trophy = trophy,
-		locale = locale,
 		toast = toast,
-		step = step,
-		dock = dock,
+		help = help,
+		build = build,
 		tool = tool,
 	}
 end

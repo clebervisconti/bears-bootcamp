@@ -145,16 +145,6 @@ function Controls.mount(gui: ScreenGui, handlers: Handlers, label: (string) -> s
 	fireBtn.Size = UDim2.fromOffset(128, 52)
 	fireBtn.TextSize = 18
 	fireBtn.TextScaled = false
-	local pauseBtn = roundButton(gui, "PauseButton", UDim2.fromOffset(12, 108), Color3.fromRGB(32, 32, 38))
-	pauseBtn.AnchorPoint = Vector2.new(0, 0)
-	pauseBtn.Size = UDim2.fromOffset(96, 48)
-	pauseBtn.TextSize = 18
-	pauseBtn.TextScaled = false
-	pauseBtn.Activated:Connect(function()
-		pcall(function()
-			game:GetService("GuiService"):SetMenuIsOpen(true)
-		end)
-	end)
 
 	local stick = Instance.new("Frame")
 	stick.Name = "MoveStick"
@@ -252,19 +242,19 @@ function Controls.mount(gui: ScreenGui, handlers: Handlers, label: (string) -> s
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local building = handlers.isBuilding()
 		local narrow = wantsStick()
-		build.Enabled = building
-		fireBtn.Visible = not building and handlers.hasWeapon()
-		rotateBtn.Visible = (touch or narrow) and building
-		pauseBtn.Visible = touch or narrow
-		stick.Visible = narrow and not building
+		local modal = gui:GetAttribute("HudModal") == true
+		build.Enabled = building and not modal
+		fireBtn.Visible = not modal and not building and handlers.hasWeapon()
+		rotateBtn.Visible = not modal and (touch or narrow) and building
+		stick.Visible = not modal and narrow and not building
 		fireBtn.Text = label("Fire")
 		rotateBtn.Text = label("Rotate")
-		pauseBtn.Text = label("Pause")
 		if not stick.Visible then
 			stickVector = Vector3.zero
 			knob.Position = UDim2.fromScale(0.5, 0.5)
 		end
 	end
+	gui:GetAttributeChangedSignal("HudModal"):Connect(layout)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
 	handlers.onBuilding(function()
 		layout()

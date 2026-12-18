@@ -72,6 +72,7 @@ function GameFeel.mount(gui: ScreenGui)
 	list.ClipsDescendants = true
 	list.AutomaticSize = Enum.AutomaticSize.Y
 	list.Size = UDim2.fromOffset(220, 0)
+	list.Visible = false
 	list.Parent = gui
 	local listCap = Instance.new("UISizeConstraint")
 	listCap.Name = "Cap"
@@ -227,8 +228,6 @@ function GameFeel.mount(gui: ScreenGui)
 				.. i18n.t(cause, locale)
 				.. "\nR$ "
 				.. tostring(coins)
-				.. "\n"
-				.. i18n.t("TipCard", locale)
 		else
 			summary.Visible = false
 		end
@@ -325,7 +324,7 @@ function GameFeel.mount(gui: ScreenGui)
 	local function showKing()
 		kingToken += 1
 		local token = kingToken
-		kingLine.Text = i18n.t("KingNext", "pt") .. "\n" .. i18n.t("KingNext", "en")
+		kingLine.Text = i18n.t("KingNext", "pt")
 		kingLine.Visible = true
 		crown.Visible = true
 		task.delay(4.5, function()

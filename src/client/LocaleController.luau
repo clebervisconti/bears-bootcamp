@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Locale: prefer Portuguese; toggle EN/PT via attribute + optional remote.
+	The match is Brazilian Portuguese only. There is no language selector.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,12 +16,7 @@ local listeners: { (Locale) -> () } = {}
 local current: Locale = i18n.getDefaultLocale()
 
 function LocaleController.resolve(player: Player): Locale
-	local attr = player:GetAttribute("Locale")
-	if attr == "en" or attr == "pt" then
-		current = attr
-		return attr
-	end
-	current = i18n.getDefaultLocale()
+	current = "pt"
 	player:SetAttribute("Locale", current)
 	return current
 end
@@ -30,23 +25,21 @@ function LocaleController.get(): Locale
 	return current
 end
 
-function LocaleController.set(player: Player, locale: Locale)
-	current = locale
-	player:SetAttribute("Locale", locale)
+function LocaleController.set(player: Player, _locale: Locale)
+	current = "pt"
+	player:SetAttribute("Locale", current)
 	local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
 	local ev = folder and folder:FindFirstChild(Remotes.LocaleChanged)
 	if ev and ev:IsA("RemoteEvent") then
-		ev:FireServer(locale)
+		ev:FireServer(current)
 	end
 	for _, fn in listeners do
-		fn(locale)
+		fn(current)
 	end
 end
 
 function LocaleController.toggle(player: Player): Locale
-	local nextLocale: Locale = if current == "pt" then "en" else "pt"
-	LocaleController.set(player, nextLocale)
-	return nextLocale
+	return LocaleController.resolve(player)
 end
 
 function LocaleController.onChanged(fn: (Locale) -> ())

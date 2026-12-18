@@ -79,7 +79,7 @@ check(
 	before.coins == after.coins and before.gun == after.gun and before.wood == after.wood
 )
 
-local names = { "life", "lives", "coins", "trophy", "locale", "toast", "step", "dock", "tool" }
+local names = { "pause", "life", "lives", "coins", "trophy", "toast", "help", "build", "tool" }
 local screens = {
 	{ 1920, 1080 },
 	{ 1280, 800 },
@@ -123,8 +123,20 @@ for _, screen in screens do
 	end
 	local toast = slots.toast
 	if toast then
-		check(tag .. " toast two lines", toast.h >= 36 and toast.w >= 240)
+		check(tag .. " toast slim", toast.h >= 28 and toast.h <= 36)
+		check(tag .. " toast high", toast.y + toast.h < h * 0.55)
 	end
+	local pause = slots.pause
+	local coins = slots.coins
+	if pause and life then
+		check(tag .. " pause left of health", pause.x + pause.w + HudSlots.gap() <= life.x + 0.5)
+		check(tag .. " pause same row", math.abs(pause.y - life.y) < 0.5)
+	end
+	if coins then
+		check(tag .. " coins inset", coins.x + coins.w <= w - 12 + 0.5)
+		check(tag .. " coins wide", coins.w >= 96)
+	end
+	check(tag .. " no language button", slots.locale == nil)
 end
 
 if failed > 0 then

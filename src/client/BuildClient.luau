@@ -375,6 +375,12 @@ function BuildClient.isBuilding(): boolean
 	return building
 end
 
+function BuildClient.close()
+	if building and setBuildingFn then
+		setBuildingFn(false)
+	end
+end
+
 function BuildClient.onChanged(fn: (boolean) -> ())
 	table.insert(listeners, fn)
 end
@@ -423,22 +429,36 @@ function BuildClient.cycle(step: number)
 end
 
 function BuildClient.mount(gui: ScreenGui)
-	-- Higher and narrower than before so it clears the thumbstick and jump button (QA B3).
-	local bar = Instance.new("Frame")
+	-- A slim rail on the right. Closed until Construir is pressed, so the
+	-- six pieces never sit across the middle of a fight.
+	local bar = Instance.new("ScrollingFrame")
 	bar.Name = "BuildBar"
-	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -188)
-	bar.Size = UDim2.new(0.7, 0, 0, 108)
-	bar.BackgroundTransparency = 1
+	bar.AnchorPoint = Vector2.new(1, 0)
+	bar.Position = UDim2.new(1, -12, 0, 160)
+	bar.Size = UDim2.fromOffset(168, 280)
+	bar.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+	bar.BackgroundTransparency = 0.08
+	bar.BorderSizePixel = 0
+	bar.ScrollBarThickness = 4
+	bar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	bar.CanvasSize = UDim2.fromOffset(0, 0)
+	bar.ScrollingDirection = Enum.ScrollingDirection.Y
 	bar.Visible = false
+	bar.Active = true
+	bar.ZIndex = 7
 	bar.Parent = gui
-	local barMin = Instance.new("UISizeConstraint")
-	barMin.MinSize = Vector2.new(0, 44)
-	barMin.Parent = bar
+	local barCorner = Instance.new("UICorner")
+	barCorner.CornerRadius = UDim.new(0, 8)
+	barCorner.Parent = bar
+	local barPad = Instance.new("UIPadding")
+	barPad.PaddingTop = UDim.new(0, 6)
+	barPad.PaddingBottom = UDim.new(0, 6)
+	barPad.PaddingLeft = UDim.new(0, 6)
+	barPad.PaddingRight = UDim.new(0, 6)
+	barPad.Parent = bar
 	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0.015, 0)
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.FillDirection = Enum.FillDirection.Vertical
+	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = bar
 	local buttons: { [string]: TextButton } = {}
@@ -455,11 +475,14 @@ function BuildClient.mount(gui: ScreenGui)
 		local btn = Instance.new("TextButton")
 		btn.Name = id
 		btn.LayoutOrder = ORDER[id] or 9
-		btn.Size = UDim2.fromScale(0.185, 1)
+		btn.Size = UDim2.new(1, 0, 0, 52)
 		btn.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 		btn.TextColor3 = Color3.fromRGB(245, 245, 245)
 		btn.Font = Enum.Font.GothamBold
-		btn.TextScaled = true
+		btn.TextSize = 13
+		btn.TextScaled = false
+		btn.TextWrapped = true
+		btn.TextTruncate = Enum.TextTruncate.AtEnd
 		btn.AutoLocalize = false
 		btn.Parent = bar
 		local corner = Instance.new("UICorner")
