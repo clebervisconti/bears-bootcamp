@@ -318,7 +318,7 @@ end
 local lastRefusal = ""
 local lastRefusalAt = 0
 
-local function showStain(cf: CFrame, reason: string)
+local function showStain(cf: CFrame, reason: string, announce: boolean)
 	-- The white ring stays on the legal cell. This stain only marks the refused one.
 	local pad = ensureStain()
 	flatRing(pad, cf)
@@ -326,7 +326,11 @@ local function showStain(cf: CFrame, reason: string)
 		stainRead.Text = ""
 		stainRead.Visible = false
 	end
-	-- The word sits on the HUD. Preview runs every move, so say it once.
+	-- The word sits on the HUD only after a place attempt. The tutorial preview
+	-- follows the cursor, and a look across the doorway is outside the courtyard.
+	if not announce then
+		return
+	end
 	local said = reasonText(reason)
 	local now = os.clock()
 	if said ~= lastRefusal or now - lastRefusalAt > 2.4 then
@@ -337,7 +341,7 @@ local function showStain(cf: CFrame, reason: string)
 end
 
 -- White ring, ghost and hint arrow share one legal cell. They hide together.
-local function preview(screen: Vector2): (RaycastResult?, string)
+local function preview(screen: Vector2, announce: boolean?): (RaycastResult?, string)
 	local root = rootPart()
 	local origin = if root then root.Position else Vector3.zero
 	local hit = groundAt(screen)
@@ -373,7 +377,7 @@ local function preview(screen: Vector2): (RaycastResult?, string)
 		end
 	end
 	if hit and aimedCf and not aimedOk then
-		showStain(aimedCf, aimedReason)
+		showStain(aimedCf, aimedReason, announce == true)
 	elseif stain then
 		stain.Parent = nil
 	end
@@ -381,7 +385,7 @@ local function preview(screen: Vector2): (RaycastResult?, string)
 end
 
 local function placeAt(screen: Vector2)
-	local hit, reason = preview(screen)
+	local hit, reason = preview(screen, true)
 	if not hit or reason ~= "ok" then
 		return
 	end
@@ -581,7 +585,7 @@ function BuildClient.mount(gui: ScreenGui)
 					chosen = nil
 				elseif hit then
 					chosen = hit.Position
-					preview(screen)
+					preview(screen, true)
 				end
 			else
 				placeAt(screen)

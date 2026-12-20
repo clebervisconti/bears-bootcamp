@@ -33,15 +33,32 @@ pcall(function()
 	StarterGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 	player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 end)
+local function hideChat()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
+	TextChatService.ChatWindowConfiguration.Enabled = false
+	TextChatService.ChatInputBarConfiguration.Enabled = false
+	TextChatService.BubbleChatConfiguration.Enabled = false
+	-- This place still starts the legacy chat, which ignores the TextChat flags
+	-- and draws its help line over Vida.
+	local gui = player:FindFirstChild("PlayerGui")
+	local chatGui = gui and gui:FindFirstChild("Chat")
+	if chatGui and chatGui:IsA("LayerCollector") then
+		chatGui.Enabled = false
+	end
+end
 task.spawn(function()
+	local gui = player:WaitForChild("PlayerGui")
+	gui.ChildAdded:Connect(function(child)
+		if child.Name == "Chat" and child:IsA("LayerCollector") then
+			child.Enabled = false
+		end
+	end)
 	for _ = 1, 8 do
 		pcall(function()
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
-			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
-			TextChatService.ChatWindowConfiguration.Enabled = false
-			TextChatService.ChatInputBarConfiguration.Enabled = false
+			hideChat()
 		end)
 		task.wait(0.5)
 	end
