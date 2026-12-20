@@ -946,7 +946,7 @@ function MatchChrome.mount(gui: ScreenGui)
 			local contentH = 4 + 16 + rows * 58 + math.max(0, rows - 1) * 6
 			-- Stay inside BuildBody's window (title plus its own padding)
 			-- so the outer frame does not clip the last row.
-			local stockH = 28
+			local stockH = if drawer.w < 250 then 40 else 28
 			local bodyH = math.max(48, drawer.h - 56 - stockH)
 			local bodyW = math.max(40, drawer.w - 16)
 			buildBody.Position = UDim2.fromOffset(0, 40 + stockH)
@@ -957,7 +957,8 @@ function MatchChrome.mount(gui: ScreenGui)
 			local stock = edge:FindFirstChild("BuildStock")
 			if stock and stock:IsA("TextLabel") then
 				stock.Position = UDim2.fromOffset(8, 40)
-				stock.Size = UDim2.fromOffset(bodyW, 24)
+				stock.Size = UDim2.fromOffset(bodyW, stockH - 4)
+				stock.TextWrapped = true
 			end
 		end
 		local shop = gui:FindFirstChild("ShopDrawer")
