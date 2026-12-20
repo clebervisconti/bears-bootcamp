@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local i18n = require(Shared:WaitForChild("i18n"))
@@ -39,6 +40,8 @@ task.spawn(function()
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+			TextChatService.ChatWindowConfiguration.Enabled = false
+			TextChatService.ChatInputBarConfiguration.Enabled = false
 		end)
 		task.wait(0.5)
 	end

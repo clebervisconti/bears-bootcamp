@@ -224,7 +224,7 @@ function MatchChrome.mount(gui: ScreenGui)
 		btn.TextScaled = false
 		btn.TextWrapped = false
 		btn.TextTruncate = Enum.TextTruncate.None
-		btn.TextXAlignment = Enum.TextXAlignment.Left
+		btn.TextXAlignment = Enum.TextXAlignment.Center
 		btn.AutoLocalize = false
 		btn.Text = label
 		btn.ZIndex = 6
@@ -232,27 +232,35 @@ function MatchChrome.mount(gui: ScreenGui)
 		btn.Parent = gui
 		HudHelpers.corner(btn, 8)
 		local inset = Instance.new("UIPadding")
-		inset.PaddingLeft = UDim.new(0, 22)
-		inset.PaddingRight = UDim.new(0, 6)
+		inset.Name = "KeyPad"
+		inset.PaddingLeft = UDim.new(0, 6)
+		inset.PaddingRight = UDim.new(0, 24)
 		inset.Parent = btn
 		local badge = Instance.new("TextLabel")
 		badge.Name = "Badge"
-		badge.BackgroundTransparency = 1
-		badge.AnchorPoint = Vector2.new(0, 0.5)
-		badge.Position = UDim2.new(0, 2, 0.5, 0)
-		badge.Size = UDim2.fromOffset(18, 18)
+		badge.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+		badge.BackgroundTransparency = 0.05
+		badge.AnchorPoint = Vector2.new(1, 0)
+		badge.Position = UDim2.new(1, -3, 0, 2)
+		badge.Size = UDim2.fromOffset(18, 16)
 		badge.Font = HudTheme.FontTitle
 		badge.TextSize = 11
 		badge.TextColor3 = Color3.fromRGB(255, 220, 160)
 		badge.TextXAlignment = Enum.TextXAlignment.Center
+		badge.TextYAlignment = Enum.TextYAlignment.Center
 		badge.AutoLocalize = false
 		badge.ZIndex = 7
 		badge.Parent = btn
+		HudHelpers.corner(badge, 4)
+		local badgePad = Instance.new("UIPadding")
+		badgePad.PaddingLeft = UDim.new(0, 2)
+		badgePad.PaddingRight = UDim.new(0, 2)
+		badgePad.Parent = badge
 		local glyph = Instance.new("ImageLabel")
 		glyph.Name = "Glyph"
 		glyph.BackgroundTransparency = 1
-		glyph.AnchorPoint = Vector2.new(0, 0.5)
-		glyph.Position = UDim2.new(0, 2, 0.5, 0)
+		glyph.AnchorPoint = Vector2.new(1, 0)
+		glyph.Position = UDim2.new(1, -3, 0, 2)
 		glyph.Size = UDim2.fromOffset(16, 16)
 		glyph.ScaleType = Enum.ScaleType.Fit
 		glyph.Visible = false
@@ -303,7 +311,7 @@ function MatchChrome.mount(gui: ScreenGui)
 		btn.TextScaled = false
 		btn.TextWrapped = true
 		btn.TextTruncate = Enum.TextTruncate.None
-		btn.TextXAlignment = Enum.TextXAlignment.Left
+		btn.TextXAlignment = Enum.TextXAlignment.Center
 		btn.TextYAlignment = Enum.TextYAlignment.Center
 		btn.AutoLocalize = false
 		btn.Active = true
@@ -316,26 +324,35 @@ function MatchChrome.mount(gui: ScreenGui)
 		stroke.Thickness = 1
 		stroke.Parent = btn
 		local inset = Instance.new("UIPadding")
-		inset.PaddingLeft = UDim.new(0, 20)
-		inset.PaddingRight = UDim.new(0, 6)
+		inset.Name = "KeyPad"
+		inset.PaddingLeft = UDim.new(0, 6)
+		inset.PaddingRight = UDim.new(0, 22)
 		inset.Parent = btn
 		local badge = Instance.new("TextLabel")
 		badge.Name = "Badge"
-		badge.BackgroundTransparency = 1
-		badge.AnchorPoint = Vector2.new(0, 0.5)
-		badge.Position = UDim2.new(0, 3, 0.5, 0)
-		badge.Size = UDim2.fromOffset(16, 16)
+		badge.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+		badge.BackgroundTransparency = 0.05
+		badge.AnchorPoint = Vector2.new(1, 0)
+		badge.Position = UDim2.new(1, -3, 0, 2)
+		badge.Size = UDim2.fromOffset(16, 14)
 		badge.Font = HudTheme.FontTitle
 		badge.TextSize = 11
 		badge.TextColor3 = Color3.fromRGB(255, 220, 160)
+		badge.TextXAlignment = Enum.TextXAlignment.Center
+		badge.TextYAlignment = Enum.TextYAlignment.Center
 		badge.AutoLocalize = false
 		badge.ZIndex = 7
 		badge.Parent = btn
+		HudHelpers.corner(badge, 4)
+		local badgePad = Instance.new("UIPadding")
+		badgePad.PaddingLeft = UDim.new(0, 2)
+		badgePad.PaddingRight = UDim.new(0, 2)
+		badgePad.Parent = badge
 		local glyph = Instance.new("ImageLabel")
 		glyph.Name = "Glyph"
 		glyph.BackgroundTransparency = 1
-		glyph.AnchorPoint = Vector2.new(0, 0.5)
-		glyph.Position = UDim2.new(0, 2, 0.5, 0)
+		glyph.AnchorPoint = Vector2.new(1, 0)
+		glyph.Position = UDim2.new(1, -3, 0, 2)
 		glyph.Size = UDim2.fromOffset(16, 16)
 		glyph.ScaleType = Enum.ScaleType.Fit
 		glyph.Visible = false
@@ -655,6 +672,7 @@ function MatchChrome.mount(gui: ScreenGui)
 		for _, spec in badgeHosts do
 			local badge = spec.host:FindFirstChild("Badge")
 			local glyph = spec.host:FindFirstChild("Glyph")
+			local hintOn = false
 			if input == Enum.PreferredInput.Touch then
 				if badge and badge:IsA("GuiObject") then
 					badge.Visible = false
@@ -667,12 +685,14 @@ function MatchChrome.mount(gui: ScreenGui)
 				if glyph and glyph:IsA("ImageLabel") and image ~= "" then
 					glyph.Image = image
 					glyph.Visible = true
+					hintOn = true
 					if badge and badge:IsA("GuiObject") then
 						badge.Visible = false
 					end
 				elseif badge and badge:IsA("TextLabel") then
 					badge.Text = UserInputService:GetStringForKeyCode(spec.pad)
 					badge.Visible = badge.Text ~= ""
+					hintOn = badge.Visible
 					if glyph and glyph:IsA("GuiObject") then
 						glyph.Visible = false
 					end
@@ -681,10 +701,15 @@ function MatchChrome.mount(gui: ScreenGui)
 				if badge and badge:IsA("TextLabel") then
 					badge.Text = UserInputService:GetStringForKeyCode(spec.key)
 					badge.Visible = true
+					hintOn = true
 				end
 				if glyph and glyph:IsA("GuiObject") then
 					glyph.Visible = false
 				end
+			end
+			local pad = spec.host:FindFirstChild("KeyPad")
+			if pad and pad:IsA("UIPadding") then
+				pad.PaddingRight = UDim.new(0, if hintOn then 24 else 6)
 			end
 		end
 	end
@@ -1074,9 +1099,7 @@ function MatchChrome.mount(gui: ScreenGui)
 		reloadSlot.Text = i18n.t("Reload", locale)
 		local function mark(btn: TextButton, on: boolean)
 			btn.BackgroundColor3 = if on then HudTheme.Accent else Color3.fromRGB(24, 24, 28)
-			btn.TextColor3 = if on
-				then Color3.fromRGB(24, 24, 28)
-				else Color3.fromRGB(255, 255, 255)
+			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 		end
 		local gunOn = id == "Pistol" or id == "Pump"
 		local meleeOn = id == "Knife" or id == "Hammer" or id == "Bat"
@@ -1097,9 +1120,7 @@ function MatchChrome.mount(gui: ScreenGui)
 			if btn and btn:IsA("GuiButton") then
 				local on = role == spec[1]
 				btn.BackgroundColor3 = if on then HudTheme.Accent else Color3.fromRGB(24, 24, 28)
-				btn.TextColor3 = if on
-					then Color3.fromRGB(24, 24, 28)
-					else Color3.fromRGB(255, 255, 255)
+				btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 			end
 		end
 
