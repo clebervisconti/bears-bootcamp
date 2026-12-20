@@ -704,7 +704,8 @@ function MatchChrome.mount(gui: ScreenGui)
 	stock.TextColor3 = Color3.fromRGB(255, 220, 160)
 	stock.AutoLocalize = false
 	stock.ZIndex = 9
-	stock.Parent = buildBody
+	stock.Parent = edge
+	stock.Visible = false
 
 	local badgeHosts: { { host: Instance, key: Enum.KeyCode, pad: Enum.KeyCode } } = {
 		{ host = railBuild, key = Enum.KeyCode.B, pad = Enum.KeyCode.ButtonY },
@@ -945,14 +946,17 @@ function MatchChrome.mount(gui: ScreenGui)
 			local contentH = 4 + 16 + rows * 58 + math.max(0, rows - 1) * 6
 			-- Stay inside BuildBody's window (title plus its own padding)
 			-- so the outer frame does not clip the last row.
-			local bodyH = math.max(48, drawer.h - 56)
-			local bodyW = math.max(40, drawer.w - 16)
 			local stockH = 28
-			buildBar.Position = UDim2.fromOffset(0, stockH)
-			buildBar.Size = UDim2.fromOffset(bodyW, math.max(48, bodyH - stockH))
-			buildBar.CanvasSize = UDim2.fromOffset(0, math.max(contentH, bodyH - stockH))
-			local stock = buildBody:FindFirstChild("BuildStock")
+			local bodyH = math.max(48, drawer.h - 56 - stockH)
+			local bodyW = math.max(40, drawer.w - 16)
+			buildBody.Position = UDim2.fromOffset(0, 40 + stockH)
+			buildBody.Size = UDim2.new(1, 0, 1, -(40 + stockH))
+			buildBar.Position = UDim2.fromOffset(0, 0)
+			buildBar.Size = UDim2.fromOffset(bodyW, bodyH)
+			buildBar.CanvasSize = UDim2.fromOffset(0, math.max(contentH, bodyH))
+			local stock = edge:FindFirstChild("BuildStock")
 			if stock and stock:IsA("TextLabel") then
+				stock.Position = UDim2.fromOffset(8, 40)
 				stock.Size = UDim2.fromOffset(bodyW, 24)
 			end
 		end
@@ -1142,6 +1146,8 @@ function MatchChrome.mount(gui: ScreenGui)
 			else i18n.t("RolesButton", locale)
 		railRoles.TextWrapped = true
 		railRoles.TextSize = 12
+		railRoles.TextTruncate = Enum.TextTruncate.None
+		railRoles.ClipsDescendants = false
 		railShop.Text = i18n.t("Shop", locale)
 		continueBtn.Text = i18n.t("Continue", locale)
 		local phase = phaseOf()
@@ -1225,7 +1231,7 @@ function MatchChrome.mount(gui: ScreenGui)
 					else Color3.fromRGB(92, 56, 20)
 			end
 		end
-		local stock = buildBody:FindFirstChild("BuildStock")
+		local stock = edge:FindFirstChild("BuildStock")
 		if stock and stock:IsA("TextLabel") then
 			stock.Text = i18n.f(
 				"StockLine",
@@ -1262,6 +1268,10 @@ function MatchChrome.mount(gui: ScreenGui)
 		local drawerOn = playing and openName ~= nil and openName ~= "shop"
 		edge.Visible = drawerOn
 		buildBody.Visible = drawerOn and openName == "build"
+		local stockLabel = edge:FindFirstChild("BuildStock")
+		if stockLabel and stockLabel:IsA("GuiObject") then
+			stockLabel.Visible = buildBody.Visible
+		end
 		roleBody.Visible = drawerOn and openName == "roles"
 		verbBody.Visible = drawerOn and openName == "verbs"
 		weekBody.Visible = drawerOn and openName == "week"

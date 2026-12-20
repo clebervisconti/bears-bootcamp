@@ -50,7 +50,7 @@ function HudSlots.place(width: number, height: number): { [string]: Box }
 	local h = math.max(1, height)
 	local short = h < 430
 	local rowH = if short then 30 else 34
-	local railW = if w < 480 then 108 else 148
+	local railW = if w < 480 then 120 else 168
 	local railX = w - MARGIN - railW
 
 	local lifeW = if w < 700 then 136 else 160
