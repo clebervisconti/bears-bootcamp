@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local i18n = require(Shared:WaitForChild("i18n"))
@@ -32,13 +33,32 @@ pcall(function()
 	StarterGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 	player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 end)
+local function hideChat()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
+	TextChatService.ChatWindowConfiguration.Enabled = false
+	TextChatService.ChatInputBarConfiguration.Enabled = false
+	TextChatService.BubbleChatConfiguration.Enabled = false
+	-- This place still starts the legacy chat, which ignores the TextChat flags
+	-- and draws its help line over Vida.
+	local gui = player:FindFirstChild("PlayerGui")
+	local chatGui = gui and gui:FindFirstChild("Chat")
+	if chatGui and chatGui:IsA("LayerCollector") then
+		chatGui.Enabled = false
+	end
+end
 task.spawn(function()
+	local gui = player:WaitForChild("PlayerGui")
+	gui.ChildAdded:Connect(function(child)
+		if child.Name == "Chat" and child:IsA("LayerCollector") then
+			child.Enabled = false
+		end
+	end)
 	for _ = 1, 8 do
 		pcall(function()
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
-			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+			hideChat()
 		end)
 		task.wait(0.5)
 	end
@@ -136,6 +156,18 @@ Controls.mount(gui, {
 	build = BuildClient.toggle,
 	shop = function()
 		DefenseHud.press("shop")
+	end,
+	roles = function()
+		MatchChrome.open("roles")
+	end,
+	pause = function()
+		MatchChrome.togglePause()
+	end,
+	equipGun = function()
+		DefenseHud.press("equipGun")
+	end,
+	equipMelee = function()
+		DefenseHud.press("equipMelee")
 	end,
 	place = BuildClient.placeCenter,
 	rotate = BuildClient.rotate,

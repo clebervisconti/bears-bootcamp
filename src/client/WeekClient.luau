@@ -37,7 +37,7 @@ end
 
 function WeekClient.mount(gui: ScreenGui)
 	local player = game:GetService("Players").LocalPlayer
-	local open = true
+	local open = false
 	-- MatchChrome parents this into the Semana drawer. It must not sit on the yard first.
 
 	local dock = Instance.new("Frame")
@@ -100,8 +100,9 @@ function WeekClient.mount(gui: ScreenGui)
 	claim.Name = "Claim"
 	claim.LayoutOrder = 20
 	claim.Size = UDim2.new(1, 0, 0, 48)
-	claim.BackgroundColor3 = Color3.fromRGB(196, 30, 58)
+	claim.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 	claim.TextColor3 = Color3.fromRGB(255, 255, 255)
+	claim.TextStrokeTransparency = 1
 	claim.Font = Enum.Font.GothamBold
 	claim.TextSize = 14
 	claim.AutoLocalize = false
@@ -109,6 +110,11 @@ function WeekClient.mount(gui: ScreenGui)
 	local claimCorner = Instance.new("UICorner")
 	claimCorner.CornerRadius = UDim.new(0, 6)
 	claimCorner.Parent = claim
+	local claimStroke = Instance.new("UIStroke")
+	claimStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	claimStroke.Color = Color3.fromRGB(196, 30, 58)
+	claimStroke.Thickness = 1
+	claimStroke.Parent = claim
 
 	local close = Instance.new("TextButton")
 	close.Name = "CloseWeek"

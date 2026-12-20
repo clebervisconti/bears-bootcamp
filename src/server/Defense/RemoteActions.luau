@@ -245,7 +245,7 @@ function RemoteActions.handle(
 	end
 	if action == "equip" and typeof(a) == "string" then
 		if PlayerState.equip(player, a) then
-			CombatService.sync(player)
+			CombatService.prefer(player, a)
 		end
 		return nil
 	end

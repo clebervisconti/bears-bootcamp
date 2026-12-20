@@ -3,14 +3,17 @@
 	Shop panel. The server decides price, order, and distance.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
+local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local DefenseHud = require(script.Parent.DefenseHud)
@@ -23,6 +26,7 @@ local ShopClient = {}
 local player = Players.LocalPlayer
 local panel: Frame
 local list: ScrollingFrame
+local explain: TextLabel? = nil
 local open = false
 
 local ROWS = {
@@ -61,6 +65,29 @@ local function fire(action: string, a: any)
 	if remote and remote:IsA("RemoteEvent") then
 		remote:FireServer(action, a)
 	end
+end
+
+local function nearShop(): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
+	for _, inst in CollectionService:GetTagged(Names.Tags.Shop) do
+		if inst:IsA("BasePart") and (inst.Position - root.Position).Magnitude <= 14 then
+			return true
+		end
+	end
+	return false
+end
+
+local function paintExplain()
+	if not explain then
+		return
+	end
+	local locale = DefenseHud.locale()
+	explain.Text = if nearShop() then i18n.t("CoinsExplain", locale) else i18n.t("ShopFar", locale)
+	explain.TextColor3 = if nearShop() then HudTheme.Muted else Color3.fromRGB(255, 220, 160)
 end
 
 local function fill()
@@ -141,6 +168,7 @@ local function setOpen(value: boolean)
 	player:SetAttribute("ShopOpen", value)
 	if value then
 		fill()
+		paintExplain()
 		local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
 		local remote = folder and folder:FindFirstChild(Remotes.DefenseAction)
 		if remote and remote:IsA("RemoteEvent") then
@@ -153,8 +181,8 @@ function ShopClient.mount()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "SchoolShop"
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.IgnoreGuiInset = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -163,10 +191,11 @@ function ShopClient.mount()
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0, 0)
 	panel.Position = UDim2.fromOffset(8, 72)
-	panel.Size = UDim2.fromOffset(260, 420)
+	panel.Size = UDim2.fromOffset(260, 560)
 	panel.BackgroundColor3 = HudTheme.Bg
 	panel.Visible = false
 	panel.Active = true
+	panel.ClipsDescendants = true
 	panel.Parent = gui
 	HudHelpers.corner(panel, 10)
 	HudHelpers.stroke(panel, HudTheme.Accent, 2)
@@ -184,10 +213,10 @@ function ShopClient.mount()
 	title.Text = i18n.t("Shop", DefenseHud.locale())
 	title.Parent = panel
 
-	local explain = Instance.new("TextLabel")
+	explain = Instance.new("TextLabel")
 	explain.Name = "Explain"
 	explain.BackgroundTransparency = 1
-	explain.Size = UDim2.new(1, -24, 0, 36)
+	explain.Size = UDim2.new(1, -24, 0, 40)
 	explain.Position = UDim2.fromOffset(12, 40)
 	explain.Font = HudTheme.FontBody
 	explain.TextSize = 13
@@ -221,14 +250,19 @@ function ShopClient.mount()
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "List"
 	scroll.Position = UDim2.fromOffset(8, 82)
-	scroll.Size = UDim2.new(1, -16, 1, -90)
+	scroll.Size = UDim2.new(1, -16, 1, -94)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollBarThickness = 6
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.ClipsDescendants = true
 	scroll.Parent = panel
+	local listPad = Instance.new("UIPadding")
+	listPad.PaddingBottom = UDim.new(0, 10)
+	listPad.PaddingRight = UDim.new(0, 4)
+	listPad.Parent = scroll
 	list = scroll
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 6)
@@ -238,12 +272,12 @@ function ShopClient.mount()
 	DefenseHud.on("shop", function()
 		setOpen(not open)
 		title.Text = i18n.t("Shop", DefenseHud.locale())
-		explain.Text = i18n.t("CoinsExplain", DefenseHud.locale())
+		paintExplain()
 		close.Text = "X"
 	end)
 	DefenseHud.on("locale", function()
 		title.Text = i18n.t("Shop", DefenseHud.locale())
-		explain.Text = i18n.t("CoinsExplain", DefenseHud.locale())
+		paintExplain()
 		close.Text = "X"
 		if open then
 			fill()
@@ -254,7 +288,7 @@ function ShopClient.mount()
 		if prompt.Name == "ShopPrompt" then
 			setOpen(true)
 			title.Text = i18n.t("Shop", DefenseHud.locale())
-			explain.Text = i18n.t("CoinsExplain", DefenseHud.locale())
+			paintExplain()
 		end
 	end)
 
@@ -265,6 +299,18 @@ function ShopClient.mount()
 		if input.KeyCode == Enum.KeyCode.ButtonB or input.KeyCode == Enum.KeyCode.Q then
 			setOpen(false)
 		end
+	end)
+	local since = 0
+	RunService.Heartbeat:Connect(function(dt)
+		if not open then
+			return
+		end
+		since += dt
+		if since < 0.2 then
+			return
+		end
+		since = 0
+		paintExplain()
 	end)
 end
 
