@@ -171,12 +171,20 @@ local function autoYaw(base: Vector3): number
 	return 0
 end
 
-local function haveMaterial(): boolean
-	if piece == "Trap" then
-		return (player:GetAttribute("Trap") or 0) >= 1 or (player:GetAttribute("Metal") or 0) >= Balance.TrapMetalCost
+local function canAfford(id: string): boolean
+	if id == "Trap" then
+		return (player:GetAttribute("Trap") or 0) >= 1
+			or (player:GetAttribute("Metal") or 0) >= Balance.TrapMetalCost
 	end
-	local spec = (Balance.Pieces :: any)[piece]
+	local spec = (Balance.Pieces :: any)[id]
+	if not spec then
+		return false
+	end
 	return (player:GetAttribute(spec.material) or 0) >= spec.cost
+end
+
+local function haveMaterial(): boolean
+	return canAfford(piece)
 end
 
 local function reasonText(reason: string): string
@@ -191,7 +199,12 @@ local function reasonText(reason: string): string
 		return i18n.t("Outside", locale)
 	elseif reason == "TooFar" then
 		return i18n.t("TooFar", locale)
-	elseif reason == "NoWood" or reason == "NoStone" or reason == "NoMetal" or reason == "NoTrap" then
+	elseif
+		reason == "NoWood"
+		or reason == "NoStone"
+		or reason == "NoMetal"
+		or reason == "NoTrap"
+	then
 		return i18n.t(reason, locale)
 	end
 	return i18n.t("ReasonFit", locale)
@@ -226,7 +239,12 @@ local function pieceLabel(id: string): string
 	local locale = DefenseHud.locale()
 	if id == "Trap" then
 		-- One trap in hand, or metal to make one.
-		return string.format("%s\n%d %s", i18n.t(id, locale), Balance.TrapMetalCost, i18n.t("Metal", locale))
+		return string.format(
+			"%s\n%d %s",
+			i18n.t(id, locale),
+			Balance.TrapMetalCost,
+			i18n.t("Metal", locale)
+		)
 	end
 	return string.format("%s\n%d %s", i18n.t(id, locale), spec.cost, i18n.t(spec.material, locale))
 end
@@ -329,7 +347,9 @@ local function preview(screen: Vector2): (RaycastResult?, string)
 	if hit and root then
 		local where = hit.Position
 		if not haveMaterial() then
-			aimedReason = if piece == "Trap" then "NoMetal" else "No" .. ((Balance.Pieces :: any)[piece].material :: string)
+			aimedReason = if piece == "Trap"
+				then "NoMetal"
+				else "No" .. ((Balance.Pieces :: any)[piece].material :: string)
 			local _, cf = Placement.check(piece, where, origin, turn, ignoreList())
 			aimedCf = cf
 		else
@@ -465,9 +485,15 @@ function BuildClient.mount(gui: ScreenGui)
 	local function paint()
 		for id, btn in buttons do
 			btn.Text = pieceLabel(id)
+			local affordable = canAfford(id)
 			btn.BackgroundColor3 = if id == piece
 				then Color3.fromRGB(196, 30, 58)
 				else Color3.fromRGB(24, 24, 28)
+			btn.TextColor3 = if affordable
+				then Color3.fromRGB(255, 255, 255)
+				else Color3.fromRGB(150, 150, 156)
+			btn.TextTransparency = if affordable then 0 else 0.25
+			btn.BackgroundTransparency = if affordable then 0 else 0.35
 		end
 	end
 	paintButtons = paint
@@ -506,6 +532,11 @@ function BuildClient.mount(gui: ScreenGui)
 		end)
 	end
 	paint()
+	player.AttributeChanged:Connect(function(attr)
+		if attr == "Wood" or attr == "Stone" or attr == "Metal" or attr == "Trap" then
+			paintButtons()
+		end
+	end)
 
 	local function setBuilding(value: boolean)
 		building = value

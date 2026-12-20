@@ -235,7 +235,41 @@ local function tracer(from: Vector3, to: Vector3, hit: boolean)
 	end)
 end
 
-local function applyGunDamage(player: Player, model: Model, origin: Vector3, range: number, damage: number, knock: boolean?)
+local function showHitMark(model: Model, root: BasePart, damage: number)
+	local board = Instance.new("BillboardGui")
+	board.Name = "HitMark"
+	board.Size = UDim2.fromOffset(72, 32)
+	board.StudsOffset = Vector3.new(0, 3.2, 0)
+	board.AlwaysOnTop = true
+	board.MaxDistance = 120
+	board.Parent = root
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = "-" .. tostring(math.floor(damage + 0.5))
+	label.TextColor3 = Color3.fromRGB(255, 70, 70)
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 22
+	label.Parent = board
+	local mark = Instance.new("Highlight")
+	mark.FillColor = Color3.fromRGB(255, 240, 160)
+	mark.FillTransparency = 0.35
+	mark.OutlineTransparency = 0.2
+	mark.Parent = model
+	task.delay(0.4, function()
+		board:Destroy()
+		mark:Destroy()
+	end)
+end
+
+local function applyGunDamage(
+	player: Player,
+	model: Model,
+	origin: Vector3,
+	range: number,
+	damage: number,
+	knock: boolean?
+)
 	local root = model.PrimaryPart
 	local dist = if root then (root.Position - origin).Magnitude else 0
 	local scaled = damage
@@ -247,30 +281,7 @@ local function applyGunDamage(player: Player, model: Model, origin: Vector3, ran
 	end
 	ZombieService.hurt(model, scaled, player, knock)
 	if root then
-		local board = Instance.new("BillboardGui")
-		board.Name = "HitMark"
-		board.Size = UDim2.fromOffset(72, 32)
-		board.StudsOffset = Vector3.new(0, 3.2, 0)
-		board.AlwaysOnTop = true
-		board.MaxDistance = 120
-		board.Parent = root
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Text = "-" .. tostring(math.floor(scaled + 0.5))
-		label.TextColor3 = Color3.fromRGB(255, 70, 70)
-		label.Font = Enum.Font.GothamBold
-		label.TextSize = 22
-		label.Parent = board
-		local mark = Instance.new("Highlight")
-		mark.FillColor = Color3.fromRGB(255, 240, 160)
-		mark.FillTransparency = 0.35
-		mark.OutlineTransparency = 0.2
-		mark.Parent = model
-		task.delay(0.4, function()
-			board:Destroy()
-			mark:Destroy()
-		end)
+		showHitMark(model, root, scaled)
 	end
 end
 
@@ -422,6 +433,10 @@ local function melee(player: Player, dir: Vector3, id: string): string?
 	end
 	if bestModel then
 		ZombieService.hurt(bestModel, spec.damage, player, spec.knock == true)
+		local zroot = bestModel.PrimaryPart
+		if zroot then
+			showHitMark(bestModel, zroot, spec.damage)
+		end
 		if id == "Hammer" then
 			ZombieService.stun(bestModel, spec.stun or 0.3)
 		end

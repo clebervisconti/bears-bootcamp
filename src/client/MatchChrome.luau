@@ -590,11 +590,23 @@ function MatchChrome.mount(gui: ScreenGui)
 		end
 	end
 
-	for _, name in { "Actions", "Hands", "Signals", "HoldSkip", "Ready", "Reload" } do
+	for _, name in { "Actions", "Hands", "Signals", "Reload" } do
 		local inst = gui:FindFirstChild(name)
 		if inst and inst:IsA("GuiObject") then
 			inst.Visible = false
 		end
+	end
+	local readyBtn = gui:FindFirstChild("Ready", true)
+	if readyBtn and readyBtn:IsA("GuiObject") then
+		readyBtn.Parent = gui
+		readyBtn.Visible = false
+		readyBtn.ZIndex = 10
+	end
+	local holdSkip = gui:FindFirstChild("HoldSkip")
+	if holdSkip and holdSkip:IsA("GuiObject") then
+		holdSkip.Visible = false
+		holdSkip.ZIndex = 10
+		holdSkip.Active = true
 	end
 
 	local bar = gui:FindFirstChild("BuildBar")
@@ -603,7 +615,7 @@ function MatchChrome.mount(gui: ScreenGui)
 		-- (six 58px rows plus padding need about 400px).
 		bar.Parent = buildBody
 		bar.AnchorPoint = Vector2.new(0, 0)
-		bar.Position = UDim2.fromOffset(0, 0)
+		bar.Position = UDim2.fromOffset(0, 28)
 		bar.AutomaticSize = Enum.AutomaticSize.None
 		bar.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		bar.CanvasSize = UDim2.fromOffset(0, 0)
@@ -655,7 +667,44 @@ function MatchChrome.mount(gui: ScreenGui)
 		waveLine.TextTruncate = Enum.TextTruncate.None
 		waveLine.BackgroundTransparency = 0.15
 		waveLine.ZIndex = 6
+		waveLine.TextSize = 13
 	end
+	local trophyTrack = Instance.new("Frame")
+	trophyTrack.Name = "TrophyPillTrack"
+	trophyTrack.AnchorPoint = Vector2.new(0.5, 0)
+	trophyTrack.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+	trophyTrack.BackgroundTransparency = 0.15
+	trophyTrack.BorderSizePixel = 0
+	trophyTrack.ZIndex = 6
+	trophyTrack.Parent = pillGui
+	local trophyTrackCorner = Instance.new("UICorner")
+	trophyTrackCorner.CornerRadius = UDim.new(1, 0)
+	trophyTrackCorner.Parent = trophyTrack
+	local trophyPillFill = Instance.new("Frame")
+	trophyPillFill.Name = "TrophyPillFill"
+	trophyPillFill.Size = UDim2.fromScale(1, 1)
+	trophyPillFill.BackgroundColor3 = Color3.fromRGB(196, 30, 58)
+	trophyPillFill.BorderSizePixel = 0
+	trophyPillFill.ZIndex = 7
+	trophyPillFill.Parent = trophyTrack
+	local trophyFillCorner = Instance.new("UICorner")
+	trophyFillCorner.CornerRadius = UDim.new(1, 0)
+	trophyFillCorner.Parent = trophyPillFill
+
+	local stock = Instance.new("TextLabel")
+	stock.Name = "BuildStock"
+	stock.BackgroundTransparency = 1
+	stock.Size = UDim2.new(1, -8, 0, 24)
+	stock.Position = UDim2.fromOffset(4, 0)
+	stock.Font = HudTheme.FontBody
+	stock.TextSize = 13
+	stock.TextWrapped = true
+	stock.TextScaled = false
+	stock.TextXAlignment = Enum.TextXAlignment.Left
+	stock.TextColor3 = Color3.fromRGB(255, 220, 160)
+	stock.AutoLocalize = false
+	stock.ZIndex = 9
+	stock.Parent = buildBody
 
 	local badgeHosts: { { host: Instance, key: Enum.KeyCode, pad: Enum.KeyCode } } = {
 		{ host = railBuild, key = Enum.KeyCode.B, pad = Enum.KeyCode.ButtonY },
@@ -747,12 +796,18 @@ function MatchChrome.mount(gui: ScreenGui)
 			left = 8
 			right = math.max(left + 80, view.X - 8)
 		end
-		local width = math.min(280, math.max(80, right - left - 16))
+		local width = math.min(460, math.max(80, right - left - 16))
 		local center =
 			math.clamp(view.X / 2, left + width / 2, math.max(left + width / 2, right - width / 2))
 		waveLine.Position = UDim2.fromOffset(center, midY)
 		waveLine.Size = UDim2.fromOffset(width, 28)
 		waveLine.Visible = modalKind() == nil
+		local track = pillGui:FindFirstChild("TrophyPillTrack")
+		if track and track:IsA("GuiObject") then
+			track.Position = UDim2.fromOffset(center, midY + 16)
+			track.Size = UDim2.fromOffset(width, 4)
+			track.Visible = waveLine.Visible
+		end
 	end
 
 	local function place()
@@ -892,9 +947,14 @@ function MatchChrome.mount(gui: ScreenGui)
 			-- so the outer frame does not clip the last row.
 			local bodyH = math.max(48, drawer.h - 56)
 			local bodyW = math.max(40, drawer.w - 16)
-			buildBar.Position = UDim2.fromOffset(0, 0)
-			buildBar.Size = UDim2.fromOffset(bodyW, bodyH)
-			buildBar.CanvasSize = UDim2.fromOffset(0, math.max(contentH, bodyH))
+			local stockH = 28
+			buildBar.Position = UDim2.fromOffset(0, stockH)
+			buildBar.Size = UDim2.fromOffset(bodyW, math.max(48, bodyH - stockH))
+			buildBar.CanvasSize = UDim2.fromOffset(0, math.max(contentH, bodyH - stockH))
+			local stock = buildBody:FindFirstChild("BuildStock")
+			if stock and stock:IsA("TextLabel") then
+				stock.Size = UDim2.fromOffset(bodyW, 24)
+			end
 		end
 		local shop = gui:FindFirstChild("ShopDrawer")
 		if shop and shop:IsA("GuiObject") then
@@ -1023,6 +1083,47 @@ function MatchChrome.mount(gui: ScreenGui)
 		if match and match:IsA("GuiObject") then
 			match.Visible = false
 		end
+		local hold = gui:FindFirstChild("HoldSkip")
+		local ready = gui:FindFirstChild("Ready")
+		if hold and hold:IsA("GuiObject") then
+			dropConstraint(hold)
+			local guiX = gui.AbsolutePosition.X
+			local guiY = gui.AbsolutePosition.Y
+			local skipH = 36
+			local skipW = math.min(220, math.max(140, hotbar.AbsoluteSize.X))
+			local localX = hotbar.AbsolutePosition.X - guiX
+			local localY = hotbar.AbsolutePosition.Y - guiY - skipH - 8
+			local coop = ready ~= nil and ready:IsA("GuiObject") and #Players:GetPlayers() > 1
+			if coop then
+				skipW = math.min(160, math.max(120, hotbar.AbsoluteSize.X - 108))
+			end
+			hold.AnchorPoint = Vector2.new(0, 0)
+			hold.Position = UDim2.fromOffset(
+				localX
+					+ math.max(0, (hotbar.AbsoluteSize.X - skipW - (if coop then 112 else 0)) / 2),
+				math.max(8, localY)
+			)
+			hold.Size = UDim2.fromOffset(skipW, skipH)
+			hold.ZIndex = 10
+			if hold:IsA("TextButton") then
+				hold.TextScaled = false
+				hold.TextSize = 14
+				hold.TextWrapped = true
+			end
+			if coop and ready and ready:IsA("GuiObject") then
+				ready.AnchorPoint = Vector2.new(0, 0)
+				ready.Position =
+					UDim2.fromOffset(hold.Position.X.Offset + skipW + 8, math.max(8, localY))
+				ready.Size = UDim2.fromOffset(104, skipH)
+				ready.ZIndex = 10
+				if ready:IsA("TextButton") then
+					ready.TextScaled = false
+					ready.TextSize = 13
+					ready.BackgroundColor3 = Color3.fromRGB(36, 120, 64)
+					ready.TextColor3 = Color3.fromRGB(255, 255, 255)
+				end
+			end
+		end
 		refreshBadges()
 	end
 
@@ -1030,7 +1131,17 @@ function MatchChrome.mount(gui: ScreenGui)
 		local locale = "pt"
 		pauseBtn.Text = i18n.t("Pause", locale)
 		railBuild.Text = i18n.t("Build", locale)
-		railRoles.Text = i18n.t("RolesButton", locale)
+		local roleNow = player:GetAttribute("Role")
+		local roleKey = if roleNow == "Medic"
+			then "RoleMedic"
+			elseif roleNow == "Shooter" then "RoleShooter"
+			elseif roleNow == "Builder" then "RoleBuilder"
+			else nil
+		railRoles.Text = if roleKey
+			then i18n.f("RolesNow", locale, i18n.t(roleKey, locale))
+			else i18n.t("RolesButton", locale)
+		railRoles.TextWrapped = true
+		railRoles.TextSize = 12
 		railShop.Text = i18n.t("Shop", locale)
 		continueBtn.Text = i18n.t("Continue", locale)
 		local phase = phaseOf()
@@ -1096,7 +1207,8 @@ function MatchChrome.mount(gui: ScreenGui)
 		knifeSlot.Text = if typeof(meleeId) == "string" and meleeId ~= ""
 			then i18n.t(meleeId, locale)
 			else i18n.t("Knife", locale)
-		reloadSlot.Text = i18n.t("Reload", locale)
+		local reloading = player:GetAttribute("Reloading") == true
+		reloadSlot.Text = i18n.t(if reloading then "Reloading" else "Reload", locale)
 		local function mark(btn: TextButton, on: boolean)
 			btn.BackgroundColor3 = if on then HudTheme.Accent else Color3.fromRGB(24, 24, 28)
 			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -1105,7 +1217,25 @@ function MatchChrome.mount(gui: ScreenGui)
 		local meleeOn = id == "Knife" or id == "Hammer" or id == "Bat"
 		mark(gunSlot, gunOn)
 		mark(knifeSlot, meleeOn)
-		mark(reloadSlot, false)
+		mark(reloadSlot, reloading)
+		if gunId == "Pistol" or gunId == "Pump" then
+			if mag + reserve <= 12 then
+				gunSlot.BackgroundColor3 = if gunOn
+					then Color3.fromRGB(168, 92, 28)
+					else Color3.fromRGB(92, 56, 20)
+			end
+		end
+		local stock = buildBody:FindFirstChild("BuildStock")
+		if stock and stock:IsA("TextLabel") then
+			stock.Text = i18n.f(
+				"StockLine",
+				locale,
+				tonumber(player:GetAttribute("Wood")) or 0,
+				tonumber(player:GetAttribute("Stone")) or 0,
+				tonumber(player:GetAttribute("Metal")) or 0,
+				tonumber(player:GetAttribute("Trap")) or 0
+			)
+		end
 		local role = player:GetAttribute("Role")
 		local perkKey = if role == "Medic"
 			then "PerkMedic"
@@ -1151,6 +1281,8 @@ function MatchChrome.mount(gui: ScreenGui)
 					and child.Name ~= "Toast"
 					and child.Name ~= "Fallen"
 					and child.Name ~= "KingLine"
+					and child.Name ~= "HoldSkip"
+					and child.Name ~= "Ready"
 				then
 					child.Visible = false
 				end
@@ -1183,6 +1315,15 @@ function MatchChrome.mount(gui: ScreenGui)
 		pauseCard.Visible = mode == "pause"
 		if retry and retry:IsA("GuiObject") then
 			retry.Visible = mode == "lost" or mode == "clear"
+		end
+		local interval = phaseOf() == "build" or phaseOf() == "break"
+		local hold = gui:FindFirstChild("HoldSkip")
+		if hold and hold:IsA("GuiObject") then
+			hold.Visible = playing and interval
+		end
+		local ready = gui:FindFirstChild("Ready")
+		if ready and ready:IsA("GuiObject") then
+			ready.Visible = playing and interval and #Players:GetPlayers() > 1
 		end
 		if not playing then
 			local toastLabel = gui:FindFirstChild("Toast")

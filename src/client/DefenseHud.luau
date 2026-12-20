@@ -238,10 +238,29 @@ local function refresh()
 		trophyCluster.Visible = false
 		local modal = hudGui ~= nil and hudGui:GetAttribute("HudModal") == true
 		waveLine.Visible = not modal and phase ~= "lost" and phase ~= "clear"
-		if quietWave or phase ~= "wave" then
-			waveLine.Text = i18n.f("WaveLineQuiet", locale, wave, math.ceil(trophyHp))
+		local hp = math.ceil(trophyHp)
+		local maxHp = math.ceil(trophyMax)
+		local rest = math.max(0, math.floor(left))
+		if phase == "wave" then
+			if quietWave or clock <= 0 then
+				waveLine.Text = i18n.f("WaveLineRestDone", locale, wave, hp, maxHp, rest)
+			else
+				waveLine.Text = i18n.f("WaveLineRest", locale, wave, hp, maxHp, rest, clock)
+			end
+		elseif phase == "build" or phase == "break" then
+			waveLine.Text = i18n.f("NextWaveLine", locale, clock, hp, maxHp)
 		else
-			waveLine.Text = i18n.f("WaveLine", locale, wave, math.ceil(trophyHp), clock)
+			waveLine.Text = i18n.f("WaveLineRestDone", locale, wave, hp, maxHp, rest)
+		end
+		local pillGui = player:FindFirstChild("PlayerGui")
+		pillGui = pillGui and pillGui:FindFirstChild("WavePill")
+		local pillFill = pillGui and pillGui:FindFirstChild("TrophyPillFill")
+		if pillFill and pillFill:IsA("GuiObject") then
+			pillFill.Size = UDim2.fromScale(trophyShare, 1)
+			pillFill.BackgroundColor3 = if trophyShare > 0.5
+				then Color3.fromRGB(196, 30, 58)
+				elseif trophyShare > 0.25 then Color3.fromRGB(240, 180, 40)
+				else Color3.fromRGB(220, 40, 50)
 		end
 	end
 	if phase == "wave" then
@@ -314,10 +333,11 @@ local function refresh()
 	end
 	local interval = phase == "build" or phase == "break"
 	local solo = #Players:GetPlayers() <= 1
+	local modal = hudGui ~= nil and hudGui:GetAttribute("HudModal") == true
 	-- Solo has nobody to wait for and nobody to ping.
-	readyBtn.Visible = interval and not solo
+	readyBtn.Visible = interval and not solo and not modal
 	if holdBtn then
-		holdBtn.Visible = interval
+		holdBtn.Visible = interval and not modal
 		holdBtn.Text = i18n.t("HoldSkip", locale)
 	end
 	if signalRow then
@@ -751,6 +771,14 @@ function DefenseHud.mount()
 	end
 	holdBtn.MouseButton1Down:Connect(function()
 		setHold(true)
+	end)
+	holdBtn.InputBegan:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.Touch
+			or input.UserInputType == Enum.UserInputType.MouseButton1
+		then
+			setHold(true)
+		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if

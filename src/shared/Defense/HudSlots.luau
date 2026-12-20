@@ -50,7 +50,7 @@ function HudSlots.place(width: number, height: number): { [string]: Box }
 	local h = math.max(1, height)
 	local short = h < 430
 	local rowH = if short then 30 else 34
-	local railW = if w < 480 then 88 else 112
+	local railW = if w < 480 then 108 else 148
 	local railX = w - MARGIN - railW
 
 	local lifeW = if w < 700 then 136 else 160
@@ -91,12 +91,12 @@ function HudSlots.place(width: number, height: number): { [string]: Box }
 	local freeL = row1Right() + GAP
 	local freeR = railX - GAP
 	local freeW = math.max(0, freeR - freeL)
-	local pillW = math.min(280, freeW)
+	local pillW = math.min(420, freeW)
 	local centered = math.floor((w - pillW) / 2)
 	local pillX = if centered >= freeL and centered + pillW <= freeR then centered else freeL
 	local trophy = box(pillX, 4, math.max(0, pillW), pillH)
 
-	local toastW = math.min(280, freeW)
+	local toastW = math.min(420, freeW)
 	local toast = box(freeL + math.floor((freeW - toastW) / 2), trophy.y + trophy.h + 4, toastW, 26)
 	local function hitsVitals(item: Box): boolean
 		return HudSlots.overlaps(item, life)

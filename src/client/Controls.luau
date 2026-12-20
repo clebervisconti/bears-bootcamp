@@ -313,7 +313,11 @@ function Controls.mount(
 		fireBtn.Visible = not modal and not building and handlers.hasWeapon()
 		rotateBtn.Visible = not modal and (touch or narrow) and building
 		stick.Visible = not modal and narrow and not building
-		fireBtn.Text = label("Fire")
+		local character = player.Character
+		local tool = character and character:FindFirstChildOfClass("Tool")
+		local weaponId = tool and tool:GetAttribute("WeaponId")
+		local melee = weaponId == "Knife" or weaponId == "Hammer" or weaponId == "Bat"
+		fireBtn.Text = label(if melee then "Attack" else "Fire")
 		rotateBtn.Text = label("Rotate")
 		if not stick.Visible then
 			stickVector = Vector3.zero
