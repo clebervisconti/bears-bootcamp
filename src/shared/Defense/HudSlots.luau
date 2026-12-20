@@ -50,7 +50,8 @@ function HudSlots.place(width: number, height: number): { [string]: Box }
 	local h = math.max(1, height)
 	local short = h < 430
 	local rowH = if short then 30 else 34
-	local railW = if w < 480 then 120 else 168
+	-- Desktop rail is wide enough for "Funções · Construtor" beside the key pill.
+	local railW = if w < 480 then 120 elseif w < 900 then 168 else 204
 	local railX = w - MARGIN - railW
 
 	local lifeW = if w < 700 then 136 else 160

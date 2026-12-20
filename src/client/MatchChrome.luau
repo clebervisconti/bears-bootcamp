@@ -226,23 +226,35 @@ function MatchChrome.mount(gui: ScreenGui)
 		btn.TextTruncate = Enum.TextTruncate.None
 		btn.TextXAlignment = Enum.TextXAlignment.Center
 		btn.AutoLocalize = false
-		btn.Text = label
+		btn.Text = ""
 		btn.ZIndex = 6
 		btn.Active = true
+		btn.ClipsDescendants = true
 		btn.Parent = gui
 		HudHelpers.corner(btn, 8)
-		local inset = Instance.new("UIPadding")
-		inset.Name = "KeyPad"
-		inset.PaddingLeft = UDim.new(0, 6)
-		inset.PaddingRight = UDim.new(0, 24)
-		inset.Parent = btn
+		local caption = Instance.new("TextLabel")
+		caption.Name = "Caption"
+		caption.BackgroundTransparency = 1
+		caption.Position = UDim2.fromOffset(6, 0)
+		caption.Size = UDim2.new(1, -34, 1, 0)
+		caption.Font = HudTheme.FontTitle
+		caption.TextSize = 14
+		caption.TextColor3 = Color3.fromRGB(255, 255, 255)
+		caption.TextXAlignment = Enum.TextXAlignment.Left
+		caption.TextYAlignment = Enum.TextYAlignment.Center
+		caption.TextWrapped = false
+		caption.TextTruncate = Enum.TextTruncate.None
+		caption.AutoLocalize = false
+		caption.Text = label
+		caption.ZIndex = 6
+		caption.Parent = btn
 		local badge = Instance.new("TextLabel")
 		badge.Name = "Badge"
 		badge.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
 		badge.BackgroundTransparency = 0.05
-		badge.AnchorPoint = Vector2.new(1, 0)
-		badge.Position = UDim2.new(1, -3, 0, 2)
-		badge.Size = UDim2.fromOffset(18, 16)
+		badge.AnchorPoint = Vector2.new(1, 0.5)
+		badge.Position = UDim2.new(1, -4, 0.5, 0)
+		badge.Size = UDim2.fromOffset(20, 18)
 		badge.Font = HudTheme.FontTitle
 		badge.TextSize = 11
 		badge.TextColor3 = Color3.fromRGB(255, 220, 160)
@@ -259,8 +271,8 @@ function MatchChrome.mount(gui: ScreenGui)
 		local glyph = Instance.new("ImageLabel")
 		glyph.Name = "Glyph"
 		glyph.BackgroundTransparency = 1
-		glyph.AnchorPoint = Vector2.new(1, 0)
-		glyph.Position = UDim2.new(1, -3, 0, 2)
+		glyph.AnchorPoint = Vector2.new(1, 0.5)
+		glyph.Position = UDim2.new(1, -4, 0.5, 0)
 		glyph.Size = UDim2.fromOffset(16, 16)
 		glyph.ScaleType = Enum.ScaleType.Fit
 		glyph.Visible = false
@@ -314,7 +326,9 @@ function MatchChrome.mount(gui: ScreenGui)
 		btn.TextXAlignment = Enum.TextXAlignment.Center
 		btn.TextYAlignment = Enum.TextYAlignment.Center
 		btn.AutoLocalize = false
+		btn.Text = ""
 		btn.Active = true
+		btn.ClipsDescendants = true
 		btn.ZIndex = 6
 		btn.Parent = hotbar
 		HudHelpers.corner(btn, 8)
@@ -323,18 +337,28 @@ function MatchChrome.mount(gui: ScreenGui)
 		stroke.Color = HudTheme.Accent
 		stroke.Thickness = 1
 		stroke.Parent = btn
-		local inset = Instance.new("UIPadding")
-		inset.Name = "KeyPad"
-		inset.PaddingLeft = UDim.new(0, 6)
-		inset.PaddingRight = UDim.new(0, 22)
-		inset.Parent = btn
+		local caption = Instance.new("TextLabel")
+		caption.Name = "Caption"
+		caption.BackgroundTransparency = 1
+		caption.Position = UDim2.fromOffset(4, 2)
+		caption.Size = UDim2.new(1, -28, 1, -4)
+		caption.Font = HudTheme.FontTitle
+		caption.TextSize = 13
+		caption.TextColor3 = Color3.fromRGB(255, 255, 255)
+		caption.TextXAlignment = Enum.TextXAlignment.Center
+		caption.TextYAlignment = Enum.TextYAlignment.Center
+		caption.TextWrapped = true
+		caption.TextTruncate = Enum.TextTruncate.None
+		caption.AutoLocalize = false
+		caption.ZIndex = 6
+		caption.Parent = btn
 		local badge = Instance.new("TextLabel")
 		badge.Name = "Badge"
 		badge.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
 		badge.BackgroundTransparency = 0.05
 		badge.AnchorPoint = Vector2.new(1, 0)
-		badge.Position = UDim2.new(1, -3, 0, 2)
-		badge.Size = UDim2.fromOffset(16, 14)
+		badge.Position = UDim2.new(1, -4, 0, 3)
+		badge.Size = UDim2.fromOffset(18, 16)
 		badge.Font = HudTheme.FontTitle
 		badge.TextSize = 11
 		badge.TextColor3 = Color3.fromRGB(255, 220, 160)
@@ -352,7 +376,7 @@ function MatchChrome.mount(gui: ScreenGui)
 		glyph.Name = "Glyph"
 		glyph.BackgroundTransparency = 1
 		glyph.AnchorPoint = Vector2.new(1, 0)
-		glyph.Position = UDim2.new(1, -3, 0, 2)
+		glyph.Position = UDim2.new(1, -4, 0, 3)
 		glyph.Size = UDim2.fromOffset(16, 16)
 		glyph.ScaleType = Enum.ScaleType.Fit
 		glyph.Visible = false
@@ -694,11 +718,16 @@ function MatchChrome.mount(gui: ScreenGui)
 	local stock = Instance.new("TextLabel")
 	stock.Name = "BuildStock"
 	stock.BackgroundTransparency = 1
-	stock.Size = UDim2.new(1, -8, 0, 24)
-	stock.Position = UDim2.fromOffset(4, 0)
+	stock.Size = UDim2.new(1, -20, 0, 36)
+	stock.Position = UDim2.fromOffset(10, 40)
 	stock.Font = HudTheme.FontBody
 	stock.TextSize = 13
 	stock.TextWrapped = true
+	stock.TextYAlignment = Enum.TextYAlignment.Center
+	local stockPad = Instance.new("UIPadding")
+	stockPad.PaddingLeft = UDim.new(0, 4)
+	stockPad.PaddingRight = UDim.new(0, 4)
+	stockPad.Parent = stock
 	stock.TextScaled = false
 	stock.TextXAlignment = Enum.TextXAlignment.Left
 	stock.TextColor3 = Color3.fromRGB(255, 220, 160)
@@ -757,9 +786,11 @@ function MatchChrome.mount(gui: ScreenGui)
 					glyph.Visible = false
 				end
 			end
-			local pad = spec.host:FindFirstChild("KeyPad")
-			if pad and pad:IsA("UIPadding") then
-				pad.PaddingRight = UDim.new(0, if hintOn then 24 else 6)
+			local caption = spec.host:FindFirstChild("Caption")
+			if caption and caption:IsA("GuiObject") then
+				local gutter = if hintOn then 28 else 8
+				local tall = if spec.host.Parent == hotbar then -4 else 0
+				caption.Size = UDim2.new(1, -(6 + gutter), 1, tall)
 			end
 		end
 	end
@@ -946,19 +977,20 @@ function MatchChrome.mount(gui: ScreenGui)
 			local contentH = 4 + 16 + rows * 58 + math.max(0, rows - 1) * 6
 			-- Stay inside BuildBody's window (title plus its own padding)
 			-- so the outer frame does not clip the last row.
-			local stockH = if drawer.w < 250 then 40 else 28
-			local bodyH = math.max(48, drawer.h - 56 - stockH)
+			local stockH = if drawer.w < 250 then 44 else 36
+			local bodyH = math.max(48, drawer.h - 48 - stockH)
 			local bodyW = math.max(40, drawer.w - 16)
-			buildBody.Position = UDim2.fromOffset(0, 40 + stockH)
-			buildBody.Size = UDim2.new(1, 0, 1, -(40 + stockH))
+			buildBody.Position = UDim2.fromOffset(0, 44 + stockH)
+			buildBody.Size = UDim2.new(1, 0, 1, -(44 + stockH))
 			buildBar.Position = UDim2.fromOffset(0, 0)
 			buildBar.Size = UDim2.fromOffset(bodyW, bodyH)
 			buildBar.CanvasSize = UDim2.fromOffset(0, math.max(contentH, bodyH))
 			local stock = edge:FindFirstChild("BuildStock")
 			if stock and stock:IsA("TextLabel") then
-				stock.Position = UDim2.fromOffset(8, 40)
-				stock.Size = UDim2.fromOffset(bodyW, stockH - 4)
+				stock.Position = UDim2.fromOffset(10, 42)
+				stock.Size = UDim2.fromOffset(math.max(40, drawer.w - 20), stockH - 4)
 				stock.TextWrapped = true
+				stock.TextSize = 13
 			end
 		end
 		local shop = gui:FindFirstChild("ShopDrawer")
@@ -967,6 +999,22 @@ function MatchChrome.mount(gui: ScreenGui)
 			shop.Position = UDim2.fromOffset(drawer.x, drawer.y)
 			shop.Size = UDim2.fromOffset(math.min(260, drawer.w), drawer.h)
 			shop.Active = true
+			shop.ClipsDescendants = true
+			local list = shop:FindFirstChild("List")
+			if list and list:IsA("ScrollingFrame") then
+				list.Position = UDim2.fromOffset(8, 82)
+				-- Leave a clear strip under the last visible row so Cartuchos is not sliced.
+				list.Size = UDim2.new(1, -16, 1, -98)
+				list.ClipsDescendants = true
+				list.ScrollBarThickness = 6
+				local inset = list:FindFirstChildOfClass("UIPadding")
+				if not inset then
+					inset = Instance.new("UIPadding")
+					inset.Parent = list
+				end
+				inset.PaddingBottom = UDim.new(0, 12)
+				inset.PaddingRight = UDim.new(0, 4)
+			end
 		end
 		local cardW = math.min(360, w - 48)
 		local summary = gui:FindFirstChild("Summary")
@@ -1017,6 +1065,7 @@ function MatchChrome.mount(gui: ScreenGui)
 			local fromBottom = 12
 			local fireW = 112
 			local fireH = 44
+			fire.AnchorPoint = Vector2.new(1, 1)
 			local touchGui = player:FindFirstChild("PlayerGui")
 			touchGui = touchGui and touchGui:FindFirstChild("TouchGui")
 			local jump = touchGui and touchGui:FindFirstChild("JumpButton", true)
@@ -1030,19 +1079,15 @@ function MatchChrome.mount(gui: ScreenGui)
 			local fireRight = guiRight - fromRight
 			local fireLeft = fireRight - fireW
 			local fireTop = guiBottom - fromBottom - fireH
+			-- Keep Atirar on the bottom row, left of jump and clear of Pausa.
+			fromBottom = 12
+			fireTop = guiBottom - fromBottom - fireH
 			if hitsRail(fireLeft, fireTop, fireW, fireH) then
 				local leftOfRail = railLeft - 8
 				if leftOfRail - fireW >= guiX + 8 then
 					fromRight = guiRight - leftOfRail
 					fireRight = leftOfRail
 					fireLeft = fireRight - fireW
-				end
-				fireTop = guiBottom - fromBottom - fireH
-			end
-			if hitsRail(fireLeft, fireTop, fireW, fireH) then
-				local below = railBottom + 8
-				if below + fireH <= guiBottom - 8 then
-					fromBottom = guiBottom - (below + fireH)
 				end
 			end
 			fire.Position = UDim2.new(1, -fromRight, 1, -fromBottom)
@@ -1097,17 +1142,22 @@ function MatchChrome.mount(gui: ScreenGui)
 			local skipH = 36
 			local skipW = math.min(220, math.max(140, hotbar.AbsoluteSize.X))
 			local localX = hotbar.AbsolutePosition.X - guiX
-			local localY = hotbar.AbsolutePosition.Y - guiY - skipH - 8
+			local localY = hotbar.AbsolutePosition.Y - guiY - skipH - 6
 			local coop = ready ~= nil and ready:IsA("GuiObject") and #Players:GetPlayers() > 1
 			if coop then
 				skipW = math.min(160, math.max(120, hotbar.AbsoluteSize.X - 108))
 			end
+			-- Phone: park the hold above the hotbar, left of the sightline and Atirar.
+			local phone = gui.AbsoluteSize.Y < 430
+				or UserInputService.PreferredInput == Enum.PreferredInput.Touch
+			local skipX = if phone
+				then localX
+				else localX + math.max(
+					0,
+					(hotbar.AbsoluteSize.X - skipW - (if coop then 112 else 0)) / 2
+				)
 			hold.AnchorPoint = Vector2.new(0, 0)
-			hold.Position = UDim2.fromOffset(
-				localX
-					+ math.max(0, (hotbar.AbsoluteSize.X - skipW - (if coop then 112 else 0)) / 2),
-				math.max(8, localY)
-			)
+			hold.Position = UDim2.fromOffset(skipX, math.max(8, localY))
 			hold.Size = UDim2.fromOffset(skipW, skipH)
 			hold.ZIndex = 10
 			if hold:IsA("TextButton") then
@@ -1134,22 +1184,33 @@ function MatchChrome.mount(gui: ScreenGui)
 
 	local function applyPaint()
 		local locale = "pt"
-		pauseBtn.Text = i18n.t("Pause", locale)
-		railBuild.Text = i18n.t("Build", locale)
+		local function setCaption(btn: TextButton, text: string)
+			local caption = btn:FindFirstChild("Caption")
+			if caption and caption:IsA("TextLabel") then
+				caption.Text = text
+			end
+		end
+		setCaption(pauseBtn, i18n.t("Pause", locale))
+		setCaption(railBuild, i18n.t("Build", locale))
 		local roleNow = player:GetAttribute("Role")
 		local roleKey = if roleNow == "Medic"
 			then "RoleMedic"
 			elseif roleNow == "Shooter" then "RoleShooter"
 			elseif roleNow == "Builder" then "RoleBuilder"
 			else nil
-		railRoles.Text = if roleKey
-			then i18n.f("RolesNow", locale, i18n.t(roleKey, locale))
-			else i18n.t("RolesButton", locale)
-		railRoles.TextWrapped = true
-		railRoles.TextSize = 12
-		railRoles.TextTruncate = Enum.TextTruncate.None
-		railRoles.ClipsDescendants = false
-		railShop.Text = i18n.t("Shop", locale)
+		setCaption(
+			railRoles,
+			if roleKey
+				then i18n.f("RolesNow", locale, i18n.t(roleKey, locale))
+				else i18n.t("RolesButton", locale)
+		)
+		local rolesCaption = railRoles:FindFirstChild("Caption")
+		if rolesCaption and rolesCaption:IsA("TextLabel") then
+			rolesCaption.TextWrapped = true
+			rolesCaption.TextSize = 12
+			rolesCaption.TextTruncate = Enum.TextTruncate.None
+		end
+		setCaption(railShop, i18n.t("Shop", locale))
 		continueBtn.Text = i18n.t("Continue", locale)
 		local phase = phaseOf()
 		if phase == "lost" or phase == "clear" then
@@ -1209,16 +1270,30 @@ function MatchChrome.mount(gui: ScreenGui)
 		local reserve = tonumber(
 			player:GetAttribute(if gunId == "Pump" then "PumpAmmo" else "PistolAmmo")
 		) or 0
-		gunSlot.Text = string.format("%s\n%d / %d", gunName, mag, reserve)
+		local function setCaption(btn: TextButton, text: string)
+			local caption = btn:FindFirstChild("Caption")
+			if caption and caption:IsA("TextLabel") then
+				caption.Text = text
+				caption.TextColor3 = Color3.fromRGB(255, 255, 255)
+			end
+		end
+		setCaption(gunSlot, string.format("%s\n%d / %d", gunName, mag, reserve))
 		local meleeId = player:GetAttribute("MeleeId")
-		knifeSlot.Text = if typeof(meleeId) == "string" and meleeId ~= ""
-			then i18n.t(meleeId, locale)
-			else i18n.t("Knife", locale)
+		setCaption(
+			knifeSlot,
+			if typeof(meleeId) == "string" and meleeId ~= ""
+				then i18n.t(meleeId, locale)
+				else i18n.t("Knife", locale)
+		)
 		local reloading = player:GetAttribute("Reloading") == true
-		reloadSlot.Text = i18n.t(if reloading then "Reloading" else "Reload", locale)
+		setCaption(reloadSlot, i18n.t(if reloading then "Reloading" else "Reload", locale))
 		local function mark(btn: TextButton, on: boolean)
 			btn.BackgroundColor3 = if on then HudTheme.Accent else Color3.fromRGB(24, 24, 28)
 			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			local caption = btn:FindFirstChild("Caption")
+			if caption and caption:IsA("TextLabel") then
+				caption.TextColor3 = Color3.fromRGB(255, 255, 255)
+			end
 		end
 		local gunOn = id == "Pistol" or id == "Pump"
 		local meleeOn = id == "Knife" or id == "Hammer" or id == "Bat"
@@ -1234,14 +1309,19 @@ function MatchChrome.mount(gui: ScreenGui)
 		end
 		local stock = edge:FindFirstChild("BuildStock")
 		if stock and stock:IsA("TextLabel") then
-			stock.Text = i18n.f(
-				"StockLine",
-				locale,
+			stock.Text = string.format(
+				"%s %d · %s %d\n%s %d · %s %d",
+				i18n.t("Wood", locale),
 				tonumber(player:GetAttribute("Wood")) or 0,
+				i18n.t("Stone", locale),
 				tonumber(player:GetAttribute("Stone")) or 0,
+				i18n.t("Metal", locale),
 				tonumber(player:GetAttribute("Metal")) or 0,
+				i18n.t("Trap", locale),
 				tonumber(player:GetAttribute("Trap")) or 0
 			)
+			stock.TextWrapped = true
+			stock.TextXAlignment = Enum.TextXAlignment.Left
 		end
 		local role = player:GetAttribute("Role")
 		local perkKey = if role == "Medic"
@@ -1423,6 +1503,19 @@ function MatchChrome.mount(gui: ScreenGui)
 	player.AttributeChanged:Connect(function()
 		task.defer(paint)
 	end)
+	gui.ChildAdded:Connect(function(child)
+		if child.Name == "FireButton" or child.Name == "RotateButton" then
+			task.defer(paint)
+		end
+	end)
+	local playerGui = player:FindFirstChild("PlayerGui")
+	if playerGui then
+		playerGui.ChildAdded:Connect(function(child)
+			if child.Name == "TouchGui" then
+				task.defer(paint)
+			end
+		end)
+	end
 	player.CharacterAdded:Connect(function(character)
 		character.ChildAdded:Connect(paint)
 		character.ChildRemoved:Connect(paint)

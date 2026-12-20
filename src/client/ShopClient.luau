@@ -191,10 +191,11 @@ function ShopClient.mount()
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0, 0)
 	panel.Position = UDim2.fromOffset(8, 72)
-	panel.Size = UDim2.fromOffset(260, 420)
+	panel.Size = UDim2.fromOffset(260, 560)
 	panel.BackgroundColor3 = HudTheme.Bg
 	panel.Visible = false
 	panel.Active = true
+	panel.ClipsDescendants = true
 	panel.Parent = gui
 	HudHelpers.corner(panel, 10)
 	HudHelpers.stroke(panel, HudTheme.Accent, 2)
@@ -249,14 +250,19 @@ function ShopClient.mount()
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "List"
 	scroll.Position = UDim2.fromOffset(8, 82)
-	scroll.Size = UDim2.new(1, -16, 1, -90)
+	scroll.Size = UDim2.new(1, -16, 1, -94)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollBarThickness = 6
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.ClipsDescendants = true
 	scroll.Parent = panel
+	local listPad = Instance.new("UIPadding")
+	listPad.PaddingBottom = UDim.new(0, 10)
+	listPad.PaddingRight = UDim.new(0, 4)
+	listPad.Parent = scroll
 	list = scroll
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 6)
