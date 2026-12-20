@@ -1061,7 +1061,7 @@ function MatchChrome.mount(gui: ScreenGui)
 					leftLimit =
 						math.max(leftLimit, stick.AbsolutePosition.X + stick.AbsoluteSize.X + 12)
 				end
-				local rightLimit = fireLeft - 8
+				local rightLimit = if fire.Visible then fireLeft - 8 else guiRight - 12
 				local top = guiY + hot.y
 				local height = hot.h
 				if top < railBottom and rightLimit > railLeft then
@@ -1385,7 +1385,10 @@ function MatchChrome.mount(gui: ScreenGui)
 	paint()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(placePill)
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshBadges)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		refreshBadges()
+		place()
+	end)
 	local camera = workspace.CurrentCamera
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(placePill)

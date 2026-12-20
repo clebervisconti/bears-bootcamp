@@ -295,24 +295,16 @@ function Controls.mount(
 		hum:Move(world, false)
 	end)
 
-	local function wantsStick(): boolean
-		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
-			return false
-		end
-		local cam = workspace.CurrentCamera
-		local size = if cam then cam.ViewportSize else Vector2.new(1280, 800)
-		return size.X <= 1100 or size.Y <= 720
-	end
-
 	local function layout()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local building = handlers.isBuilding()
-		local narrow = wantsStick()
 		local modal = gui:GetAttribute("HudModal") == true
 		build.Enabled = building and not modal
-		fireBtn.Visible = not modal and not building and handlers.hasWeapon()
-		rotateBtn.Visible = not modal and (touch or narrow) and building
-		stick.Visible = not modal and narrow and not building
+		-- Fire and rotate show on touch. Desktop and gamepad keep the hotbar clear.
+		fireBtn.Visible = touch and not modal and not building and handlers.hasWeapon()
+		rotateBtn.Visible = touch and not modal and building
+		-- Touch movement stays on Roblox's thumbstick.
+		stick.Visible = false
 		local character = player.Character
 		local tool = character and character:FindFirstChildOfClass("Tool")
 		local weaponId = tool and tool:GetAttribute("WeaponId")
