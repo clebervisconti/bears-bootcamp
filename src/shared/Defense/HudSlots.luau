@@ -5,8 +5,8 @@
 
 	During a fight the chrome is a top-left vital cluster, a thin wave
 	pill, four buttons tucked at the top-right, and a hotbar on the
-	bottom edge. Menus use the left drawer, which stops before the
-	center third and above the thumbstick.
+	bottom edge. 	Menus use the left drawer, which stops before the
+	center third and above the hotbar.
 ]]
 
 local HudSlots = {}
@@ -152,8 +152,9 @@ function HudSlots.place(width: number, height: number): { [string]: Box }
 	if w >= 900 then
 		drawerW = math.min(260, limit)
 	end
-	local floorY = if crowded then h - 156 else h - 8
-	floorY = math.min(floorY, hotbar.y - 8)
+	-- The left drawer stays above the hotbar and scrolls. On a short phone
+	-- it covers the thumbstick only while open; MatchChrome hides the stick then.
+	local floorY = math.min(h - 8, hotbar.y - 8)
 	local drawer = box(MARGIN, drawerTop, math.max(1, drawerW), math.max(60, floorY - drawerTop))
 
 	slots.life = life

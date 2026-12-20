@@ -1353,6 +1353,12 @@ function MatchChrome.mount(gui: ScreenGui)
 			releaseFocus()
 		end
 		lastOpen = openName
+		local menuOpen = openName ~= nil or paused or modalKind() ~= nil
+		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+			GuiService.TouchControlsEnabled = playing and not menuOpen
+		else
+			GuiService.TouchControlsEnabled = true
+		end
 	end
 
 	paint = function()

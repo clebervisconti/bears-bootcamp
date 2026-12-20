@@ -376,6 +376,8 @@ function DefenseHud.mount()
 	gui.IgnoreGuiInset = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	-- Above TouchGui so phone taps reach the hotbar, drawers, and hold-to-skip.
+	gui.DisplayOrder = 4
 	gui.Parent = player:WaitForChild("PlayerGui")
 	hudGui = gui
 	local fit = Instance.new("UIScale")
