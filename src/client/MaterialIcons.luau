@@ -19,7 +19,14 @@ local LOOKS: { [string]: Look } = {
 	Trap = { color = Color3.fromRGB(90, 92, 98), material = Enum.Material.Metal },
 }
 
-local function block(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?)
+local function block(
+	parent: Instance,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	shape: Enum.PartType?
+)
 	local p = Instance.new("Part")
 	p.Anchored = true
 	p.Size = size
@@ -37,24 +44,89 @@ local function scene(world: WorldModel, id: string)
 	local look = LOOKS[id] or LOOKS.Wood
 	if id == "Wood" then
 		-- Three logs in a pile.
-		block(world, Vector3.new(4, 1.2, 1.2), CFrame.new(0, -0.5, -0.65), look.color, Enum.Material.Wood, Enum.PartType.Cylinder)
-		block(world, Vector3.new(4, 1.2, 1.2), CFrame.new(0, -0.5, 0.65), look.color, Enum.Material.Wood, Enum.PartType.Cylinder)
-		block(world, Vector3.new(4, 1.2, 1.2), CFrame.new(0, 0.55, 0), Color3.fromRGB(140, 92, 50), Enum.Material.Wood, Enum.PartType.Cylinder)
+		block(
+			world,
+			Vector3.new(4, 1.2, 1.2),
+			CFrame.new(0, -0.5, -0.65),
+			look.color,
+			Enum.Material.Wood,
+			Enum.PartType.Cylinder
+		)
+		block(
+			world,
+			Vector3.new(4, 1.2, 1.2),
+			CFrame.new(0, -0.5, 0.65),
+			look.color,
+			Enum.Material.Wood,
+			Enum.PartType.Cylinder
+		)
+		block(
+			world,
+			Vector3.new(4, 1.2, 1.2),
+			CFrame.new(0, 0.55, 0),
+			Color3.fromRGB(140, 92, 50),
+			Enum.Material.Wood,
+			Enum.PartType.Cylinder
+		)
 	elseif id == "Stone" then
-		block(world, Vector3.new(2.4, 1.8, 2.2), CFrame.Angles(0.2, 0.5, 0.1), look.color, look.material)
-		block(world, Vector3.new(1.4, 1.2, 1.3), CFrame.new(1.2, -0.4, 0.8) * CFrame.Angles(0.4, 0.2, 0.3), Color3.fromRGB(115, 115, 122), look.material)
+		block(
+			world,
+			Vector3.new(2.4, 1.8, 2.2),
+			CFrame.Angles(0.2, 0.5, 0.1),
+			look.color,
+			look.material
+		)
+		block(
+			world,
+			Vector3.new(1.4, 1.2, 1.3),
+			CFrame.new(1.2, -0.4, 0.8) * CFrame.Angles(0.4, 0.2, 0.3),
+			Color3.fromRGB(115, 115, 122),
+			look.material
+		)
 	elseif id == "Metal" then
 		block(world, Vector3.new(3, 0.6, 1.6), CFrame.new(0, -0.5, 0), look.color, look.material)
-		block(world, Vector3.new(3, 0.6, 1.6), CFrame.new(0.3, 0.15, 0.1) * CFrame.Angles(0, 0.25, 0), Color3.fromRGB(150, 158, 170), look.material)
-		block(world, Vector3.new(3, 0.6, 1.6), CFrame.new(-0.2, 0.8, -0.1) * CFrame.Angles(0, -0.2, 0), look.color, look.material)
+		block(
+			world,
+			Vector3.new(3, 0.6, 1.6),
+			CFrame.new(0.3, 0.15, 0.1) * CFrame.Angles(0, 0.25, 0),
+			Color3.fromRGB(150, 158, 170),
+			look.material
+		)
+		block(
+			world,
+			Vector3.new(3, 0.6, 1.6),
+			CFrame.new(-0.2, 0.8, -0.1) * CFrame.Angles(0, -0.2, 0),
+			look.color,
+			look.material
+		)
 	else
 		-- A round trap with steel teeth.
-		block(world, Vector3.new(0.3, 3.2, 3.2), CFrame.Angles(0, 0, math.pi / 2), look.color, look.material, Enum.PartType.Cylinder)
+		block(
+			world,
+			Vector3.new(0.3, 3.2, 3.2),
+			CFrame.Angles(0, 0, math.pi / 2),
+			look.color,
+			look.material,
+			Enum.PartType.Cylinder
+		)
 		for i = 0, 9 do
 			local a = i / 10 * math.pi * 2
-			block(world, Vector3.new(0.25, 0.6, 0.25), CFrame.new(math.cos(a) * 1.3, 0.4, math.sin(a) * 1.3), Color3.fromRGB(210, 210, 220), Enum.Material.Metal)
+			block(
+				world,
+				Vector3.new(0.25, 0.6, 0.25),
+				CFrame.new(math.cos(a) * 1.3, 0.4, math.sin(a) * 1.3),
+				Color3.fromRGB(210, 210, 220),
+				Enum.Material.Metal
+			)
 		end
-		block(world, Vector3.new(0.35, 0.9, 0.9), CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(200, 40, 40), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+		block(
+			world,
+			Vector3.new(0.35, 0.9, 0.9),
+			CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			Color3.fromRGB(200, 40, 40),
+			Enum.Material.SmoothPlastic,
+			Enum.PartType.Cylinder
+		)
 	end
 end
 
@@ -100,7 +172,8 @@ function MaterialIcons.popup(id: string, text: string)
 	popupGui = gui
 
 	local textSize = 15
-	local measured = TextService:GetTextSize(text, textSize, Enum.Font.GothamBold, Vector2.new(168, 40))
+	local measured =
+		TextService:GetTextSize(text, textSize, Enum.Font.GothamBold, Vector2.new(168, 40))
 	local textW = math.clamp(math.ceil(measured.X) + 8, 72, 176)
 	local cardW = 8 + 32 + 8 + textW + 10
 	local cardH = 44

@@ -166,12 +166,78 @@ for _, screen in screens do
 	if hotbar and hotbar.w > 0 then
 		local stick = { x = 0, y = h - 156, w = 156, h = 156 }
 		local fireW = if crowded then 274 else 160
+		-- Short screens: the compact hotbar keeps clear of the measured
+		-- Atirar + Pular footprint instead of the 274 px keep-out (cycle 3).
+		if h < 430 then
+			fireW = HudSlots.CompactRightKeep
+		end
 		local fire = { x = w - fireW, y = h - 80, w = fireW, h = 80 }
 		check(tag .. " hotbar misses the thumbstick", not HudSlots.overlaps(hotbar, stick))
+		check(
+			tag .. " hotbar slots >= 44 px",
+			math.floor((hotbar.w - HudSlots.gap() * 2) / 3) >= 44
+		)
 		check(tag .. " hotbar misses Atirar", not HudSlots.overlaps(hotbar, fire))
 		check(tag .. " hotbar sits on the bottom edge", hotbar.y + hotbar.h >= h - 12)
 	elseif w >= 600 then
 		check(tag .. " hotbar is present", false)
+	end
+	-- Campaign item row and bear line (cycle 2): no overlap with anything but
+	-- the left drawer (a menu; the row hides while it is open), 44 px targets,
+	-- outside the centre band, clear of the thumbstick and of Atirar/Pular.
+	local stick = { x = 0, y = h - 156, w = 156, h = 156 }
+	local fireW = if crowded then 274 else 160
+	local fire = { x = w - fireW, y = h - 80, w = fireW, h = 80 }
+	for _, extra in { "items", "line", "team", "sign" } do
+		local item = slots[extra]
+		check(tag .. " has " .. extra, item ~= nil)
+		if item and item.w > 0 and item.h > 0 then
+			check(tag .. " " .. extra .. " inside", HudSlots.inside(item, w, h))
+			check(tag .. " " .. extra .. " leaves the center", not HudSlots.overlaps(item, center))
+			check(
+				tag .. " " .. extra .. " misses the thumbstick",
+				not HudSlots.overlaps(item, stick)
+			)
+			check(tag .. " " .. extra .. " misses Atirar/Pular", not HudSlots.overlaps(item, fire))
+			for _, name in names do
+				if name ~= "drawer" and slots[name] then
+					check(
+						tag .. " " .. extra .. "/" .. name,
+						not HudSlots.overlaps(item, slots[name])
+					)
+				end
+			end
+		end
+	end
+	-- Teammate list (cycle 3, E11-S2): right edge, 22 px rows, up to 4.
+	if slots.team and slots.team.w > 0 then
+		check(tag .. " team on the right edge", slots.team.x > w * 0.67)
+		check(tag .. " team rows", slots.teamRow.w >= 1 and slots.teamRow.w <= 4)
+		check(tag .. " team clear of the rail", not HudSlots.overlaps(slots.team, slots.pause))
+	elseif h >= 600 then
+		check(tag .. " team list present", false)
+	end
+	-- Horde warning sign (cycle 3): always somewhere on the edge in landscape.
+	if w > h then
+		check(tag .. " horde sign present", slots.sign and slots.sign.w > 0)
+		if slots.sign and slots.toast then
+			check(
+				tag .. " horde sign under the toast",
+				not HudSlots.overlaps(slots.sign, slots.toast)
+			)
+		end
+	end
+	if slots.items and slots.line then
+		check(tag .. " items/line", not HudSlots.overlaps(slots.items, slots.line))
+	end
+	if slots.items and slots.items.w > 0 then
+		check(tag .. " item slot >= 44 px", slots.itemSize.w >= 44 and slots.itemSize.h >= 44)
+	elseif w >= 560 then
+		check(tag .. " item row is present", false)
+	end
+	-- Portrait (390 wide) never happens in play: StarterGui is LandscapeSensor.
+	if slots.line and slots.line.w > 0 and w >= 480 then
+		check(tag .. " bear line wide enough", slots.line.w >= 160)
 	end
 	check(tag .. " no language button", slots.locale == nil)
 	check(tag .. " no actions drawer", slots.actions == nil)

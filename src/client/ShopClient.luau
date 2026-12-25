@@ -13,6 +13,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
+local AmmoRule = require(Shared:WaitForChild("Campaign"):WaitForChild("AmmoRule"))
+local ChapterRule = require(Shared:WaitForChild("Campaign"):WaitForChild("ChapterRule"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -40,6 +42,28 @@ local ROWS = {
 	{ id = "Trap", price = Balance.TrapPrice },
 }
 
+-- Campaign (E6): the rest-room shop also sells the items, prices from Balance.
+local function rowsNow(): { { id: string, price: number } }
+	local state = ReplicatedStorage:FindFirstChild(Names.State)
+	if not state or state:GetAttribute("Mode") ~= "campanha" then
+		return ROWS
+	end
+	local list = table.clone(ROWS)
+	-- B9: campaign weapon prices (Pump 600).
+	for i, row in list do
+		if (Balance.Weapons :: any)[row.id] then
+			list[i] = { id = row.id, price = Balance.weaponPrice(row.id, true) }
+		end
+	end
+	for _, id in Balance.CampaignItemOrder do
+		local spec = (Balance.CampaignItems :: any)[id]
+		if spec then
+			table.insert(list, { id = id, price = spec.price })
+		end
+	end
+	return list
+end
+
 local function owned(id: string): boolean
 	if id == "Knife" then
 		return true
@@ -59,6 +83,24 @@ local function owned(id: string): boolean
 	return false
 end
 
+-- Cycle 7c item 4: campaign ammo rows say "Munição cheia" with a full
+-- reserve (defense rows unchanged).
+local AMMO_WEAPON = { PistolAmmo = "Pistol", PumpAmmo = "Pump" }
+local function ammoFullRow(id: string): boolean
+	local weapon = AMMO_WEAPON[id]
+	local state = ReplicatedStorage:FindFirstChild(Names.State)
+	if not weapon or not state or state:GetAttribute("Mode") ~= "campanha" then
+		return false
+	end
+	local reserve = player:GetAttribute(id)
+	local max = (Balance.AmmoMax :: any)[weapon]
+	return AmmoRule.shopRow(
+		owned(weapon),
+		if typeof(reserve) == "number" then reserve else 0,
+		if typeof(max) == "number" then max else math.huge
+	) == "full"
+end
+
 local function fire(action: string, a: any)
 	local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
 	local remote = folder and folder:FindFirstChild(Remotes.DefenseAction)
@@ -68,6 +110,19 @@ local function fire(action: string, a: any)
 end
 
 local function nearShop(): boolean
+	-- Cycle 7b item 1: the campaign sells anywhere in FinalePrep and the
+	-- finale pauses (the server decides; this only picks the hint text).
+	local state = ReplicatedStorage:FindFirstChild(Names.State)
+	if
+		state
+		and state:GetAttribute("Mode") == "campanha"
+		and ChapterRule.shopAnywhere(
+			state:GetAttribute("ChapterState"),
+			state:GetAttribute("Phase")
+		)
+	then
+		return true
+	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
@@ -98,7 +153,7 @@ local function fill()
 		end
 	end
 	local coins = player:GetAttribute("Coins") or 0
-	for _, row in ROWS do
+	for _, row in rowsNow() do
 		local btn = Instance.new("TextButton")
 		-- 44 px rows: big enough to tap on a phone (QA UI review).
 		btn.Size = UDim2.new(1, 0, 0, 56)
@@ -127,6 +182,10 @@ local function fill()
 		then
 			btn.Text = "  " .. name .. " — " .. i18n.t("Owned", locale)
 			btn.AutoButtonColor = false
+		elseif ammoFullRow(row.id) then
+			btn.Text = "  " .. name .. " — " .. i18n.t("Full", locale)
+			btn.AutoButtonColor = false
+			btn.BackgroundColor3 = Color3.fromRGB(48, 48, 52)
 		else
 			btn.Text = "  " .. name .. " — " .. i18n.f("Price", locale, row.price)
 			if typeof(coins) == "number" and coins < row.price then
@@ -140,7 +199,7 @@ local function fill()
 		HudHelpers.corner(btn, 6)
 		btn.Parent = list
 		btn.MouseButton1Click:Connect(function()
-			if row.id == "Knife" then
+			if row.id == "Knife" or ammoFullRow(row.id) then
 				return
 			end
 			if
@@ -275,6 +334,20 @@ function ShopClient.mount()
 		paintExplain()
 		close.Text = "X"
 	end)
+	-- Cycle 7c item 4: repaint an open Loja when an ammo row turns full or
+	-- stops being full (box pickup, reload), not on every shot.
+	for id in AMMO_WEAPON do
+		local was = ammoFullRow(id)
+		player:GetAttributeChangedSignal(id):Connect(function()
+			local now = ammoFullRow(id)
+			if now ~= was then
+				was = now
+				if open then
+					fill()
+				end
+			end
+		end)
+	end
 	DefenseHud.on("locale", function()
 		title.Text = i18n.t("Shop", DefenseHud.locale())
 		paintExplain()

@@ -17,6 +17,7 @@ local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local i18n = require(Shared:WaitForChild("i18n"))
+local CampaignText = require(Shared:WaitForChild("Campaign"):WaitForChild("CampaignText"))
 local DefenseHud = require(script.Parent.DefenseHud)
 
 local GameFeel = {}
@@ -211,7 +212,12 @@ function GameFeel.mount(gui: ScreenGui)
 		-- The one next-step line carries the lesson. This card covered the chest.
 		list.Visible = false
 		placeChecklist()
-		if phase == "lost" or phase == "clear" then
+		if (phase == "lost" or phase == "clear") and state and CampaignText.isCampaign(state) then
+			-- Campaign Vitória / Fim de jogo: Campaign/EndCard draws the card
+			-- (cycle 4 item 11); this text card stays hidden.
+			summary.Visible = false
+			summary.Text = CampaignText.summary(state, player, locale)
+		elseif phase == "lost" or phase == "clear" then
 			summary.Visible = true
 			local coins = tonumber(player:GetAttribute("Coins")) or 0
 			local banner = if state then state:GetAttribute("Banner") else ""
@@ -341,6 +347,11 @@ function GameFeel.mount(gui: ScreenGui)
 						cue("rbxasset://sounds/electronicpingshort.wav", 0.35)
 					end
 					paint()
+				elseif name == "StatZumbis" or name == "StatSalvos" or name == "StatTempo" then
+					local phase = state:GetAttribute("Phase")
+					if phase == "clear" or phase == "lost" then
+						paint()
+					end
 				elseif name == "KingWarn" then
 					showKing()
 				elseif name == "TrophyHurt" then

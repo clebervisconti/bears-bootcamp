@@ -95,7 +95,8 @@ function TeleportBar.mount(gui: ScreenGui)
 		end
 		local function sync()
 			local phase = state:GetAttribute("Phase")
-			bar.Visible = phase ~= "wave"
+			-- The school/gun-shop teleports do not exist in the campaign.
+			bar.Visible = phase ~= "wave" and state:GetAttribute("Mode") ~= "campanha"
 			local open = state:GetAttribute("SchoolHeld") == true and phase == "clear"
 			local yard = buttons.yard
 			local church = buttons.church

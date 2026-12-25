@@ -288,6 +288,14 @@ end
 
 local function placeStep(): boolean
 	local state = ReplicatedStorage:FindFirstChild(Names.State)
+	-- Cycle 4 finding 10: the defense build tutorial follows the cursor (or
+	-- the screen centre on gamepad) outside build mode. In the campaign rest
+	-- rooms are not build pads, so it drew the red "refused cell" disc
+	-- (PlaceStain) next to the bear in Descanso0/1/2. The campaign teaches
+	-- building through the radio; no cursor preview there.
+	if state and state:GetAttribute("Mode") == "campanha" then
+		return false
+	end
 	local phase = if state then state:GetAttribute("Phase") else ""
 	if phase ~= "build" and phase ~= "break" then
 		return false
@@ -601,7 +609,14 @@ function BuildClient.mount(gui: ScreenGui)
 			return
 		end
 		if not building and not placeStep() then
-			if ring and ring.Parent then
+			-- Hide every preview piece, not only when the ring is up: the
+			-- red stain could stay behind on its own (finding 10).
+			if
+				(ring and ring.Parent)
+				or (stain and stain.Parent)
+				or (ghost and ghost.Parent)
+				or (arrow and arrow.Parent)
+			then
 				hidePreview()
 			end
 			return

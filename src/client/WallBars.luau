@@ -23,7 +23,11 @@ local function drop(part: BasePart)
 end
 
 local function track(inst: Instance)
-	if not inst:IsA("BasePart") or bars[inst] or typeof(inst:GetAttribute("MaxCoverHealth")) ~= "number" then
+	if
+		not inst:IsA("BasePart")
+		or bars[inst]
+		or typeof(inst:GetAttribute("MaxCoverHealth")) ~= "number"
+	then
 		return
 	end
 	local part = inst

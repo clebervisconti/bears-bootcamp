@@ -1,3 +1,5 @@
+> **Historical, 2026-12-23.** The campaign design in [`campanha-scope.md`](campanha-scope.md) is the new design document. This file stays as the record of the 12 Dec meeting rules. Its locked rules still apply to the defense game on `main` (`Config.Mode = "defesa"`). For the campaign, D1 is a working default until Cleber's test, not an approval ([`DECISIONS.md`](DECISIONS.md)); the three zombie types stay as designed today (Cleber, 23 Dec 2026, 17:56).
+
 # Bears Bootcamp — Zombie defense scope
 
 **For:** Cleber Visconti  

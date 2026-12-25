@@ -50,7 +50,16 @@ local function insideCourtyard(point: Vector3): boolean
 		return true
 	end
 	local church = Workspace:FindFirstChild(Names.Church)
-	return onPad(church and church:FindFirstChild("Ground"), point)
+	if onPad(church and church:FindFirstChild("Ground"), point) then
+		return true
+	end
+	-- Campaign floors tagged BuildPad (none exist in "defesa").
+	for _, pad in CollectionService:GetTagged(Names.Tags.BuildPad) do
+		if onPad(pad, point) then
+			return true
+		end
+	end
+	return false
 end
 
 local function nearTrophy(point: Vector3): boolean
@@ -122,7 +131,11 @@ function Placement.check(
 	local door = false
 	local blocked = false
 	for _, hit in Workspace:GetPartBoundsInBox(cf + Vector3.new(0, size.Y * 0.1, 0), shrink, params) do
-		if hit.CanCollide and hit.Transparency < 1 and not string.find(hit.Name, "Head", 1, true) then
+		if
+			hit.CanCollide
+			and hit.Transparency < 1
+			and not string.find(hit.Name, "Head", 1, true)
+		then
 			blocked = true
 			if isDoor(hit) then
 				door = true

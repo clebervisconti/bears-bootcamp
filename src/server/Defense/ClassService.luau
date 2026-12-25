@@ -52,10 +52,12 @@ function ClassService.init()
 				if ClassService.studying(player) then
 					local due = next[player]
 					if not due then
-						next[player] = now + rng:NextNumber(Balance.ClassPayMin, Balance.ClassPayMax)
+						next[player] = now
+							+ rng:NextNumber(Balance.ClassPayMin, Balance.ClassPayMax)
 					elseif now >= due then
 						PlayerState.addCoins(player, Balance.ClassPay)
-						next[player] = now + rng:NextNumber(Balance.ClassPayMin, Balance.ClassPayMax)
+						next[player] = now
+							+ rng:NextNumber(Balance.ClassPayMin, Balance.ClassPayMax)
 					end
 				else
 					next[player] = nil

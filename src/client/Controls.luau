@@ -12,6 +12,10 @@
 	Shop             G          D-pad down               Loja
 	Roles            F          D-pad left               Funções
 	Pause            P          D-pad up                 Pausa
+	-- campaign items (E6), item row on the left edge --
+	Kit              3          D-pad right              Kit slot
+	Suco             4          L3 (left stick click)    Suco slot
+	Throw            5          L2                       Arremesso slot
 	-- while building (this context sinks R so it does not reload) --
 	Place            click      L2                       tap the ground
 	Rotate           R          B / Circle               Rotate button
@@ -46,6 +50,9 @@ export type Handlers = {
 	isBuilding: () -> boolean,
 	onBuilding: ((boolean) -> ()) -> (),
 	hasWeapon: () -> boolean,
+	useKit: (() -> ())?,
+	useSuco: (() -> ())?,
+	useThrow: (() -> ())?,
 }
 
 type Binding = { key: Enum.KeyCode?, button: GuiButton? }
@@ -182,6 +189,33 @@ function Controls.mount(
 		{ { key = Enum.KeyCode.Two }, { key = Enum.KeyCode.ButtonR1 } },
 		handlers.equipMelee
 	)
+	-- Campaign items. None of these keys touch Jump (Space / A) or Fire (R2).
+	-- L2 is Place only inside BuildContext, which sinks while building.
+	local useKit, useSuco, useThrow = handlers.useKit, handlers.useSuco, handlers.useThrow
+	if useKit then
+		action(
+			play,
+			"UseKit",
+			{ { key = Enum.KeyCode.Three }, { key = Enum.KeyCode.DPadRight } },
+			useKit
+		)
+	end
+	if useSuco then
+		action(
+			play,
+			"UseSuco",
+			{ { key = Enum.KeyCode.Four }, { key = Enum.KeyCode.ButtonL3 } },
+			useSuco
+		)
+	end
+	if useThrow then
+		action(
+			play,
+			"UseThrow",
+			{ { key = Enum.KeyCode.Five }, { key = Enum.KeyCode.ButtonL2 } },
+			useThrow
+		)
+	end
 
 	local build = Instance.new("InputContext")
 	build.Name = "BuildContext"
@@ -205,7 +239,8 @@ function Controls.mount(
 	)
 	action(build, "PrevPiece", { { key = Enum.KeyCode.DPadLeft } }, handlers.prevPiece)
 
-	fireBtn.Size = UDim2.fromOffset(128, 52)
+	-- MatchChrome places it from the live JumpButton (TouchFit); same size here.
+	fireBtn.Size = UDim2.fromOffset(112, 48)
 	fireBtn.TextSize = 18
 	fireBtn.TextScaled = false
 

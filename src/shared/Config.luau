@@ -2,9 +2,19 @@
 --[[
 	Bears Bootcamp identity. Night school defense is the playable loop.
 	Numbers live in Defense/Balance.
+
+	Mode picks the loop (ADR-005). The committed default is "campanha", the
+	chapter campaign (Act 1 "A Escola"), so live servers launch Act 1 (E14-S2).
+	"defesa" is the school defense game, unchanged, until the E14-S3 cleanup.
+	In Studio only, a Workspace attribute GameMode ("defesa" or "campanha")
+	overrides this for a playtest without editing the committed default; live
+	servers ignore it (see Campaign/Mode.luau and docs/campanha-progress.md).
 ]]
 
+export type GameMode = "defesa" | "campanha"
+
 local Config = {
+	Mode = "campanha" :: GameMode,
 	ProductName = "Bears Bootcamp",
 	DefaultLocale = "pt",
 	SupportedLocales = { "pt", "en" },

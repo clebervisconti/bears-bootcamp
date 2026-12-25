@@ -14,6 +14,22 @@ local PlayerState = require(script.Parent.PlayerState)
 
 local ShopService = {}
 
+-- Campaign items (E6) are sold here too; the campaign binds this hook.
+-- Returns handled and a toast reason (nil reason = bought). Nil in "defesa".
+local extraBuy: ((Player, string) -> (boolean, string?))? = nil
+
+function ShopService.useExtra(fn: (Player, string) -> (boolean, string?))
+	extraBuy = fn
+end
+
+-- Cycle 7b item 1: the campaign may let a bear buy away from a desk (finale
+-- prep and pauses). Nil in "defesa": the desk distance rule always applies.
+local anywhere: ((Player) -> boolean)? = nil
+
+function ShopService.useAnywhere(fn: (Player) -> boolean)
+	anywhere = fn
+end
+
 local WEAPONS = { Hammer = true, Bat = true, Pistol = true, Pump = true }
 
 local function nearShop(player: Player): boolean
@@ -38,8 +54,14 @@ function ShopService.buy(player: Player, itemId: string): string?
 	if not rec or rec.downed or rec.finished then
 		return "CantNow"
 	end
-	if not nearShop(player) then
+	if not nearShop(player) and not (anywhere and anywhere(player)) then
 		return "TooFar"
+	end
+	if extraBuy then
+		local handled, reason = extraBuy(player, itemId)
+		if handled then
+			return reason
+		end
 	end
 	if WEAPONS[itemId] then
 		if rec.owned[itemId] then

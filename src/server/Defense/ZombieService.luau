@@ -16,13 +16,26 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
+local ItemRule = require(Shared:WaitForChild("Campaign"):WaitForChild("ItemRule"))
+local BodyCheck = require(Shared:WaitForChild("Defense"):WaitForChild("BodyCheck"))
+local SpawnSlots = require(Shared:WaitForChild("Defense"):WaitForChild("SpawnSlots"))
 
 local BuildService = require(script.Parent.BuildService)
 local CollisionGroups = require(script.Parent.CollisionGroups)
 local PlayerState = require(script.Parent.PlayerState)
 
 type ZombieType = "Zombie" | "Lava" | "King" | "Yard"
-type Queued = { typeName: ZombieType, wave: number }
+-- at/wander are campaign-only (director spawns). Nil keeps the defense entrances.
+-- returns: times this body was already put back (cycle 6 lost/stuck rule).
+-- waitSince: first time it found no free spawn slot.
+type Queued = {
+	typeName: ZombieType,
+	wave: number,
+	at: CFrame?,
+	wander: boolean?,
+	returns: number?,
+	waitSince: number?,
+}
 
 type Agent = {
 	model: Model,
@@ -43,6 +56,18 @@ type Agent = {
 	alive: boolean,
 	id: number,
 	cut: boolean,
+	wander: boolean,
+	-- Campaign map spawn (enqueueAt) and consecutive NoPath results.
+	placed: boolean,
+	pathFails: number,
+	-- Campaign throwables (E6): walk to a point or follow a marked zombie.
+	lureUntil: number,
+	lureAt: Vector3?,
+	lureModel: Model?,
+	-- Cycle 6 item 1: lost/stuck bodies.
+	returns: number,
+	origin: CFrame?,
+	track: BodyCheck.Track,
 }
 
 local ZombieService = {}
@@ -58,7 +83,25 @@ local started = false
 local trophyHandler: (() -> ())? = nil
 local trophyHurt: ((number) -> ())? = nil
 local alarmHandler: ((boolean) -> ())? = nil
+local killedHandler: ((Vector3, string, Player?) -> ())? = nil
+local killPay: ((Player?, number, string) -> ())? = nil
+-- A campaign zombie with this many NoPath results in a row is stuck (for
+-- example behind a locked door) and is removed without a reward.
+local STUCK_FAILS = 8
+-- Foam zones (campaign Espuma). Empty in "defesa".
+local slowZones: { { x: number, z: number, radius: number, untilAt: number, factor: number } } = {}
 local activeSite = "school"
+-- Campaign wanderers stand around until a bear comes this close (scope §6.3).
+local WANDER_NOTICE = 30
+-- Cycle 6 item 1 (campaign hooks; nil in "defesa", which keeps its entrances).
+-- areaLookup: room rectangle (world x/z) around a spawn point, for free slots.
+-- replaceHook: an out-of-sight spawn point of the current chapter.
+local areaLookup: ((Vector3) -> SpawnSlots.Area?)? = nil
+local replaceHook: ((Vector3) -> CFrame?)? = nil
+local lostCount = 0
+local stuckCount = 0
+local nextSweep = 0
+local SWEEP_EVERY = 0.5
 
 local function trophyMatches(inst: Instance): boolean
 	local mark = inst:GetAttribute("Site")
@@ -106,6 +149,111 @@ end
 
 function ZombieService.onAlarm(fn: (boolean) -> ())
 	alarmHandler = fn
+end
+
+local function pruneZones(now: number)
+	for i = #slowZones, 1, -1 do
+		if slowZones[i].untilAt <= now then
+			table.remove(slowZones, i)
+		end
+	end
+end
+
+-- Campaign Apito: common zombies within radius walk to `at` for `seconds`.
+function ZombieService.lure(at: Vector3, radius: number, seconds: number): number
+	local now = os.clock()
+	local n = 0
+	for _, agent in agents do
+		if
+			agent.alive
+			and agent.typeName ~= "King"
+			and (agent.root.Position - at).Magnitude <= radius
+		then
+			agent.lureUntil = now + seconds
+			agent.lureAt = at
+			agent.lureModel = nil
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Campaign Gosma: common zombies within radius of the marked one follow it.
+function ZombieService.follow(marked: Model, radius: number, seconds: number): number
+	local root = marked:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return 0
+	end
+	local now = os.clock()
+	local n = 0
+	for _, agent in agents do
+		if
+			agent.alive
+			and agent.model ~= marked
+			and agent.typeName ~= "King"
+			and (agent.root.Position - root.Position).Magnitude <= radius
+		then
+			agent.lureUntil = now + seconds
+			agent.lureAt = nil
+			agent.lureModel = marked
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Nearest live zombie model within radius (optionally skipping the King).
+function ZombieService.nearest(at: Vector3, radius: number, skipKing: boolean): Model?
+	local best: Model? = nil
+	local bestD = radius
+	for _, agent in agents do
+		if agent.alive and not (skipKing and agent.typeName == "King") then
+			local d = (agent.root.Position - at).Magnitude
+			if d <= bestD then
+				best = agent.model
+				bestD = d
+			end
+		end
+	end
+	return best
+end
+
+-- Campaign Espuma: zombies inside the circle walk at `factor` of their speed.
+function ZombieService.slowZone(at: Vector3, radius: number, seconds: number, factor: number)
+	local now = os.clock()
+	pruneZones(now)
+	table.insert(
+		slowZones,
+		{ x = at.X, z = at.Z, radius = radius, untilAt = now + seconds, factor = factor }
+	)
+	task.delay(seconds + 0.1, function()
+		pruneZones(os.clock())
+		-- Back to full speed for anyone who was slowed.
+		if #slowZones == 0 then
+			for _, agent in agents do
+				if agent.alive and os.clock() >= agent.stunUntil then
+					agent.humanoid.WalkSpeed = (Balance.Zombies :: any)[agent.typeName].speed
+				end
+			end
+		end
+	end)
+end
+
+-- Campaign: who gets the kill coins. Unset in "defesa", which keeps splitPot.
+function ZombieService.setKillPay(fn: (Player?, number, string) -> ())
+	killPay = fn
+end
+
+-- Campaign: replaces the grey dissolve cubes with another effect (E12-S6,
+-- light-blue mist). Unset in "defesa", which keeps the cubes.
+local dissolveHook: ((Vector3, Vector3) -> ())? = nil
+function ZombieService.setDissolve(fn: (Vector3, Vector3) -> ())
+	dissolveHook = fn
+end
+
+-- Campaign: told about every defeated zombie (director intensity, act stats).
+function ZombieService.onKilled(fn: (Vector3, string, Player?) -> ())
+	killedHandler = fn
 end
 
 local function poolFolder(): Folder
@@ -257,7 +405,9 @@ local function makeRig(typeName: ZombieType): Model
 		head.Name = "Head"
 		head.Shape = Enum.PartType.Ball
 		head.Size = Vector3.new(1.4, 1.4, 1.4) * scale
-		head.Color = if typeName == "Lava" then Color3.fromRGB(60, 30, 24) else Config.Colors.ZombieSkin
+		head.Color = if typeName == "Lava"
+			then Color3.fromRGB(60, 30, 24)
+			else Config.Colors.ZombieSkin
 		head.CanCollide = false
 		head.Massless = true
 		head.CFrame = root.CFrame * CFrame.new(0, 1.6 * scale, 0)
@@ -336,7 +486,6 @@ local function makeRig(typeName: ZombieType): Model
 	do
 		hum:SetStateEnabled(state, false)
 	end
-	CollisionGroups.apply(model, CollisionGroups.Zombies)
 	CollectionService:AddTag(model, Names.Tags.Zombie)
 	if typeName == "Lava" then
 		local embers = Instance.new("ParticleEmitter")
@@ -368,6 +517,8 @@ local function makeRig(typeName: ZombieType): Model
 		cape.Parent = model
 		weld(root, cape)
 	end
+	-- Last, so the King's cape and any added part are in the Zombies group too.
+	CollisionGroups.apply(model, CollisionGroups.Zombies)
 	return model
 end
 
@@ -387,6 +538,10 @@ local function entranceCFrame(id: string): CFrame
 end
 
 local function dissolve(position: Vector3, look: Vector3)
+	if dissolveHook then
+		dissolveHook(position, look)
+		return
+	end
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude < 0.1 then
 		flat = Vector3.new(0, 0, 1)
@@ -410,6 +565,30 @@ local function dissolve(position: Vector3, look: Vector3)
 	end
 end
 
+-- A model is fit for the pool only with its root and humanoid inside it.
+local function intact(model: Model): boolean
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	return root ~= nil and root:IsA("BasePart") and hum ~= nil and hum.Health > 0
+end
+
+-- Pool an intact model; destroy a broken one (never reuse it).
+local function retire(model: Model, typeName: string)
+	if not intact(model) then
+		model:Destroy()
+		return
+	end
+	model.Parent = poolFolder()
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+		end
+	end
+	local list = pool[typeName] or {}
+	pool[typeName] = list
+	table.insert(list, model)
+end
+
 local function dropAgent(agent: Agent)
 	agent.alive = false
 	if agent.blockConn then
@@ -419,15 +598,7 @@ local function dropAgent(agent: Agent)
 	agent.humanoid.WalkSpeed = 0
 	local pos = agent.root.Position
 	local look = agent.root.CFrame.LookVector
-	agent.model.Parent = poolFolder()
-	for _, p in agent.model:GetDescendants() do
-		if p:IsA("BasePart") then
-			p.Anchored = true
-		end
-	end
-	local list = pool[agent.typeName] or {}
-	pool[agent.typeName] = list
-	table.insert(list, agent.model)
+	retire(agent.model, agent.typeName)
 	dissolve(pos, look)
 end
 
@@ -457,12 +628,13 @@ end
 
 function ZombieService.clear()
 	table.clear(queue)
+	table.clear(slowZones)
 	for _, agent in agents do
 		if agent.blockConn then
 			agent.blockConn:Disconnect()
 		end
 		agent.alive = false
-		agent.model.Parent = poolFolder()
+		retire(agent.model, agent.typeName)
 	end
 	table.clear(agents)
 	local folder = Workspace:FindFirstChild(Names.Zombies)
@@ -471,15 +643,74 @@ function ZombieService.clear()
 	end
 end
 
-local function spawnOne(item: Queued)
-	local spec = Balance.Zombies[item.typeName]
-	local list = pool[item.typeName]
-	local model = if list then table.remove(list) else nil
-	if not model then
-		model = makeRig(item.typeName)
-	else
-		model.Name = item.typeName
+-- Campaign: defeats every live zombie through the normal kill path (so the
+-- act stats and the director see them) and drops the ones still queued.
+-- Used when a finale wave is skipped by the Studio driver. Returns the count.
+function ZombieService.defeatAll(): number
+	table.clear(queue)
+	local live = {}
+	for _, agent in agents do
+		if agent.alive then
+			table.insert(live, agent.model)
+		end
 	end
+	local n = 0
+	for _, model in live do
+		if ZombieService.hurt(model, math.huge, nil, false) then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Cycle 6 item 1c: a free slot in the spawn room for a map spawn. Nil = wait.
+local function slotFor(item: Queued, now: number): CFrame?
+	local at = item.at :: CFrame
+	local lookup = areaLookup
+	local area = if lookup then lookup(at.Position) else nil
+	if not area then
+		return at
+	end
+	local occupied: { SpawnSlots.XZ } = {}
+	for _, agent in agents do
+		if agent.alive and agent.root.Parent then
+			local p = agent.root.Position
+			if (p - at.Position).Magnitude <= SpawnSlots.Radius + SpawnSlots.Spacing * 2 then
+				table.insert(occupied, { x = p.X, z = p.Z })
+			end
+		end
+	end
+	local waited = item.waitSince ~= nil and now - (item.waitSince :: number) >= SpawnSlots.MaxWait
+	local cands = SpawnSlots.candidates(area, at.Position.X, at.Position.Z)
+	local slot = SpawnSlots.pick(cands, occupied, waited)
+	if not slot then
+		if item.waitSince == nil then
+			item.waitSince = now
+		end
+		return nil
+	end
+	return CFrame.new(slot.x, at.Position.Y, slot.z)
+end
+
+local function spawnOne(item: Queued): boolean
+	local spec = Balance.Zombies[item.typeName]
+	local place: CFrame? = nil
+	if item.at then
+		place = slotFor(item, os.clock())
+		if not place then
+			return false
+		end
+	end
+	local list = pool[item.typeName]
+	local reused = if list then table.remove(list) else nil
+	while reused and not intact(reused) do
+		reused:Destroy()
+		reused = table.remove(list :: { Model })
+	end
+	if reused then
+		reused.Name = item.typeName
+	end
+	local model: Model = reused or makeRig(item.typeName)
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = false
@@ -494,11 +725,15 @@ local function spawnOne(item: Queued)
 	model:SetAttribute("Health", spec.health)
 	model:SetAttribute("MaxHealth", spec.health)
 	model:SetAttribute("Alive", true)
-	local entranceId = Balance.entranceFor(item.typeName, item.wave)
-	if activeSite == "church" then
-		entranceId = if math.random() < 0.5 then "ChurchWest" else "ChurchEast"
+	if place then
+		model:PivotTo(place)
+	else
+		local entranceId = Balance.entranceFor(item.typeName, item.wave)
+		if activeSite == "church" then
+			entranceId = if math.random() < 0.5 then "ChurchWest" else "ChurchEast"
+		end
+		model:PivotTo(entranceCFrame(entranceId))
 	end
-	model:PivotTo(entranceCFrame(entranceId))
 	model.Parent = liveFolder()
 	nextId += 1
 	local agent: Agent = {
@@ -520,12 +755,59 @@ local function spawnOne(item: Queued)
 		alive = true,
 		id = nextId,
 		cut = false,
+		wander = item.wander == true,
+		placed = item.at ~= nil,
+		pathFails = 0,
+		lureUntil = 0,
+		lureAt = nil,
+		lureModel = nil,
+		returns = item.returns or 0,
+		origin = item.at,
+		track = BodyCheck.newTrack(root.Position.X, root.Position.Z, os.clock()),
 	}
+	agent.model:SetAttribute("Wander", agent.wander)
 	table.insert(agents, agent)
+	return true
 end
 
 function ZombieService.enqueue(typeName: ZombieType, wave: number)
 	table.insert(queue, { typeName = typeName, wave = wave })
+end
+
+-- Campaign: spawn at a map point. A wanderer waits until a bear is near.
+function ZombieService.enqueueAt(typeName: ZombieType, wave: number, at: CFrame, wander: boolean?)
+	table.insert(queue, { typeName = typeName, wave = wave, at = at, wander = wander })
+end
+
+-- Alive wanderers plus queued ones (director population count).
+function ZombieService.wanderers(): number
+	local n = 0
+	for _, agent in agents do
+		if agent.alive and agent.wander then
+			n += 1
+		end
+	end
+	for _, item in queue do
+		if item.wander then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- True when any live zombie is within `radius` of any of the points.
+function ZombieService.anyNear(points: { Vector3 }, count: number, radius: number): boolean
+	for _, agent in agents do
+		if agent.alive then
+			local pos = agent.root.Position
+			for i = 1, count do
+				if (points[i] - pos).Magnitude <= radius then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 local function pop()
@@ -539,12 +821,14 @@ local function pop()
 		and ZombieService.active() < Balance.ActiveCap
 		and popsThisSecond < Balance.PopPerSecond
 	do
-		local item = table.remove(queue, 1)
-		if item then
-			spawnOne(item)
-			popsThisSecond += 1
-			lastPop = now
+		local item = queue[1]
+		if not spawnOne(item) then
+			-- No free slot yet: try again next frame (small stagger).
+			break
 		end
+		table.remove(queue, 1)
+		popsThisSecond += 1
+		lastPop = now
 	end
 end
 
@@ -567,6 +851,9 @@ local function nearestPlayer(position: Vector3): (Player?, Vector3?)
 	return best, bestPos
 end
 
+-- Defined with the sweep below (stuck bodies); repath uses it too.
+local replaceAgent: (agent: Agent, now: number, why: string?) -> ()
+
 local function repath(agent: Agent, target: Vector3)
 	if agent.computing then
 		return
@@ -581,10 +868,51 @@ local function repath(agent: Agent, target: Vector3)
 			AgentCanClimb = false,
 			WaypointSpacing = 4,
 		})
-		local ok = pcall(function()
-			path:ComputeAsync(rootPos, target)
-		end)
+		-- B17: a bear hugging a wall is closer than AgentRadius to it; try
+		-- the nearest open points around it before calling it "no path".
+		local ok = false
+		local tries = 0
+		for _, c in BodyCheck.pathTargets(target.X, target.Z, rootPos.X, rootPos.Z) do
+			tries += 1
+			if tries > 4 then
+				break
+			end
+			local goal = Vector3.new(c[1], target.Y, c[2])
+			ok = pcall(function()
+				path:ComputeAsync(rootPos, goal)
+			end)
+			if ok and path.Status == Enum.PathStatus.Success then
+				break
+			end
+		end
+		if agent.alive and ok and path.Status ~= Enum.PathStatus.Success then
+			agent.pathFails += 1
+			if
+				agent.placed
+				and agent.pathFails >= STUCK_FAILS
+				and replaceHook
+				and not agent.wander
+			then
+				-- Cycle 7c item 2: campaign wave/horde bodies are still needed by
+				-- the wave: re-placed once at an out-of-sight point (same
+				-- once-then-remove rule as stuck bodies), never just dropped.
+				agent.pathFails = 0
+				replaceAgent(agent, os.clock(), "sem caminho")
+			elseif agent.placed and agent.pathFails >= STUCK_FAILS then
+				-- Safety net behind SpawnReach: never leave a zombie stuck forever.
+				warn(
+					string.format(
+						"[Bears Bootcamp] zumbi sem caminho removido em (%.0f, %.0f, %.0f)",
+						rootPos.X,
+						rootPos.Y,
+						rootPos.Z
+					)
+				)
+				dropAgent(agent)
+			end
+		end
 		if agent.alive and ok and path.Status == Enum.PathStatus.Success then
+			agent.pathFails = 0
 			agent.waypoints = path:GetWaypoints()
 			agent.wpIndex = math.min(2, #agent.waypoints)
 			if agent.blockConn then
@@ -642,7 +970,43 @@ local function stepAgent(agent: Agent)
 		return
 	end
 	local spec = Balance.Zombies[agent.typeName]
+	if agent.typeName ~= "King" then
+		-- Campaign throwables. The Zumbi rei ignores them (behaviour unchanged).
+		if #slowZones > 0 then
+			local pos = agent.root.Position
+			local want = spec.speed * ItemRule.slowFactor(slowZones, pos.X, pos.Z, now)
+			if agent.humanoid.WalkSpeed ~= want then
+				agent.humanoid.WalkSpeed = want
+			end
+		end
+		if now < agent.lureUntil then
+			local goal = agent.lureAt
+			local marked = agent.lureModel
+			if marked then
+				local root = marked:FindFirstChild("HumanoidRootPart")
+				if marked:GetAttribute("Alive") == true and root and root:IsA("BasePart") then
+					goal = root.Position
+				else
+					goal = nil
+					agent.lureUntil = 0
+				end
+			end
+			if goal then
+				agent.wander = false
+				agent.model:SetAttribute("Wander", false)
+				agent.humanoid:MoveTo(goal)
+				return
+			end
+		end
+	end
 	local player, target = nearestPlayer(agent.root.Position)
+	if agent.wander then
+		if not target or (target - agent.root.Position).Magnitude > WANDER_NOTICE then
+			return
+		end
+		agent.wander = false
+		agent.model:SetAttribute("Wander", false)
+	end
 	-- Default goal is the trophy. A player close by pulls them off it.
 	local trophy = trophyPosition()
 	local chasing = player ~= nil
@@ -666,7 +1030,8 @@ local function stepAgent(agent: Agent)
 			-- Only with a clear line to the trophy itself: a closed ring of walls
 			-- or doors keeps it safe until they break through (QA A3).
 			local stand = trophyPart()
-			local wall = stand and coverBlocking(agent.root.Position, stand.Position, { agent.model, stand })
+			local wall = stand
+				and coverBlocking(agent.root.Position, stand.Position, { agent.model, stand })
 			if not wall then
 				stopWalking(agent)
 				if now >= agent.nextSwing then
@@ -797,6 +1162,178 @@ local function stepAgent(agent: Agent)
 	end
 end
 
+-- Cycle 6 item 1: lost and stuck bodies -------------------------------
+
+function ZombieService.setAreaLookup(fn: ((Vector3) -> SpawnSlots.Area?)?)
+	areaLookup = fn
+end
+
+function ZombieService.setReplace(fn: ((Vector3) -> CFrame?)?)
+	replaceHook = fn
+end
+
+function ZombieService.lostCount(): number
+	return lostCount
+end
+
+function ZombieService.stuckCount(): number
+	return stuckCount
+end
+
+-- Live agents whose body is gone or under the floor (should stay 0: the sweep
+-- takes them out within SWEEP_EVERY). Playtest "no_lost_zombies".
+function ZombieService.brokenAlive(): number
+	local n = 0
+	for _, agent in agents do
+		if agent.alive then
+			local ok = agent.root.Parent ~= nil
+				and agent.humanoid.Parent ~= nil
+				and agent.model:IsDescendantOf(Workspace)
+				and agent.root.Position.Y >= BodyCheck.FloorY
+			if not ok then
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+-- Taken out at once, never a kill. Back in the queue once (at an
+-- out-of-sight point in campaign, at an entrance in defense), then removed.
+local function loseAgent(agent: Agent, why: string)
+	local pos = agent.root.Position
+	agent.alive = false
+	if agent.blockConn then
+		agent.blockConn:Disconnect()
+		agent.blockConn = nil
+	end
+	agent.model:SetAttribute("Alive", false)
+	agent.model:Destroy()
+	lostCount += 1
+	local verdict = BodyCheck.afterLoss(agent.returns)
+	warn(
+		string.format(
+			"[Bears Bootcamp] zumbi perdido (%s, %s) em y=%.0f: %s",
+			agent.typeName,
+			why,
+			pos.Y,
+			if verdict == "requeue" then "volta para a fila" else "removido"
+		)
+	)
+	if verdict == "requeue" then
+		local at = agent.origin
+		local hook = replaceHook
+		if hook then
+			at = hook(pos) or at
+		end
+		table.insert(queue, 1, {
+			typeName = agent.typeName,
+			wave = agent.wave,
+			at = at,
+			wander = false,
+			returns = agent.returns + 1,
+		})
+	end
+end
+
+-- Campaign: a stuck body goes to an out-of-sight point once, then is removed.
+function replaceAgent(agent: Agent, now: number, why: string?)
+	local hook = replaceHook :: (Vector3) -> CFrame?
+	local pos = agent.root.Position
+	local tag = why or "preso"
+	stuckCount += 1
+	if BodyCheck.afterLoss(agent.returns) == "remove" then
+		warn(string.format("[Bears Bootcamp] zumbi %s removido em (%.0f, %.0f)", tag, pos.X, pos.Z))
+		dropAgent(agent)
+		return
+	end
+	local at = hook(pos)
+	if not at then
+		agent.track.since = now
+		return
+	end
+	agent.returns += 1
+	local place = slotFor({ typeName = agent.typeName, wave = agent.wave, at = at }, now) or at
+	agent.model:PivotTo(place)
+	agent.root.AssemblyLinearVelocity = Vector3.zero
+	table.clear(agent.waypoints)
+	agent.wpIndex = 1
+	agent.nextRepath = 0
+	agent.pathFails = 0
+	agent.lastGoal = nil
+	agent.track = BodyCheck.newTrack(place.Position.X, place.Position.Z, now)
+	warn(
+		string.format(
+			"[Bears Bootcamp] zumbi %s reposto: (%.0f, %.0f) -> (%.0f, %.0f)",
+			tag,
+			pos.X,
+			pos.Z,
+			place.Position.X,
+			place.Position.Z
+		)
+	)
+end
+
+local function nearStandingBear(pos: Vector3): boolean
+	local _, target = nearestPlayer(pos)
+	return target ~= nil and (target - pos).Magnitude <= BodyCheck.NearBear
+end
+
+local function sweep(now: number)
+	for _, agent in agents do
+		if agent.alive then
+			local model, root, hum = agent.model, agent.root, agent.humanoid
+			local hasRoot = root.Parent ~= nil and root:IsDescendantOf(model)
+			local hasHum = hum.Parent ~= nil and hum:GetState() ~= Enum.HumanoidStateType.Dead
+			local inWorld = model:IsDescendantOf(Workspace)
+			if BodyCheck.lost(hasRoot, hasHum, inWorld, root.Position.Y) then
+				loseAgent(
+					agent,
+					if hasRoot and hasHum and inWorld then "abaixo do chao" else "sem corpo"
+				)
+			elseif replaceHook and not agent.wander then
+				local pos = root.Position
+				BodyCheck.move(agent.track, pos.X, pos.Z, now)
+				local spec = Balance.Zombies[agent.typeName]
+				local busy = now < agent.stunUntil
+					or now < agent.lureUntil
+					or BodyCheck.attacking(agent.nextSwing, spec.swing, now)
+					or nearStandingBear(pos)
+				if BodyCheck.stuck(agent.track, now, busy) then
+					replaceAgent(agent, now)
+				end
+			end
+		end
+	end
+end
+
+-- Studio debug (CampaignDebug "PerderZumbi"): throws one live zombie under
+-- the map, or cuts its root (what the engine does at FallenPartsDestroyHeight).
+function ZombieService.debugLoseOne(cut: boolean): boolean
+	-- Cycle 6 B7: never the same body twice (skip thrown / cut / below floor).
+	local views: { BodyCheck.LossView } = {}
+	for i, agent in agents do
+		views[i] = {
+			alive = agent.alive,
+			hasRoot = agent.root.Parent ~= nil,
+			y = if agent.root.Parent then agent.root.Position.Y else -1000,
+			marked = agent.model:GetAttribute("DebugLost") == true,
+		}
+	end
+	local i = BodyCheck.pickForLoss(views)
+	local agent = if i then agents[i] else nil
+	if not agent then
+		return false
+	end
+	agent.model:SetAttribute("DebugLost", true)
+	if cut then
+		agent.root:Destroy()
+	else
+		agent.model:PivotTo(CFrame.new(agent.root.Position.X, -200, agent.root.Position.Z))
+	end
+	return true
+end
+
 function ZombieService.hurt(
 	model: Model,
 	amount: number,
@@ -816,6 +1353,11 @@ function ZombieService.hurt(
 	agent.health -= amount
 	model:SetAttribute("Health", agent.health)
 	model:SetAttribute("LastHurt", os.clock())
+	-- B17: a wanderer shot or hurt from beyond WANDER_NOTICE wakes up.
+	if agent.wander then
+		agent.wander = false
+		model:SetAttribute("Wander", false)
+	end
 	if knock and attacker and agent.typeName ~= "King" then
 		local away = agent.root.Position
 			- (attacker.Character and attacker.Character:GetPivot().Position or agent.root.Position)
@@ -827,8 +1369,16 @@ function ZombieService.hurt(
 	end
 	if agent.health <= 0 then
 		local spec = Balance.Zombies[agent.typeName]
+		local at = agent.root.Position
 		dropAgent(agent)
-		PlayerState.splitPot(spec.coins)
+		if killPay then
+			killPay(attacker, spec.coins, agent.typeName)
+		else
+			PlayerState.splitPot(spec.coins)
+		end
+		if killedHandler then
+			killedHandler(at, agent.typeName, attacker)
+		end
 		return true
 	end
 	return false
@@ -872,7 +1422,11 @@ function ZombieService.init()
 		local near = false
 		local trophy = trophyPosition()
 		for _, agent in agents do
-			if agent.alive and trophy and (agent.root.Position - trophy).Magnitude <= Balance.TrophyAlarm then
+			if
+				agent.alive
+				and trophy
+				and (agent.root.Position - trophy).Magnitude <= Balance.TrophyAlarm
+			then
 				near = true
 			end
 		end
@@ -883,6 +1437,10 @@ function ZombieService.init()
 			if agent.alive and (now * 10 + agent.id) % 2 < 1 then
 				stepAgent(agent)
 			end
+		end
+		if now >= nextSweep then
+			nextSweep = now + SWEEP_EVERY
+			sweep(now)
 		end
 		local write = 1
 		for read = 1, #agents do

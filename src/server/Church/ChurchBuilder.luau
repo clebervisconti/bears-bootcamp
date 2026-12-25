@@ -58,12 +58,48 @@ function ChurchBuilder.build()
 	local roofColor = Color3.fromRGB(48, 42, 46)
 	local y = origin.Y + 1
 	-- Nave walls with a door gap on the west side. No sign.
-	part(root, "WallNorth", Vector3.new(64, 14, 2), CFrame.new(origin + Vector3.new(0, y + 7, -24)), wallColor)
-	part(root, "WallSouth", Vector3.new(64, 14, 2), CFrame.new(origin + Vector3.new(0, y + 7, 24)), wallColor)
-	part(root, "WallEast", Vector3.new(2, 14, 48), CFrame.new(origin + Vector3.new(32, y + 7, 0)), wallColor)
-	part(root, "WallWestHigh", Vector3.new(2, 6, 48), CFrame.new(origin + Vector3.new(-32, y + 11, 0)), wallColor)
-	part(root, "WallWestLeft", Vector3.new(2, 8, 16), CFrame.new(origin + Vector3.new(-32, y + 4, -16)), wallColor)
-	part(root, "WallWestRight", Vector3.new(2, 8, 16), CFrame.new(origin + Vector3.new(-32, y + 4, 16)), wallColor)
+	part(
+		root,
+		"WallNorth",
+		Vector3.new(64, 14, 2),
+		CFrame.new(origin + Vector3.new(0, y + 7, -24)),
+		wallColor
+	)
+	part(
+		root,
+		"WallSouth",
+		Vector3.new(64, 14, 2),
+		CFrame.new(origin + Vector3.new(0, y + 7, 24)),
+		wallColor
+	)
+	part(
+		root,
+		"WallEast",
+		Vector3.new(2, 14, 48),
+		CFrame.new(origin + Vector3.new(32, y + 7, 0)),
+		wallColor
+	)
+	part(
+		root,
+		"WallWestHigh",
+		Vector3.new(2, 6, 48),
+		CFrame.new(origin + Vector3.new(-32, y + 11, 0)),
+		wallColor
+	)
+	part(
+		root,
+		"WallWestLeft",
+		Vector3.new(2, 8, 16),
+		CFrame.new(origin + Vector3.new(-32, y + 4, -16)),
+		wallColor
+	)
+	part(
+		root,
+		"WallWestRight",
+		Vector3.new(2, 8, 16),
+		CFrame.new(origin + Vector3.new(-32, y + 4, 16)),
+		wallColor
+	)
 
 	local roof = Instance.new("WedgePart")
 	roof.Name = "Roof"
@@ -75,7 +111,13 @@ function ChurchBuilder.build()
 	roof.Parent = root
 
 	-- A plain steeple and a bell. Not a landmark anyone would name.
-	part(root, "Steeple", Vector3.new(8, 18, 8), CFrame.new(origin + Vector3.new(-24, y + 16, 0)), wallColor)
+	part(
+		root,
+		"Steeple",
+		Vector3.new(8, 18, 8),
+		CFrame.new(origin + Vector3.new(-24, y + 16, 0)),
+		wallColor
+	)
 	local cap = Instance.new("WedgePart")
 	cap.Name = "SteepleCap"
 	cap.Anchored = true
@@ -109,7 +151,13 @@ function ChurchBuilder.build()
 	end
 
 	local function entrance(id: string, offset: Vector3)
-		local pad = part(root, "Spawn" .. id, Vector3.new(6, 1, 6), CFrame.new(origin + offset), Color3.fromRGB(90, 90, 96))
+		local pad = part(
+			root,
+			"Spawn" .. id,
+			Vector3.new(6, 1, 6),
+			CFrame.new(origin + offset),
+			Color3.fromRGB(90, 90, 96)
+		)
 		pad.CanCollide = false
 		pad.Transparency = 1
 		pad:SetAttribute("EntranceId", id)

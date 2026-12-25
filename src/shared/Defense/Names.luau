@@ -26,6 +26,8 @@ local Names = {
 		Trophy = "Trophy",
 		Trap = "ZombieTrap",
 		Classroom = "Classroom",
+		-- Campaign floors where bears may build (Act builders tag them).
+		BuildPad = "BuildPad",
 	},
 }
 

@@ -85,7 +85,8 @@ function TowerService.upgrade(player: Player): string?
 	local nearestDist = 12
 	for _, inst in CollectionService:GetTagged(Names.Tags.BearTower) do
 		if inst:IsA("BasePart") then
-			local flat = Vector3.new(inst.Position.X - root.Position.X, 0, inst.Position.Z - root.Position.Z)
+			local flat =
+				Vector3.new(inst.Position.X - root.Position.X, 0, inst.Position.Z - root.Position.Z)
 			if flat.Magnitude < nearestDist then
 				nearest = inst
 				nearestDist = flat.Magnitude

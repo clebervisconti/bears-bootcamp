@@ -16,14 +16,28 @@ local CollisionGroups = require(script.Parent.CollisionGroups)
 local PlayerState = require(script.Parent.PlayerState)
 local Toast = require(script.Parent.Toast)
 
-local Placement = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Defense"):WaitForChild("Placement"))
+local Placement = require(
+	ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Defense"):WaitForChild("Placement")
+)
 
 local BuildService = {}
 
-local PIECES = { WoodDoor = true, MetalDoor = true, StoneWall = true, Stairs = true, Trap = true, BearPost = true }
+local PIECES = {
+	WoodDoor = true,
+	MetalDoor = true,
+	StoneWall = true,
+	Stairs = true,
+	Trap = true,
+	BearPost = true,
+}
 
+-- 2000 also covers the campaign greybox near z 1400; Placement still checks pads.
 local function finite(v: Vector3): boolean
-	return v.X == v.X and v.Y == v.Y and v.Z == v.Z and math.abs(v.X) < 1000 and math.abs(v.Z) < 1000
+	return v.X == v.X
+		and v.Y == v.Y
+		and v.Z == v.Z
+		and math.abs(v.X) < 2000
+		and math.abs(v.Z) < 2000
 end
 
 local function rootPos(player: Player): Vector3?
@@ -255,7 +269,10 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3, tur
 	end
 	if pieceId == "Trap" then
 		-- A trap from a chest or the shop, or built from metal (Cleber, 2026-12-14).
-		if not PlayerState.tryMaterial(player, "Trap", 1) and not PlayerState.tryMaterial(player, "Metal", Balance.TrapMetalCost) then
+		if
+			not PlayerState.tryMaterial(player, "Trap", 1)
+			and not PlayerState.tryMaterial(player, "Metal", Balance.TrapMetalCost)
+		then
 			return "NoMetal"
 		end
 	elseif not PlayerState.tryMaterial(player, spec.material, spec.cost) then
