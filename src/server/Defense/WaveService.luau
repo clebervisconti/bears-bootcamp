@@ -93,7 +93,12 @@ local function publish(clockLeft: number, releasing: boolean, banner: string)
 	node:SetAttribute("Queued", if phase == "wave" then ZombieService.queued() else 0)
 	node:SetAttribute("Quota", shownQuota)
 	-- Zombies still to beat this wave: not yet out, plus walking (HUD "X left").
-	node:SetAttribute("Left", if phase == "wave" then math.max(0, shownQuota - releasedCount) + ZombieService.remaining() else 0)
+	node:SetAttribute(
+		"Left",
+		if phase == "wave"
+			then math.max(0, shownQuota - releasedCount) + ZombieService.remaining()
+			else 0
+	)
 	node:SetAttribute("Releasing", releasing)
 	node:SetAttribute("Banner", banner)
 	local readyGot, readyNeed = PlayerState.readyTally()
@@ -170,7 +175,9 @@ local function runWave(gen: number, index: number)
 	local deadline = os.clock() + clockSeconds
 	-- Wave 1 on the school: one zombie first, and it cannot hurt during the lesson.
 	local lesson = index == 1 and extra == nil
-	local lessonEnd = if lesson then game:GetService("Workspace"):GetServerTimeNow() + Balance.Wave1Lesson else 0
+	local lessonEnd = if lesson
+		then game:GetService("Workspace"):GetServerTimeNow() + Balance.Wave1Lesson
+		else 0
 	if lesson then
 		folder():SetAttribute("LessonUntil", lessonEnd)
 	end
@@ -197,7 +204,9 @@ local function runWave(gen: number, index: number)
 		if os.clock() >= nextAt then
 			local teaching = lesson and nowServer < lessonEnd
 			local room = quota - released
-			local batch = if teaching then (if released < 1 then 1 else 0) else math.min(room, math.random(3, 5))
+			local batch = if teaching
+				then (if released < 1 then 1 else 0)
+				else math.min(room, math.random(3, 5))
 			for _ = 1, batch do
 				released += 1
 				releasedCount = released
@@ -207,7 +216,11 @@ local function runWave(gen: number, index: number)
 			if batch > 0 then
 				nextAt += interval
 			end
-			if index == 3 and released >= math.ceil(quota / 2) and folder():GetAttribute("AmmoDrop") ~= true then
+			if
+				index == 3
+				and released >= math.ceil(quota / 2)
+				and folder():GetAttribute("AmmoDrop") ~= true
+			then
 				folder():SetAttribute("AmmoDrop", true)
 				for _, player in game:GetService("Players"):GetPlayers() do
 					PlayerState.addAmmo(player, "Pistol", 12)
@@ -234,7 +247,14 @@ local function runWave(gen: number, index: number)
 	if trophyClean then
 		Toast.all("CleanWave")
 	end
-	print(string.format("[Bears Bootcamp] wave %d clear +%d clean %s", index, paid, tostring(trophyClean)))
+	print(
+		string.format(
+			"[Bears Bootcamp] wave %d clear +%d clean %s",
+			index,
+			paid,
+			tostring(trophyClean)
+		)
+	)
 end
 
 local function loop(gen: number)
@@ -262,7 +282,10 @@ local function loop(gen: number)
 	PlayerState.gather(site)
 	ZombieService.clear()
 	local opening = if extra then extra.Clock.Opening else Balance.Clock.Opening
-	local openBanner = if site == "yard" then "YardNight" elseif site == "church" then "ChurchNight" else "Hold"
+	local openBanner = if site == "yard"
+		then "YardNight"
+		elseif site == "church" then "ChurchNight"
+		else "Hold"
 	publish(opening, false, openBanner)
 	print("[Bears Bootcamp] opening build " .. site)
 	waitClock(gen, opening, openBanner)
@@ -279,7 +302,9 @@ local function loop(gen: number)
 			PlayerState.restoreAll()
 			CityBuilder.refill()
 			PlayerState.clearReady()
-			local breakFor = if nightProfile() then nightProfile().Clock.Break else Balance.Clock.Break
+			local breakFor = if nightProfile()
+				then nightProfile().Clock.Break
+				else Balance.Clock.Break
 			publish(breakFor, false, "BreakTime")
 			waitClock(gen, breakFor, "BreakTime")
 			if gen ~= generation or failed then
@@ -301,7 +326,10 @@ local function loop(gen: number)
 	PlayerState.payStarted(payout)
 	Toast.all("PlacePay", payout)
 	ZombieService.clear()
-	local banner = if site == "yard" then "YardSafe" elseif site == "church" then "ChurchSafe" else "Safe"
+	local banner = if site == "yard"
+		then "YardSafe"
+		elseif site == "church" then "ChurchSafe"
+		else "Safe"
 	publish(0, false, banner)
 	print("[Bears Bootcamp] " .. site .. " held")
 end

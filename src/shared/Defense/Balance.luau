@@ -144,6 +144,19 @@ Balance.Weapons = {
 
 Balance.WeaponOrder = { "Knife", "Hammer", "Bat", "Pistol", "Pump" }
 
+-- Cycle 6 B9: campaign-only weapon prices (a solo bear reaches finale wave
+-- 3 with about R$ 810-835 and could not buy the Pump at 960). Defense
+-- keeps Weapons[...].price.
+Balance.CampaignWeaponPrice = { Pump = 600 }
+function Balance.weaponPrice(id: string, campaign: boolean): number
+	local special = if campaign then (Balance.CampaignWeaponPrice :: any)[id] else nil
+	if typeof(special) == "number" then
+		return special
+	end
+	local spec = (Balance.Weapons :: any)[id]
+	return if spec then spec.price else 0
+end
+
 -- Chests give one material. Builds cost a fixed amount of one material.
 -- Amounts, odds and health are guesses for the first test (2026-12-14).
 -- "Trap" is carried like a material: chests and the shop give them, and
@@ -298,6 +311,21 @@ Balance.Yard = {
 		{ Zombie = 0.55, Lava = 0.15, Yard = 0.15, King = 0.15 },
 	},
 }
+
+-- Campaign items (scope §7.2, "Inicial" values; E6). The shop reads these
+-- prices on both sides; the server applies the effects. One throwable kind
+-- at a time. Medic heals more with the kit (stand-in for Lia until E8).
+Balance.CampaignItems = {
+	Kit = { price = 60, max = 1, heal = 60, healMedic = 80, hold = 3, range = 6 },
+	Suco = { price = 25, max = 2, heal = 20, hold = 1 },
+	Apito = { price = 30, max = 2, throw = true, radius = 30, seconds = 6 },
+	Gosma = { price = 35, max = 2, throw = true, radius = 30, seconds = 6 },
+	Espuma = { price = 45, max = 1, throw = true, radius = 12, seconds = 8, slow = 0.4 },
+	Despertador = { price = 80, max = 1, hold = 3, energy = 50, range = 7 },
+}
+Balance.CampaignItemOrder = { "Kit", "Suco", "Apito", "Gosma", "Espuma", "Despertador" }
+-- Throws land at most this far from the bear (server clamps the target).
+Balance.ThrowRange = 40
 
 -- Generic neighborhood church. Three waves, only after the school is held.
 Balance.ChurchOrigin = Vector3.new(360, 0, 0)

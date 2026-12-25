@@ -15,6 +15,7 @@ local i18n = require(Shared:WaitForChild("i18n"))
 local DefenseHud = require(script.Parent.DefenseHud)
 local MaterialIcons = require(script.Parent.MaterialIcons)
 local MenuGate = require(script.Parent.MenuGate)
+local CampaignText = require(Shared:WaitForChild("Campaign"):WaitForChild("CampaignText"))
 
 local CombatClient = {}
 
@@ -225,6 +226,8 @@ function CombatClient.mount()
 				return
 			end
 			local locale = DefenseHud.locale()
+			-- Cycle 5 item 8: device-correct control words (E / B / o botão).
+			key = CampaignText.deviceKey(key)
 			local material = key:match("^Chest(%u%l+)$")
 			local hold = if key == "FellBack" or key == "FellBackOne" then 3.2 else nil
 			if material and typeof(amount) == "number" then

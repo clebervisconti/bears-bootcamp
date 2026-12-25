@@ -13,8 +13,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local i18n = require(Shared:WaitForChild("i18n"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
+local CampaignText = require(Shared:WaitForChild("Campaign"):WaitForChild("CampaignText"))
 local HudTheme = require(script.Parent.Hud.HudTheme)
 local HudHelpers = require(script.Parent.Hud.HudHelpers)
+local ToastFit = require(script.Parent.Hud.ToastFit)
 local LocaleController = require(script.Parent.LocaleController)
 local MaterialIcons = require(script.Parent.MaterialIcons)
 local Workspace = game:GetService("Workspace")
@@ -166,8 +168,48 @@ local function spectate(out: boolean)
 	end
 end
 
+-- Spectate switch (E11): while out, move the camera to the next or previous
+-- teammate still playing. Returns the name being watched (or nil).
+function DefenseHud.watchNext(dir: number): string?
+	local cam = Workspace.CurrentCamera
+	local list = {}
+	for _, other in Players:GetPlayers() do
+		local hum = other ~= player
+			and other.Character
+			and other.Character:FindFirstChildOfClass("Humanoid")
+		if hum and other:GetAttribute("Finished") ~= true then
+			table.insert(list, other)
+		end
+	end
+	if #list == 0 or not cam then
+		return nil
+	end
+	table.sort(list, function(a, b)
+		return a.UserId < b.UserId
+	end)
+	local index = 0
+	for i, other in list do
+		if other == watching then
+			index = i
+		end
+	end
+	index = ((index - 1 + dir) % #list) + 1
+	local pick = list[index]
+	local hum = pick.Character and pick.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		watching = pick
+		cam.CameraSubject = hum
+	end
+	return pick.DisplayName
+end
+
+function DefenseHud.watchingName(): string?
+	return if watching and watching.Parent then watching.DisplayName else nil
+end
+
 local function refresh()
 	local state = ReplicatedStorage:FindFirstChild(Names.State)
+	local campaign = CampaignText.isCampaign(state)
 	local phase = if state then state:GetAttribute("Phase") else "build"
 	local wave = if state then state:GetAttribute("Wave") else 1
 	local clock = if state then state:GetAttribute("Clock") else 0
@@ -255,6 +297,11 @@ local function refresh()
 		local pillGui = player:FindFirstChild("PlayerGui")
 		pillGui = pillGui and pillGui:FindFirstChild("WavePill")
 		local pillFill = pillGui and pillGui:FindFirstChild("TrophyPillFill")
+		if campaign and state then
+			-- Campaign: one objective (or Seu Tobias on the radio) in the top pill.
+			waveLine.Text = CampaignText.objective(state, locale)
+			trophyShare = CampaignText.progress(state)
+		end
 		if pillFill and pillFill:IsA("GuiObject") then
 			pillFill.Size = UDim2.fromScale(trophyShare, 1)
 			pillFill.BackgroundColor3 = if trophyShare > 0.5
@@ -296,7 +343,7 @@ local function refresh()
 			else Color3.fromRGB(220, 40, 50)
 		lifeText.Text = string.format(
 			"%s %d / %d",
-			i18n.t("Health", locale),
+			i18n.t(if campaign then "Energy" else "Health", locale),
 			math.ceil(tonumber(health) or 0),
 			max
 		)
@@ -306,7 +353,9 @@ local function refresh()
 		if livesN == nil then
 			livesN = Balance.Lives
 		end
-		livesText.Text = i18n.f("LivesCount", locale, livesN)
+		livesText.Text = if campaign
+			then CampaignText.bearState(player, locale)
+			else i18n.f("LivesCount", locale, livesN)
 	end
 	-- Health has its own bar. Lives sit beside it. R$ sits in the corner chip.
 	stats.Text = ""
@@ -338,7 +387,22 @@ local function refresh()
 	readyBtn.Visible = interval and not solo and not modal
 	if holdBtn then
 		holdBtn.Visible = interval and not modal
-		holdBtn.Text = i18n.t("HoldSkip", locale)
+		-- Cycle 3 finding 5: say what the hold skips. It only shortens the
+		-- rest-room wait, the prep countdown or the pause between waves; the
+		-- climax bar and the waves themselves cannot be skipped.
+		local chapterState = if campaign and state then state:GetAttribute("ChapterState") else nil
+		local holdKey = if chapterState == "Resting"
+			then "HoldStart"
+			elseif chapterState == "ClimaxPrep" or chapterState == "FinalePrep" then "HoldPrep"
+			elseif campaign and phase == "break" then "HoldPause"
+			else "HoldSkip"
+		local input = UserInputService.PreferredInput
+		local keyHint = if not campaign
+			then ""
+			elseif input == Enum.PreferredInput.KeyboardAndMouse then " (H)"
+			elseif input == Enum.PreferredInput.Gamepad then " (R3)"
+			else ""
+		holdBtn.Text = i18n.t(holdKey, locale) .. keyHint
 	end
 	if signalRow then
 		signalRow.Visible = not solo and (phase == "build" or phase == "break" or phase == "wave")
@@ -360,8 +424,9 @@ local function refresh()
 	readyBtn.Text = i18n.f("ReadyCount", locale, readyGot, readyNeed)
 	retryBtn.Text = i18n.t(if phase == "clear" then "PlayAgain" else "Retry", locale)
 	local out = player:GetAttribute("Finished") == true and phase ~= "lost" and phase ~= "clear"
-	fallen.Visible = out
-	fallen.Text = i18n.t("YouFell", locale)
+	local campaignBanner = if campaign then CampaignText.banner(player, locale) else nil
+	fallen.Visible = out or (campaignBanner ~= nil and phase ~= "lost" and phase ~= "clear")
+	fallen.Text = if campaignBanner then campaignBanner else i18n.t("YouFell", locale)
 	spectate(out)
 	shopBtn.Text = i18n.t("Shop", locale)
 	buildBtn.Text = i18n.t(if building then "BuildOff" else "Build", locale)
@@ -787,12 +852,17 @@ function DefenseHud.mount()
 			input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
 			or input.KeyCode == Enum.KeyCode.H
+			or input.KeyCode == Enum.KeyCode.ButtonR3
 		then
 			setHold(false)
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or input.KeyCode ~= Enum.KeyCode.H then
+		-- H on desktop, R3 on gamepad (free: Jump is A, Fire is R2).
+		if
+			processed
+			or (input.KeyCode ~= Enum.KeyCode.H and input.KeyCode ~= Enum.KeyCode.ButtonR3)
+		then
 			return
 		end
 		setHold(true)
@@ -925,6 +995,7 @@ function DefenseHud.mount()
 			state.AttributeChanged:Connect(refresh)
 		end
 		player.AttributeChanged:Connect(refresh)
+		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 		-- Show the bullet count as soon as the pistol is in hand.
 		local function watchTools(character: Model)
 			character.ChildAdded:Connect(refresh)
@@ -954,6 +1025,7 @@ function DefenseHud.toast(text: string, seconds: number?)
 	toastLabel.TextSize = 15
 	toastLabel.Visible = true
 	toastLabel.AutoLocalize = false
+	ToastFit.refit(toastLabel)
 	task.delay(hold, function()
 		if toastLabel.Text == text then
 			toastLabel.Visible = false

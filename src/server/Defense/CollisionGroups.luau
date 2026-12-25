@@ -56,4 +56,16 @@ function CollisionGroups.apply(root: Instance, groupName: string)
 	end
 end
 
+-- Keeps every BasePart under root in groupName, including parts added later
+-- (avatar body parts and accessories arrive after CharacterAdded). The
+-- connection dies with the model; callers may also disconnect it.
+function CollisionGroups.keep(root: Instance, groupName: string): RBXScriptConnection
+	CollisionGroups.apply(root, groupName)
+	return root.DescendantAdded:Connect(function(inst)
+		if inst:IsA("BasePart") then
+			inst.CollisionGroup = groupName
+		end
+	end)
+end
+
 return CollisionGroups

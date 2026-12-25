@@ -13,7 +13,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local Config = require(Shared:WaitForChild("Config"))
 
+local AmmoRule = require(Shared:WaitForChild("Campaign"):WaitForChild("AmmoRule"))
+local Mode = require(Shared:WaitForChild("Campaign"):WaitForChild("Mode"))
 local PlayerState = require(script.Parent.PlayerState)
+
+-- Campaign-only ammo rules (cycle 5 item 4); defense unchanged.
+local CAMPAIGN = Mode.resolve() == "campanha"
 local Toast = require(script.Parent.Toast)
 local ZombieService = require(script.Parent.ZombieService)
 
@@ -478,6 +483,21 @@ function CombatService.reload(player: Player): string?
 	if not spec or spec.kind ~= "gun" then
 		return "CantNow"
 	end
+	if CAMPAIGN then
+		-- Never "Recarregando" with nothing to load.
+		local mag = if id == "Pistol" then rec.pistolMag else rec.pumpMag
+		local reserve = if id == "Pistol" then rec.pistolReserve else rec.pumpReserve
+		if not AmmoRule.canReload(mag, spec.mag :: number, reserve) then
+			if reserve <= 0 and mag <= 0 then
+				rec.gun = ""
+				rec.reloading = false
+				PlayerState.mirror(player)
+				CombatService.sync(player)
+				return "NoAmmoKnife"
+			end
+			return if reserve <= 0 then "NoAmmo" else nil
+		end
+	end
 	local token = {}
 	reloadToken[player] = token
 	rec.reloading = true
@@ -561,12 +581,29 @@ function CombatService.swing(player: Player, direction: Vector3): string?
 			rec.reloading = false
 			PlayerState.mirror(player)
 			CombatService.sync(player)
-			return "EmptyMelee"
+			return if CAMPAIGN then "NoAmmoKnife" else "EmptyMelee"
 		end
 		CombatService.reload(player)
 		return "NoAmmo"
 	end
 	lastSwing[player] = now
+	if CAMPAIGN then
+		-- Last bullet and no reserve: melee at once, said on the edge.
+		local mag = if id == "Pistol" then rec.pistolMag else rec.pumpMag
+		local reserve = if id == "Pistol" then rec.pistolReserve else rec.pumpReserve
+		if AmmoRule.afterShot(mag, reserve) == "melee" then
+			task.defer(function()
+				local live = PlayerState.get(player)
+				if live and live.gun == id then
+					live.gun = ""
+					live.reloading = false
+					PlayerState.mirror(player)
+					CombatService.sync(player)
+					Toast.send(player, "NoAmmoKnife")
+				end
+			end)
+		end
+	end
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
 		return "CantNow"

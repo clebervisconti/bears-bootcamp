@@ -159,10 +159,42 @@ end
 -- Ground-floor classrooms: a subject, a teacher at the board, and the room's box.
 -- ClassService pays players who sit at a desk inside one of these boxes.
 local CLASSES = {
-	{ name = "NW", subject = "Matemática / Math", teacher = "TeacherA", side = -1, z = -28, min = Vector3.new(-34, 0, -44), max = Vector3.new(0, 10, -10) },
-	{ name = "NE", subject = "Português / Portuguese", teacher = "TeacherB", side = 1, z = -28, min = Vector3.new(0, 0, -44), max = Vector3.new(34, 10, -10) },
-	{ name = "SW", subject = "Ciências / Science", teacher = "TeacherB", side = -1, z = 27, min = Vector3.new(-34, 0, 10), max = Vector3.new(0, 10, 44) },
-	{ name = "SE", subject = "História / History", teacher = "TeacherA", side = 1, z = 27, min = Vector3.new(0, 0, 10), max = Vector3.new(34, 10, 44) },
+	{
+		name = "NW",
+		subject = "Matemática / Math",
+		teacher = "TeacherA",
+		side = -1,
+		z = -28,
+		min = Vector3.new(-34, 0, -44),
+		max = Vector3.new(0, 10, -10),
+	},
+	{
+		name = "NE",
+		subject = "Português / Portuguese",
+		teacher = "TeacherB",
+		side = 1,
+		z = -28,
+		min = Vector3.new(0, 0, -44),
+		max = Vector3.new(34, 10, -10),
+	},
+	{
+		name = "SW",
+		subject = "Ciências / Science",
+		teacher = "TeacherB",
+		side = -1,
+		z = 27,
+		min = Vector3.new(-34, 0, 10),
+		max = Vector3.new(0, 10, 44),
+	},
+	{
+		name = "SE",
+		subject = "História / History",
+		teacher = "TeacherA",
+		side = 1,
+		z = 27,
+		min = Vector3.new(0, 0, 10),
+		max = Vector3.new(34, 10, 44),
+	},
 }
 
 local function buildClasses(parent: Instance, props: Instance?)
@@ -184,7 +216,17 @@ local function buildClasses(parent: Instance, props: Instance?)
 		tag(room, Names.Tags.Classroom)
 		room.Parent = folder
 
-		local sign = part(folder, "Subject" .. class.name, Vector3.new(12, 1.6, 0.1), CFrame.lookAt(Vector3.new(0.45 * class.side, FLOOR + 8.4, class.z), Vector3.new(0.45 * class.side, FLOOR + 8.4, class.z) + normal), Color3.fromRGB(245, 240, 225), { material = Enum.Material.SmoothPlastic, canCollide = false })
+		local sign = part(
+			folder,
+			"Subject" .. class.name,
+			Vector3.new(12, 1.6, 0.1),
+			CFrame.lookAt(
+				Vector3.new(0.45 * class.side, FLOOR + 8.4, class.z),
+				Vector3.new(0.45 * class.side, FLOOR + 8.4, class.z) + normal
+			),
+			Color3.fromRGB(245, 240, 225),
+			{ material = Enum.Material.SmoothPlastic, canCollide = false }
+		)
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = Enum.NormalId.Front
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -214,7 +256,9 @@ local function buildClasses(parent: Instance, props: Instance?)
 			local spot = Vector3.new(3.5 * class.side, FLOOR, class.z)
 			teacher:PivotTo(CFrame.lookAt(spot, spot + normal))
 			local box, size = teacher:GetBoundingBox()
-			teacher:PivotTo(teacher:GetPivot() + Vector3.new(0, FLOOR - (box.Position.Y - size.Y / 2), 0))
+			teacher:PivotTo(
+				teacher:GetPivot() + Vector3.new(0, FLOOR - (box.Position.Y - size.Y / 2), 0)
+			)
 			local humanoid = teacher:FindFirstChildOfClass("Humanoid")
 			if humanoid then
 				humanoid.DisplayName = teacher.Name
@@ -315,7 +359,9 @@ function SchoolBuilder.build()
 		end
 		building.Parent = root
 	else
-		warn("[SchoolBuilder] PropTemplates.School is missing: run tools/inject_props.py after rojo build")
+		warn(
+			"[SchoolBuilder] PropTemplates.School is missing: run tools/inject_props.py after rojo build"
+		)
 	end
 
 	local red = Colors.SchoolRed
@@ -485,7 +531,12 @@ function SchoolBuilder.build()
 
 	marker(root, "SignEntrance", "Entrada / Entrance", Vector3.new(-40, FLOOR + 4, 0))
 	marker(root, "SignShop", "Secretaria / Shop", Vector3.new(-20, FLOOR + 5, -8.2))
-	marker(root, "SignDefend", "Defenda a escola! / Defend the school!", Vector3.new(0, FLOOR + 28, 0))
+	marker(
+		root,
+		"SignDefend",
+		"Defenda a escola! / Defend the school!",
+		Vector3.new(0, FLOOR + 28, 0)
+	)
 
 	buildDummy(root)
 	buildClasses(root, props)

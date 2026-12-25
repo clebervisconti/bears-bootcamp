@@ -14,7 +14,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local HudOwnership = require(Shared:WaitForChild("Defense"):WaitForChild("HudOwnership"))
 local HudSlots = require(Shared:WaitForChild("Defense"):WaitForChild("HudSlots"))
+local TouchFit = require(Shared:WaitForChild("Defense"):WaitForChild("TouchFit"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local BuildClient = require(script.Parent.BuildClient)
@@ -23,6 +25,10 @@ local MenuGate = require(script.Parent.MenuGate)
 local ShopClient = require(script.Parent.ShopClient)
 local HudHelpers = require(script.Parent.Hud.HudHelpers)
 local HudTheme = require(script.Parent.Hud.HudTheme)
+local LabelFit = require(script.Parent.Hud.LabelFit)
+local Slots = require(script.Parent.Hud.Slots)
+local TextScale = require(script.Parent.Hud.TextScale)
+local ToastFit = require(script.Parent.Hud.ToastFit)
 
 local MatchChrome = {}
 
@@ -31,6 +37,11 @@ local paint: () -> () = function() end
 
 function MatchChrome.isPaused(): boolean
 	return paused
+end
+
+-- Re-run paint + place (PromptChip changes what the top slot holds).
+function MatchChrome.relayout()
+	paint()
 end
 
 function MatchChrome.togglePause()
@@ -95,8 +106,8 @@ local function body(parent: Instance, name: string): ScrollingFrame
 	frame.ScrollingDirection = Enum.ScrollingDirection.Y
 	frame.Active = true
 	frame.ClipsDescendants = true
-	frame.Position = UDim2.fromOffset(0, 40)
-	frame.Size = UDim2.new(1, 0, 1, -40)
+	frame.Position = UDim2.fromOffset(0, 50)
+	frame.Size = UDim2.new(1, 0, 1, -50)
 	frame.Parent = parent
 	local inset = Instance.new("UIPadding")
 	inset.PaddingTop = UDim.new(0, 4)
@@ -111,22 +122,9 @@ local function body(parent: Instance, name: string): ScrollingFrame
 	return frame
 end
 
-local SHOW_WHILE_PLAYING = {
-	LifeBar = true,
-	Lives = true,
-	Coins = true,
-	ToolNow = true,
-	WaveLine = true,
-	PauseButton = true,
-	RailBuild = true,
-	RailRoles = true,
-	RailShop = true,
-	Hotbar = true,
-	FireButton = true,
-	RotateButton = true,
-	MoveStick = true,
-	TrophyPulse = true,
-}
+local SHOW_WHILE_PLAYING = HudOwnership.ShowWhilePlaying
+-- Children whose visibility another module owns (see HudOwnership).
+local OWN_VISIBILITY = HudOwnership.OwnVisibility
 
 function MatchChrome.mount(gui: ScreenGui)
 	local player = Players.LocalPlayer
@@ -172,8 +170,9 @@ function MatchChrome.mount(gui: ScreenGui)
 	local closeBtn = Instance.new("TextButton")
 	closeBtn.Name = "Close"
 	closeBtn.AnchorPoint = Vector2.new(1, 0)
-	closeBtn.Position = UDim2.new(1, -6, 0, 4)
-	closeBtn.Size = UDim2.fromOffset(32, 32)
+	-- 44 px touch target (E15); the drawer bodies start below it.
+	closeBtn.Position = UDim2.new(1, -4, 0, 2)
+	closeBtn.Size = UDim2.fromOffset(44, 44)
 	closeBtn.BackgroundColor3 = HudTheme.Accent
 	closeBtn.TextColor3 = HudTheme.Text
 	closeBtn.Font = HudTheme.FontTitle
@@ -214,6 +213,13 @@ function MatchChrome.mount(gui: ScreenGui)
 		paint()
 	end)
 
+	-- Gamepad B (GamepadFocus) and any other "close the menu" path.
+	function MatchChrome.closeDrawers()
+		shutDrawer()
+		paint()
+	end
+
+	local compactRail: (on: boolean) -> () = function(_on: boolean) end
 	local function railButton(name: string, label: string): TextButton
 		local btn = Instance.new("TextButton")
 		btn.Name = name
@@ -285,6 +291,46 @@ function MatchChrome.mount(gui: ScreenGui)
 	local railShop = railButton("RailShop", "Loja")
 	local railRoles = railButton("RailRoles", "Funções")
 	local pauseBtn = railButton("PauseButton", "Pausa")
+
+	-- Compact rail entries (campaign, short screens): icon plus short text,
+	-- fitted on one or two lines without breaking a word (LabelFit).
+	local RAIL_ICON: { [TextButton]: string } = {
+		[railBuild] = "🔨",
+		[railShop] = "🛒",
+		[railRoles] = "⭐",
+		[pauseBtn] = "⏸",
+	}
+	local railCompact = false
+	compactRail = function(on: boolean)
+		railCompact = on
+		for btn, icon in RAIL_ICON do
+			local caption = btn:FindFirstChild("Caption")
+			if caption and caption:IsA("TextLabel") then
+				local full = caption:GetAttribute("Full")
+				if typeof(full) ~= "string" then
+					full = caption.Text
+				end
+				if on then
+					caption:SetAttribute("Full", full)
+					local short = if btn == railRoles then "Funções" else full :: string
+					caption.TextXAlignment = Enum.TextXAlignment.Center
+					LabelFit.fit(
+						caption,
+						{ icon .. " " .. (full :: string), icon .. " " .. short, icon },
+						14,
+						10
+					)
+				elseif caption:GetAttribute("Full") ~= nil then
+					caption.Text = full :: string
+					caption:SetAttribute("Full", nil)
+					caption.TextXAlignment = Enum.TextXAlignment.Left
+					caption.TextWrapped = false
+					caption.TextScaled = false
+					caption.TextSize = 14
+				end
+			end
+		end
+	end
 
 	local tool = Instance.new("TextLabel")
 	tool.Name = "ToolNow"
@@ -383,6 +429,14 @@ function MatchChrome.mount(gui: ScreenGui)
 		glyph.ZIndex = 7
 		glyph.Parent = btn
 		return btn
+	end
+	-- Hotbar caption texts (full, then short) for LabelFit; refit on layout.
+	local hotCandidates: { [TextLabel]: { string } } = {}
+	local function fitHot(caption: TextLabel)
+		local list = hotCandidates[caption]
+		if list then
+			LabelFit.fit(caption, list, 13, 9)
+		end
 	end
 	local gunSlot = hotSlot("GunSlot")
 	local knifeSlot = hotSlot("KnifeSlot")
@@ -812,6 +866,83 @@ function MatchChrome.mount(gui: ScreenGui)
 		return nil
 	end
 
+	-- Short campaign screens: where the hold button and the prompt chip go
+	-- (HudSlots.topSlot), or nil when the normal layout applies.
+	local function campaignNow(): boolean
+		local state = ReplicatedStorage:FindFirstChild(Names.State)
+		return state ~= nil and state:GetAttribute("Mode") == "campanha"
+	end
+	local function topSlotNow(): HudSlots.TopSlot?
+		if not campaignNow() or gui.AbsoluteSize.Y >= 430 then
+			return nil
+		end
+		local hold = gui:FindFirstChild("HoldSkip")
+		local chip = gui:FindFirstChild("PromptChip")
+		local holdOn = hold ~= nil and hold:IsA("GuiObject") and hold.Visible
+		local chipOn = chip ~= nil and chip:IsA("GuiObject") and chip:GetAttribute("Want") == true
+		-- B16: with the door prompt shown, the hold is the same step twice.
+		if chipOn and chip and chip:GetAttribute("PromptDoor") == true then
+			holdOn = false
+		end
+		if not holdOn and not chipOn then
+			return nil
+		end
+		local inset = GuiService.TopbarInset
+		local band = {
+			x = inset.Min.X,
+			y = inset.Min.Y,
+			w = inset.Max.X - inset.Min.X,
+			h = inset.Max.Y - inset.Min.Y,
+		}
+		return HudSlots.topSlot(
+			gui.AbsoluteSize.X,
+			gui.AbsoluteSize.Y,
+			band,
+			gui.AbsolutePosition.Y + GuiService:GetGuiInset().Y,
+			holdOn,
+			chipOn
+		)
+	end
+
+	-- Cycle 4 finding 6: big-screen campaign text scale (boxes come scaled
+	-- from Slots.place). Runs after every place() and once a second.
+	local function applyTextScale()
+		local k = Slots.scale(gui).k
+		-- Cycle 6 B14: text floor (2.2 % of the height on big screens, 12 px
+		-- on tablets), campaign only.
+		local floor = if campaignNow()
+			then HudSlots.textFloor(
+				gui.AbsoluteSize.Y,
+				k,
+				UserInputService.PreferredInput == Enum.PreferredInput.Touch
+			)
+			else 0
+		if k == 1 and floor == 0 and gui:GetAttribute("HudScaleK") == nil then
+			return
+		end
+		local pg = player:FindFirstChild("PlayerGui")
+		TextScale.apply(gui, k, floor)
+		for _, name in { "CampanhaHud", "WavePill" } do
+			local other = pg and pg:FindFirstChild(name)
+			if other then
+				TextScale.apply(other, k, floor)
+			end
+		end
+		if k == 1 and floor == 0 then
+			gui:SetAttribute("HudScaleK", nil)
+		end
+	end
+	do
+		local acc = 0
+		game:GetService("RunService").Heartbeat:Connect(function(dt)
+			acc += dt
+			if acc >= 1 then
+				acc = 0
+				applyTextScale()
+			end
+		end)
+	end
+
 	local function placePill()
 		if not waveLine or not waveLine:IsA("TextLabel") then
 			return
@@ -831,9 +962,16 @@ function MatchChrome.mount(gui: ScreenGui)
 		local width = math.min(460, math.max(80, right - left - 16))
 		local center =
 			math.clamp(view.X / 2, left + width / 2, math.max(left + width / 2, right - width / 2))
+		local pillK = Slots.scale(gui).k
 		waveLine.Position = UDim2.fromOffset(center, midY)
-		waveLine.Size = UDim2.fromOffset(width, 28)
+		waveLine.Size = UDim2.fromOffset(width, math.floor(28 * pillK))
 		waveLine.Visible = modalKind() == nil
+		-- Short campaign screens: the hold / prompt chip use this band while
+		-- they are available, in place of the objective pill.
+		local top = topSlotNow()
+		if top and top.inBand then
+			waveLine.Visible = false
+		end
 		local track = pillGui:FindFirstChild("TrophyPillTrack")
 		if track and track:IsA("GuiObject") then
 			track.Position = UDim2.fromOffset(center, midY + 16)
@@ -848,7 +986,7 @@ function MatchChrome.mount(gui: ScreenGui)
 		if w < 50 or h < 50 then
 			return
 		end
-		local slots = HudSlots.place(w, h)
+		local slots = Slots.place(gui)
 		local function apply(slotName: string, inst: Instance?)
 			local slot = slots[slotName]
 			if not slot or slot.w <= 0 or slot.h <= 0 or not inst or not inst:IsA("GuiObject") then
@@ -909,6 +1047,18 @@ function MatchChrome.mount(gui: ScreenGui)
 					banner.TextWrapped = false
 				end
 				banner.ZIndex = 12
+			end
+		end
+		-- Cycle 6 B1: campaign toasts fit their pill (shrink, then two lines).
+		for _, name in { "Toast", "Fallen", "KingLine" } do
+			local label = gui:FindFirstChild(name)
+			if label and label:IsA("TextLabel") then
+				local slot = if slots.toast.h > 0 then slots.toast else slots.trophy
+				if campaignNow() and slot.w > 0 then
+					ToastFit.attach(label, slot)
+				else
+					ToastFit.detach(label)
+				end
 			end
 		end
 		local waveLine = gui:FindFirstChild("WaveLine")
@@ -978,16 +1128,16 @@ function MatchChrome.mount(gui: ScreenGui)
 			-- Stay inside BuildBody's window (title plus its own padding)
 			-- so the outer frame does not clip the last row.
 			local stockH = if drawer.w < 250 then 44 else 36
-			local bodyH = math.max(48, drawer.h - 48 - stockH)
+			local bodyH = math.max(48, drawer.h - 54 - stockH)
 			local bodyW = math.max(40, drawer.w - 16)
-			buildBody.Position = UDim2.fromOffset(0, 44 + stockH)
-			buildBody.Size = UDim2.new(1, 0, 1, -(44 + stockH))
+			buildBody.Position = UDim2.fromOffset(0, 50 + stockH)
+			buildBody.Size = UDim2.new(1, 0, 1, -(50 + stockH))
 			buildBar.Position = UDim2.fromOffset(0, 0)
 			buildBar.Size = UDim2.fromOffset(bodyW, bodyH)
 			buildBar.CanvasSize = UDim2.fromOffset(0, math.max(contentH, bodyH))
 			local stock = edge:FindFirstChild("BuildStock")
 			if stock and stock:IsA("TextLabel") then
-				stock.Position = UDim2.fromOffset(10, 42)
+				stock.Position = UDim2.fromOffset(10, 48)
 				stock.Size = UDim2.fromOffset(math.max(40, drawer.w - 20), stockH - 4)
 				stock.TextWrapped = true
 				stock.TextSize = 13
@@ -1017,84 +1167,75 @@ function MatchChrome.mount(gui: ScreenGui)
 			end
 		end
 		local cardW = math.min(360, w - 48)
+		local state = ReplicatedStorage:FindFirstChild(Names.State)
+		local campaign = state ~= nil and state:GetAttribute("Mode") == "campanha"
+		-- The campaign Vitória card carries five stat lines.
+		local cardH = if campaign then 150 else 120
 		local summary = gui:FindFirstChild("Summary")
 		if summary and summary:IsA("GuiObject") then
 			summary.AnchorPoint = Vector2.new(0.5, 0.5)
 			summary.Position = UDim2.fromScale(0.5, 0.42)
-			summary.Size = UDim2.fromOffset(cardW, 120)
+			summary.Size = UDim2.fromOffset(cardW, cardH)
 			summary.ZIndex = 20
 		end
 		pauseCard.Position = UDim2.fromScale(0.5, 0.46)
 		pauseCard.Size = UDim2.fromOffset(cardW, 140)
 		if retry and retry:IsA("GuiObject") then
 			retry.AnchorPoint = Vector2.new(0.5, 0)
-			retry.Position = UDim2.new(0.5, 0, 0.42, 72)
+			retry.Position = UDim2.new(0.5, 0, 0.42, cardH / 2 + 12)
 		end
-		local fire = gui:FindFirstChild("FireButton")
-		if fire and fire:IsA("GuiObject") then
-			fire.AnchorPoint = Vector2.new(1, 1)
-			fire.Size = UDim2.fromOffset(112, 44)
-			fire.Position = UDim2.new(1, -12, 1, -12)
+		gui:SetAttribute("CardBottom", cardH / 2 + 12)
+		do
+			-- Atirar (and Girar while building) sit beside Roblox's live JumpButton,
+			-- never on it: TouchFit keeps >= 12 px from Pular and clear of the rail.
+			-- AbsolutePosition is one shared space for both ScreenGuis, so the
+			-- TouchGui insets are converted by subtracting this HUD's own origin.
+			local fire = gui:FindFirstChild("FireButton")
+			local rotate = gui:FindFirstChild("RotateButton")
 			local guiX = gui.AbsolutePosition.X
 			local guiY = gui.AbsolutePosition.Y
 			local guiRight = guiX + gui.AbsoluteSize.X
 			local guiBottom = guiY + gui.AbsoluteSize.Y
+			local canvas = { x = guiX, y = guiY, w = gui.AbsoluteSize.X, h = gui.AbsoluteSize.Y }
+			local railBoxes = {}
 			local railBottom = guiY
 			local railLeft = guiRight
-			for _, btn in { railBuild, railShop, railRoles, pauseBtn } do
-				if btn.Visible then
-					railBottom = math.max(railBottom, btn.AbsolutePosition.Y + btn.AbsoluteSize.Y)
-					railLeft = math.min(railLeft, btn.AbsolutePosition.X)
+			for _, name in { "build", "shop", "roles", "pause" } do
+				local slot = slots[name]
+				if slot and slot.w > 0 then
+					local b = { x = guiX + slot.x, y = guiY + slot.y, w = slot.w, h = slot.h }
+					table.insert(railBoxes, b)
+					railBottom = math.max(railBottom, b.y + b.h)
+					railLeft = math.min(railLeft, b.x)
 				end
 			end
-			local function hitsRail(left: number, top: number, fw: number, fh: number): boolean
-				for _, btn in { railBuild, railShop, railRoles, pauseBtn } do
-					if
-						btn.Visible
-						and left < btn.AbsolutePosition.X + btn.AbsoluteSize.X
-						and btn.AbsolutePosition.X < left + fw
-						and top < btn.AbsolutePosition.Y + btn.AbsoluteSize.Y
-						and btn.AbsolutePosition.Y < top + fh
-					then
-						return true
-					end
-				end
-				return false
-			end
-			local fromRight = 12
-			local fromBottom = 12
-			local fireW = 112
-			local fireH = 44
-			fire.AnchorPoint = Vector2.new(1, 1)
-			local touchGui = player:FindFirstChild("PlayerGui")
-			touchGui = touchGui and touchGui:FindFirstChild("TouchGui")
+			local playerGui = player:FindFirstChild("PlayerGui")
+			local touchGui = playerGui and playerGui:FindFirstChild("TouchGui")
 			local jump = touchGui and touchGui:FindFirstChild("JumpButton", true)
-			-- Sit beside the jump, not on top of it and not up into the rail.
+			local jumpBox: TouchFit.Box? = nil
 			if jump and jump:IsA("GuiObject") and jump.Visible and jump.AbsoluteSize.X > 20 then
-				local beside = jump.AbsolutePosition.X - 8
-				if beside - fireW >= guiX + 8 then
-					fromRight = guiRight - beside
+				jumpBox = {
+					x = jump.AbsolutePosition.X,
+					y = jump.AbsolutePosition.Y,
+					w = jump.AbsoluteSize.X,
+					h = jump.AbsoluteSize.Y,
+				}
+			end
+			-- Cycle 2 UI audit: on short phones the first spot dipped into the
+			-- centre band, so the band is an area to avoid too.
+			local avoidBoxes = table.clone(railBoxes)
+			table.insert(avoidBoxes, TouchFit.centerBand(canvas))
+			local fireBox = TouchFit.fire(canvas, { w = 112, h = 48 }, jumpBox, avoidBoxes)
+			for _, btn in { fire, rotate } do
+				if btn and btn:IsA("GuiObject") then
+					btn.AnchorPoint = Vector2.new(0, 0)
+					btn.Position = UDim2.fromOffset(fireBox.x - guiX, fireBox.y - guiY)
+					btn.Size = UDim2.fromOffset(fireBox.w, fireBox.h)
 				end
 			end
-			local fireRight = guiRight - fromRight
-			local fireLeft = fireRight - fireW
-			local fireTop = guiBottom - fromBottom - fireH
-			-- Keep Atirar on the bottom row, left of jump and clear of Pausa.
-			fromBottom = 12
-			fireTop = guiBottom - fromBottom - fireH
-			if hitsRail(fireLeft, fireTop, fireW, fireH) then
-				local leftOfRail = railLeft - 8
-				if leftOfRail - fireW >= guiX + 8 then
-					fromRight = guiRight - leftOfRail
-					fireRight = leftOfRail
-					fireLeft = fireRight - fireW
-				end
-			end
-			fire.Position = UDim2.new(1, -fromRight, 1, -fromBottom)
-			fire.Size = UDim2.fromOffset(fireW, fireH)
-
-			local hot = slots.hotbar
-			if hot and hot.w > 0 and hotbar.Visible then
+			local fireShown = fire ~= nil and fire:IsA("GuiObject") and fire.Visible
+			local hotSlot = slots.hotbar
+			if hotSlot and hotSlot.w > 0 and hotbar.Visible then
 				local leftLimit = guiX + 8
 				local stick = touchGui and touchGui:FindFirstChild("ThumbstickStart", true)
 				if
@@ -1106,17 +1247,23 @@ function MatchChrome.mount(gui: ScreenGui)
 					leftLimit =
 						math.max(leftLimit, stick.AbsolutePosition.X + stick.AbsoluteSize.X + 12)
 				end
-				local rightLimit = if fire.Visible then fireLeft - 8 else guiRight - 12
-				local top = guiY + hot.y
-				local height = hot.h
+				local top = guiY + hotSlot.y
+				local height = hotSlot.h
+				local rightLimit = TouchFit.hotbarRight(
+					guiRight,
+					top,
+					top + height,
+					if fireShown then fireBox else nil,
+					jumpBox
+				)
 				if top < railBottom and rightLimit > railLeft then
 					top = railBottom + 8
 				end
 				if top + height > guiBottom - 4 then
 					top = math.max(railBottom + 8, guiBottom - 4 - height)
 				end
-				local left = math.max(guiX + hot.x, leftLimit)
-				local width = math.min(hot.w, rightLimit - left)
+				local left = math.max(guiX + hotSlot.x, leftLimit)
+				local width = math.min(hotSlot.w, rightLimit - left)
 				if width >= 96 then
 					hotbar.Position = UDim2.fromOffset(left - guiX, top - guiY)
 					hotbar.Size = UDim2.fromOffset(width, height)
@@ -1139,10 +1286,20 @@ function MatchChrome.mount(gui: ScreenGui)
 			dropConstraint(hold)
 			local guiX = gui.AbsolutePosition.X
 			local guiY = gui.AbsolutePosition.Y
-			local skipH = 36
-			local skipW = math.min(220, math.max(140, hotbar.AbsoluteSize.X))
+			-- Touch target: 44 px on short screens, 48 elsewhere (cycle 2, defect 5).
+			local hudK = Slots.scale(gui).k
+			local skipH = math.floor((if gui.AbsoluteSize.Y < 430 then 44 else 48) * hudK)
+			local skipW = math.min(math.floor(220 * hudK), math.max(140, hotbar.AbsoluteSize.X))
 			local localX = hotbar.AbsolutePosition.X - guiX
-			local localY = hotbar.AbsolutePosition.Y - guiY - skipH - 6
+			-- Top of everything drawn by the hotbar (slot badges can stick out),
+			-- then a 12 px gap so the hold button never touches it.
+			local hotTop = hotbar.AbsolutePosition.Y
+			for _, d in hotbar:GetDescendants() do
+				if d:IsA("GuiObject") and d.Visible then
+					hotTop = math.min(hotTop, d.AbsolutePosition.Y)
+				end
+			end
+			local localY = hotTop - guiY - skipH - 12
 			local coop = ready ~= nil and ready:IsA("GuiObject") and #Players:GetPlayers() > 1
 			if coop then
 				skipW = math.min(160, math.max(120, hotbar.AbsoluteSize.X - 108))
@@ -1157,18 +1314,79 @@ function MatchChrome.mount(gui: ScreenGui)
 					(hotbar.AbsoluteSize.X - skipW - (if coop then 112 else 0)) / 2
 				)
 			hold.AnchorPoint = Vector2.new(0, 0)
-			hold.Position = UDim2.fromOffset(skipX, math.max(8, localY))
+			local readySide = 1
+			local holdBox = {
+				x = math.floor(skipX),
+				y = math.max(8, localY),
+				w = skipW,
+				h = skipH,
+			}
+			-- Cycle 7c item 1: campaign TV/big screens keep the hold out of
+			-- the centre band (shrunk under it, else beside the hotbar).
+			if campaignNow() then
+				local floorPx = HudSlots.textFloor(
+					gui.AbsoluteSize.Y,
+					hudK,
+					UserInputService.PreferredInput == Enum.PreferredInput.Touch
+				)
+				holdBox = HudSlots.holdClearBand(holdBox, {
+					x = hotbar.AbsolutePosition.X - guiX,
+					y = hotTop - guiY,
+					w = hotbar.AbsoluteSize.X,
+					h = hotbar.AbsolutePosition.Y + hotbar.AbsoluteSize.Y - hotTop,
+				}, gui.AbsoluteSize.X, gui.AbsoluteSize.Y, math.max(
+					44,
+					math.ceil(floorPx * 1.6)
+				))
+				-- Beside the hotbar: "Pronto" goes on the outer side.
+				if holdBox.x ~= math.floor(skipX) then
+					readySide = if holdBox.x < hotbar.AbsolutePosition.X - guiX then -1 else 1
+				end
+				skipW = holdBox.w
+				skipH = holdBox.h
+				localY = holdBox.y
+			end
+			hold.Position = UDim2.fromOffset(holdBox.x, holdBox.y)
 			hold.Size = UDim2.fromOffset(skipW, skipH)
 			hold.ZIndex = 10
+			-- Cycle 4 finding 1: on short campaign screens the hold and the
+			-- prompt chip take the top objective slot instead (never the
+			-- centre band, never over a control).
+			local top = topSlotNow()
+			if top then
+				local hb = top.hold
+				if hb.w > 0 then
+					hold.Position = UDim2.fromOffset(hb.x, hb.y)
+					hold.Size = UDim2.fromOffset(hb.w, hb.h)
+				end
+				if coop and ready and ready:IsA("GuiObject") and hb.w > 0 then
+					-- "Pronto" goes beside the hold only when it fits in the slot.
+					local readyX = hb.x + hb.w + 8
+					local fits = top.chip.w == 0 and readyX + 104 <= gui.AbsoluteSize.X - 8
+					ready.Position = UDim2.fromOffset(readyX, hb.y)
+					ready.Size = UDim2.fromOffset(104, hb.h)
+					ready.Visible = ready.Visible and fits
+					coop = false
+				end
+			end
 			if hold:IsA("TextButton") then
-				hold.TextScaled = false
-				hold.TextSize = 14
+				-- Longer campaign lines ("Segure para pular a preparação (H)")
+				-- shrink to fit two lines instead of clipping; never above 16.
+				hold.TextScaled = true
 				hold.TextWrapped = true
+				local holdCap = hold:FindFirstChildOfClass("UITextSizeConstraint")
+				if holdCap then
+					holdCap.MinTextSize = 11
+					holdCap.MaxTextSize = 16
+				end
 			end
 			if coop and ready and ready:IsA("GuiObject") then
 				ready.AnchorPoint = Vector2.new(0, 0)
-				ready.Position =
-					UDim2.fromOffset(hold.Position.X.Offset + skipW + 8, math.max(8, localY))
+				local readyX = if readySide < 0
+					then hold.Position.X.Offset - 8 - 104
+					else hold.Position.X.Offset + skipW + 8
+				ready.Position = UDim2.fromOffset(readyX, math.max(8, localY))
+				ready.Visible = ready.Visible and readyX >= 8
 				ready.Size = UDim2.fromOffset(104, skipH)
 				ready.ZIndex = 10
 				if ready:IsA("TextButton") then
@@ -1179,7 +1397,29 @@ function MatchChrome.mount(gui: ScreenGui)
 				end
 			end
 		end
+		-- Prompt / hold-progress chip (PromptChip, short campaign screens).
+		local chip = gui:FindFirstChild("PromptChip")
+		if chip and chip:IsA("GuiObject") then
+			local top = topSlotNow()
+			local cb = if top then top.chip else nil
+			if cb and cb.w > 0 and chip:GetAttribute("Want") == true then
+				chip.AnchorPoint = Vector2.new(0, 0)
+				chip.Position = UDim2.fromOffset(cb.x, cb.y)
+				chip.Size = UDim2.fromOffset(cb.w, cb.h)
+				chip.Visible = true
+			else
+				chip.Visible = false
+			end
+		end
+		placePill()
 		refreshBadges()
+		for caption in hotCandidates do
+			fitHot(caption)
+		end
+		if railCompact then
+			compactRail(true)
+		end
+		applyTextScale()
 	end
 
 	local function applyPaint()
@@ -1188,6 +1428,9 @@ function MatchChrome.mount(gui: ScreenGui)
 			local caption = btn:FindFirstChild("Caption")
 			if caption and caption:IsA("TextLabel") then
 				caption.Text = text
+				if caption:GetAttribute("Full") ~= nil then
+					caption:SetAttribute("Full", text)
+				end
 			end
 		end
 		setCaption(pauseBtn, i18n.t("Pause", locale))
@@ -1270,10 +1513,13 @@ function MatchChrome.mount(gui: ScreenGui)
 		local reserve = tonumber(
 			player:GetAttribute(if gunId == "Pump" then "PumpAmmo" else "PistolAmmo")
 		) or 0
-		local function setCaption(btn: TextButton, text: string)
+		-- Cycle 4 finding 4: hotbar captions never wrap inside a word; a
+		-- short label (or a smaller size) is used on narrow slots.
+		local function setCaption(btn: TextButton, text: string, short: string?)
 			local caption = btn:FindFirstChild("Caption")
 			if caption and caption:IsA("TextLabel") then
-				caption.Text = text
+				hotCandidates[caption] = if short then { text, short } else { text }
+				fitHot(caption)
 				caption.TextColor3 = Color3.fromRGB(255, 255, 255)
 			end
 		end
@@ -1286,7 +1532,11 @@ function MatchChrome.mount(gui: ScreenGui)
 				else i18n.t("Knife", locale)
 		)
 		local reloading = player:GetAttribute("Reloading") == true
-		setCaption(reloadSlot, i18n.t(if reloading then "Reloading" else "Reload", locale))
+		setCaption(
+			reloadSlot,
+			i18n.t(if reloading then "Reloading" else "Reload", locale),
+			i18n.t(if reloading then "ReloadingShort" else "ReloadShort", locale)
+		)
 		local function mark(btn: TextButton, on: boolean)
 			btn.BackgroundColor3 = if on then HudTheme.Accent else Color3.fromRGB(24, 24, 28)
 			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -1362,21 +1612,13 @@ function MatchChrome.mount(gui: ScreenGui)
 		end
 
 		for _, child in gui:GetChildren() do
-			if child:IsA("GuiObject") and not SHOW_WHILE_PLAYING[child.Name] then
-				if
-					child ~= edge
-					and child.Name ~= "ShopDrawer"
-					and child.Name ~= "Summary"
-					and child.Name ~= "Retry"
-					and child.Name ~= "PauseCard"
-					and child.Name ~= "Toast"
-					and child.Name ~= "Fallen"
-					and child.Name ~= "KingLine"
-					and child.Name ~= "HoldSkip"
-					and child.Name ~= "Ready"
-				then
-					child.Visible = false
-				end
+			if
+				child:IsA("GuiObject")
+				and not SHOW_WHILE_PLAYING[child.Name]
+				and not OWN_VISIBILITY[child.Name]
+				and child ~= edge
+			then
+				child.Visible = false
 			end
 		end
 		for name in SHOW_WHILE_PLAYING do
@@ -1398,19 +1640,39 @@ function MatchChrome.mount(gui: ScreenGui)
 			shop.Visible = playing and openName == "shop"
 		end
 		edge.Visible = drawerOn
+		-- Cycle 4 finding 5: in the campaign the rail shows only what can be
+		-- used now (Pausa during traversal), compact on short screens.
+		gui:SetAttribute("OpenDrawer", openName or "")
+		local railOpts = Slots.rail(gui.AbsoluteSize.Y)
+		if railOpts then
+			railBuild.Visible = playing and railOpts.show.build == true
+			railShop.Visible = playing and railOpts.show.shop == true
+			railRoles.Visible = playing and railOpts.show.roles == true
+		end
+		compactRail(railOpts ~= nil and railOpts.compactW ~= nil)
 
+		-- Campaign: Campaign/EndCard owns the end card (cycle 4 item 11).
+		local campaignEnd = campaignNow()
 		local summary = gui:FindFirstChild("Summary")
 		if summary and summary:IsA("GuiObject") then
-			summary.Visible = mode == "lost" or mode == "clear"
+			summary.Visible = (mode == "lost" or mode == "clear") and not campaignEnd
 		end
 		pauseCard.Visible = mode == "pause"
 		if retry and retry:IsA("GuiObject") then
-			retry.Visible = mode == "lost" or mode == "clear"
+			retry.Visible = (mode == "lost" or mode == "clear") and not campaignEnd
 		end
 		local interval = phaseOf() == "build" or phaseOf() == "break"
 		local hold = gui:FindFirstChild("HoldSkip")
 		if hold and hold:IsA("GuiObject") then
-			hold.Visible = playing and interval
+			-- B16: on short campaign screens the door prompt chip replaces the
+			-- hold ("Abrir a porta" and "Segure para começar" are one step).
+			local chipNow = gui:FindFirstChild("PromptChip")
+			local doorChip = chipNow ~= nil
+				and campaignNow()
+				and gui.AbsoluteSize.Y < 430
+				and chipNow:GetAttribute("Want") == true
+				and chipNow:GetAttribute("PromptDoor") == true
+			hold.Visible = playing and interval and not doorChip
 		end
 		local ready = gui:FindFirstChild("Ready")
 		if ready and ready:IsA("GuiObject") then
@@ -1508,14 +1770,49 @@ function MatchChrome.mount(gui: ScreenGui)
 			task.defer(paint)
 		end
 	end)
+	-- Re-fit Atirar whenever Roblox's jump button appears, moves or resizes.
+	local jumpConns: { RBXScriptConnection } = {}
+	local function watchJump()
+		for _, conn in jumpConns do
+			conn:Disconnect()
+		end
+		table.clear(jumpConns)
+		local pg = player:FindFirstChild("PlayerGui")
+		local tg = pg and pg:FindFirstChild("TouchGui")
+		if not tg then
+			return
+		end
+		table.insert(
+			jumpConns,
+			tg.DescendantAdded:Connect(function(d)
+				if d.Name == "JumpButton" then
+					task.defer(watchJump)
+					task.defer(place)
+				end
+			end)
+		)
+		local jumpBtn = tg:FindFirstChild("JumpButton", true)
+		if jumpBtn and jumpBtn:IsA("GuiObject") then
+			for _, prop in { "AbsolutePosition", "AbsoluteSize", "Visible" } do
+				table.insert(
+					jumpConns,
+					jumpBtn:GetPropertyChangedSignal(prop):Connect(function()
+						task.defer(place)
+					end)
+				)
+			end
+		end
+	end
 	local playerGui = player:FindFirstChild("PlayerGui")
 	if playerGui then
 		playerGui.ChildAdded:Connect(function(child)
 			if child.Name == "TouchGui" then
+				task.defer(watchJump)
 				task.defer(paint)
 			end
 		end)
 	end
+	watchJump()
 	player.CharacterAdded:Connect(function(character)
 		character.ChildAdded:Connect(paint)
 		character.ChildRemoved:Connect(paint)

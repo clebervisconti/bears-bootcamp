@@ -7,7 +7,11 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Names = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Defense"):WaitForChild("Names"))
+local Names =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Defense"):WaitForChild("Names"))
+local ToastGate = require(
+	ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Defense"):WaitForChild("ToastGate")
+)
 
 local BuildService = require(script.Parent.BuildService)
 local CombatService = require(script.Parent.CombatService)
@@ -22,7 +26,18 @@ local CrateService = require(script.Parent.CrateService)
 
 local RemoteActions = {}
 
+-- Campaign mode claims some actions (ready, skip, retry, restartAct) and blocks
+-- defense-only ones. Returns handled, reason. Nil in "defesa".
+export type CampaignHandler = (Player, string, any, any) -> (boolean, string?)
+local campaignHandler: CampaignHandler? = nil
+
+function RemoteActions.useCampaign(fn: CampaignHandler)
+	campaignHandler = fn
+end
+
 local lastAt: { [string]: number } = {}
+-- Cycle 7c item 5: when each refused-buy toast was last sent (per bear and reason).
+local refusedAt: { [string]: number } = {}
 local MIN = {
 	ready = 0.2,
 	buy = 0.25,
@@ -31,6 +46,7 @@ local MIN = {
 	reload = 0.15,
 	place = 0.2,
 	retry = 1,
+	restartAct = 1,
 	teleport = 3,
 	role = 0.4,
 	challenge = 0.4,
@@ -42,6 +58,11 @@ local MIN = {
 	night = 2,
 	upgrade = 0.4,
 	crate = 0.6,
+	-- Campaign items (E6).
+	item = 0.25,
+	-- Campaign bear switch (E8, cycle 4).
+	bear = 0.5,
+	itemCancel = 0.1,
 }
 
 local function finiteVector(v: any): Vector3?
@@ -89,7 +110,9 @@ function RemoteActions.handle(
 			PlayerState.hurt(player, a, nil)
 			return "hurt"
 		end
-		if action == "debugSpawn" and (a == "Zombie" or a == "Lava" or a == "King" or a == "Yard") then
+		if
+			action == "debugSpawn" and (a == "Zombie" or a == "Lava" or a == "King" or a == "Yard")
+		then
 			ZombieService.enqueue(a, 1)
 			return "spawn"
 		end
@@ -126,6 +149,15 @@ function RemoteActions.handle(
 		return nil
 	end
 	lastAt[stamp] = now
+	if campaignHandler then
+		local handled, reason = campaignHandler(player, action, a, b)
+		if handled then
+			return reason
+		end
+	end
+	if action == "restartAct" then
+		return nil
+	end
 	if action == "ready" then
 		WaveService.ready(player)
 		return nil
@@ -232,7 +264,12 @@ function RemoteActions.handle(
 	if action == "buy" and typeof(a) == "string" then
 		local reason = ShopService.buy(player, a)
 		if reason then
-			Toast.send(player, reason)
+			local key = ToastGate.key(player.UserId, reason)
+			local t = os.clock()
+			if ToastGate.allow(refusedAt[key], t) then
+				refusedAt[key] = t
+				Toast.send(player, reason)
+			end
 		else
 			Toast.send(player, "Bought")
 			CombatService.sync(player)
@@ -274,7 +311,9 @@ function RemoteActions.handle(
 			return "Blocked"
 		end
 		-- c: quarter turns the player picked (R key / rotate button), or nil for "face me".
-		local turn = if typeof(c) == "number" and c == c then math.clamp(math.floor(c), 0, 3) else nil
+		local turn = if typeof(c) == "number" and c == c
+			then math.clamp(math.floor(c), 0, 3)
+			else nil
 		local reason = BuildService.place(player, a, where, turn)
 		if reason then
 			Toast.send(player, reason)

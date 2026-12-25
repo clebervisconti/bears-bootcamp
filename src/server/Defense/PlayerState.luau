@@ -8,6 +8,8 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
@@ -45,6 +47,17 @@ export type Record = {
 	reloading: boolean,
 	conns: { RBXScriptConnection },
 	prompt: ProximityPrompt?,
+	-- Campaign only: zombies stop targeting this downed bear.
+	ignored: boolean,
+	-- Bumped by every placement, so an older spawn watchdog stops.
+	spawnToken: number,
+	groupConn: RBXScriptConnection?,
+}
+
+-- Campaign mode replaces the 3-lives fall with DownedRule (D3). Nil in "defesa".
+export type FallRule = {
+	onZero: (Player, Record) -> (),
+	onHitDowned: (Player, Record, number) -> (),
 }
 
 local PlayerState = {}
@@ -54,6 +67,9 @@ local onCharacter: ((Player, Model) -> ())? = nil
 local onWipe: (() -> ())? = nil
 local onStand: ((Player) -> ())? = nil
 local spawnSite: string? = nil
+local fallRule: FallRule? = nil
+local hurtHook: ((Player, number) -> ())? = nil
+local spawnResolver: ((Player) -> CFrame?)? = nil
 
 local function mirror(player: Player, rec: Record)
 	player:SetAttribute("Coins", rec.coins)
@@ -161,6 +177,19 @@ function PlayerState.bindStand(fn: (Player) -> ())
 	onStand = fn
 end
 
+-- Campaign hooks. None of these are bound in "defesa", so that loop is unchanged.
+function PlayerState.bindFallRule(rule: FallRule)
+	fallRule = rule
+end
+
+function PlayerState.bindHurt(fn: (Player, number) -> ())
+	hurtHook = fn
+end
+
+function PlayerState.bindSpawn(fn: (Player) -> CFrame?)
+	spawnResolver = fn
+end
+
 function PlayerState.get(player: Player): Record?
 	return records[player]
 end
@@ -191,7 +220,7 @@ end
 function PlayerState.targets(): { Player }
 	local list = {}
 	for player, rec in records do
-		if player.Parent and not rec.finished and player.Character then
+		if player.Parent and not rec.finished and not rec.ignored and player.Character then
 			table.insert(list, player)
 		end
 	end
@@ -222,12 +251,105 @@ local function findSpawn(): BasePart?
 	return fallback
 end
 
-local function placeAtSpawn(player: Player)
-	local spawn = findSpawn()
-	local character = player.Character
-	if spawn and character then
-		character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+local function spawnTarget(player: Player): CFrame?
+	if spawnResolver then
+		local cf = spawnResolver(player)
+		if cf then
+			return cf
+		end
 	end
+	local spawn = findSpawn()
+	if spawn then
+		return spawn.CFrame + Vector3.new(0, 4, 0)
+	end
+	return nil
+end
+
+local function pivot(character: Model, cf: CFrame)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.SeatPart then
+		humanoid.Sit = false
+	end
+	character:PivotTo(cf)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+end
+
+local function placeAtSpawn(player: Player)
+	local character = player.Character
+	local cf = character and spawnTarget(player)
+	if character and cf then
+		pivot(character, cf)
+	end
+end
+
+-- How long a fresh spawn is watched, and how far it may drift before it is
+-- put back. A rest room is 48 x 36 studs; the world origin is ~1400 away.
+local SPAWN_WATCH = 3
+local SPAWN_DRIFT = 60
+
+--[[
+	Places a new character at its spawn once the engine is done with it.
+	Cause of the cycle 1 origin spawn: CharacterAdded fires before the engine
+	parents the character and moves it to a SpawnLocation. The campaign has
+	no SpawnLocation of its own, so the engine put the bear at the world
+	origin right after our PivotTo. Here we wait until the character is in
+	Workspace with a root part, place it a frame later, and then watch it for
+	SPAWN_WATCH seconds in case anything (engine placement, late avatar load)
+	moves it far away. Any later PlayerState.place cancels the watch.
+]]
+local function settle(player: Player, rec: Record, character: Model)
+	rec.spawnToken += 1
+	local token = rec.spawnToken
+	task.spawn(function()
+		local function stale(): boolean
+			return records[player] ~= rec
+				or rec.spawnToken ~= token
+				or player.Character ~= character
+		end
+		local waited = 0
+		while not character:IsDescendantOf(Workspace) and waited < 10 do
+			waited += task.wait()
+			if stale() then
+				return
+			end
+		end
+		local root = character:WaitForChild("HumanoidRootPart", 10)
+		if not root or not root:IsA("BasePart") or stale() then
+			return
+		end
+		RunService.Heartbeat:Wait()
+		if stale() then
+			return
+		end
+		local cf = spawnTarget(player)
+		rec.needsSpawn = false
+		if not cf then
+			return
+		end
+		pivot(character, cf)
+		local deadline = os.clock() + SPAWN_WATCH
+		while os.clock() < deadline do
+			task.wait(0.1)
+			if stale() or not root.Parent then
+				return
+			end
+			if (root.Position - cf.Position).Magnitude > SPAWN_DRIFT then
+				pivot(character, cf)
+				warn(
+					string.format(
+						"[Bears Bootcamp] spawn de %s corrigido (estava em %.0f, %.0f, %.0f)",
+						player.Name,
+						root.Position.X,
+						root.Position.Y,
+						root.Position.Z
+					)
+				)
+			end
+		end
+	end)
 end
 
 local function onChar(player: Player, character: Model)
@@ -235,11 +357,15 @@ local function onChar(player: Player, character: Model)
 	if not rec then
 		return
 	end
-	CollisionGroups.apply(character, CollisionGroups.Players)
+	-- Avatar body parts and accessories are added after CharacterAdded; keep
+	-- every part in the Players group or the torso collides with PlayerDoor.
+	if rec.groupConn then
+		rec.groupConn:Disconnect()
+	end
+	rec.groupConn = CollisionGroups.keep(character, CollisionGroups.Players)
 	applyMove(player, rec)
 	if rec.needsSpawn then
-		placeAtSpawn(player)
-		rec.needsSpawn = false
+		settle(player, rec, character)
 	end
 	if onCharacter then
 		onCharacter(player, character)
@@ -262,7 +388,7 @@ local function load(player: Player)
 	end)
 end
 
-function PlayerState.onJoin(player: Player, started: boolean)
+function PlayerState.onJoin(player: Player, started: boolean, spawnNow: boolean?)
 	if records[player] then
 		return
 	end
@@ -271,7 +397,7 @@ function PlayerState.onJoin(player: Player, started: boolean)
 		health = Balance.Health,
 		lives = Balance.Lives,
 		respawnSerial = 0,
-		needsSpawn = false,
+		needsSpawn = spawnNow == true,
 		downed = false,
 		downedHurt = 0,
 		finished = false,
@@ -295,6 +421,9 @@ function PlayerState.onJoin(player: Player, started: boolean)
 		reloading = false,
 		conns = {},
 		prompt = nil,
+		ignored = false,
+		spawnToken = 0,
+		groupConn = nil,
 	}
 	records[player] = rec
 	mirror(player, rec)
@@ -318,6 +447,10 @@ function PlayerState.onLeave(player: Player)
 	end
 	for _, conn in rec.conns do
 		conn:Disconnect()
+	end
+	if rec.groupConn then
+		rec.groupConn:Disconnect()
+		rec.groupConn = nil
 	end
 	clearPrompt(rec)
 	records[player] = nil
@@ -433,6 +566,28 @@ function PlayerState.hurt(player: Player, amount: number, _source: Vector3?)
 		return
 	end
 	rec.lastHit = now
+	if fallRule then
+		-- Campaign: energy 0 goes to Downed, hits while downed can make the bear Out.
+		if rec.downed then
+			fallRule.onHitDowned(player, rec, amount)
+			return
+		end
+		if player:GetAttribute("Role") == "Medic" then
+			amount *= 0.85
+		end
+		rec.health = math.max(0, rec.health - amount)
+		if hurtHook then
+			hurtHook(player, amount)
+		end
+		if rec.health <= 0 then
+			rec.health = 0
+			fallRule.onZero(player, rec)
+		else
+			applyMove(player, rec)
+			mirror(player, rec)
+		end
+		return
+	end
 	-- A knockdown already spent a life. Hits during the wait do not spend another.
 	if rec.downed then
 		return
@@ -537,6 +692,95 @@ function PlayerState.tryRevive(who: Player, downed: Player): boolean
 		onStand(downed)
 	end
 	return true
+end
+
+-- Campaign state changes (DownedRule results). Not used by "defesa".
+function PlayerState.setDown(player: Player)
+	local rec = records[player]
+	if not rec then
+		return
+	end
+	rec.downed = true
+	rec.finished = false
+	rec.health = 0
+	rec.ignored = false
+	rec.respawnSerial += 1
+	applyMove(player, rec)
+	mirror(player, rec)
+end
+
+function PlayerState.setOut(player: Player)
+	local rec = records[player]
+	if not rec then
+		return
+	end
+	rec.ignored = false
+	finish(player, rec)
+end
+
+function PlayerState.setIgnored(player: Player, value: boolean)
+	local rec = records[player]
+	if rec then
+		rec.ignored = value
+	end
+end
+
+function PlayerState.setStand(player: Player, health: number)
+	local rec = records[player]
+	if not rec then
+		return
+	end
+	rec.respawnSerial += 1
+	rec.downed = false
+	rec.finished = false
+	rec.ignored = false
+	rec.downedHurt = 0
+	rec.health = math.clamp(health, 1, Balance.Health)
+	rec.safeUntil = os.clock() + Balance.SpawnProtect
+	clearPrompt(rec)
+	applyMove(player, rec)
+	mirror(player, rec)
+	local character = player.Character
+	if not character then
+		-- A new body must still start where the campaign says (rest room).
+		rec.needsSpawn = true
+		load(player)
+	else
+		-- Revive / retry: make sure the group is right even if parts changed.
+		if rec.groupConn then
+			rec.groupConn:Disconnect()
+		end
+		rec.groupConn = CollisionGroups.keep(character, CollisionGroups.Players)
+		if onStand then
+			onStand(player)
+		end
+	end
+end
+
+function PlayerState.setHealth(player: Player, health: number)
+	local rec = records[player]
+	if not rec or rec.downed or rec.finished then
+		return
+	end
+	rec.health = math.clamp(health, 1, Balance.Health)
+	applyMove(player, rec)
+	mirror(player, rec)
+end
+
+function PlayerState.place(player: Player, cf: CFrame)
+	local rec = records[player]
+	local character = player.Character
+	if not character then
+		if rec then
+			-- No body yet: the next character spawns through the resolver.
+			rec.needsSpawn = true
+		end
+		return
+	end
+	if rec then
+		rec.spawnToken += 1
+	end
+	pivot(character, cf)
 end
 
 function PlayerState.addCoins(player: Player, amount: number)

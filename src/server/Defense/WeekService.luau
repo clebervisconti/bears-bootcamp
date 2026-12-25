@@ -189,7 +189,9 @@ function WeekService.claim(player: Player): string?
 				if typeof(old) == "table" then
 					local day = old.day
 					local claimedOn = old.claimedOn
-					current.day = if typeof(day) == "number" then math.clamp(math.floor(day), 1, 7) else 1
+					current.day = if typeof(day) == "number"
+						then math.clamp(math.floor(day), 1, 7)
+						else 1
 					current.claimedOn = if typeof(claimedOn) == "number" then claimedOn else 0
 					current.tutorial = old.tutorial == true or profile.tutorial
 				end

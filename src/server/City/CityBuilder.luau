@@ -161,8 +161,23 @@ end
 -- Every house has a chest with building pieces inside. Uses the crate tag,
 -- so BuildService hands out the pieces.
 local function chest(parent: Instance, x: number, z: number)
-	local box = part(parent, "Chest", Vector3.new(3, 2, 2), CFrame.new(x, TOP + 1.2, z), Color3.fromRGB(120, 76, 40), Enum.Material.Wood)
-	part(parent, "ChestLid", Vector3.new(3.1, 0.4, 2.1), CFrame.new(x, TOP + 2.4, z), Color3.fromRGB(230, 180, 50), Enum.Material.Metal, false)
+	local box = part(
+		parent,
+		"Chest",
+		Vector3.new(3, 2, 2),
+		CFrame.new(x, TOP + 1.2, z),
+		Color3.fromRGB(120, 76, 40),
+		Enum.Material.Wood
+	)
+	part(
+		parent,
+		"ChestLid",
+		Vector3.new(3.1, 0.4, 2.1),
+		CFrame.new(x, TOP + 2.4, z),
+		Color3.fromRGB(230, 180, 50),
+		Enum.Material.Metal,
+		false
+	)
 	box:SetAttribute("Pieces", Balance.ChestAmount)
 	box:SetAttribute("Opened", false)
 	box:SetAttribute("CityChest", true)
@@ -197,8 +212,20 @@ local function shell(
 	local function sideX(name: string, x: number, hasDoor: boolean)
 		if hasDoor then
 			local seg = (d - dw) / 2
-			part(parent, name .. "A", Vector3.new(t, h, seg), CFrame.new(x, y, cz - d / 2 + seg / 2), color)
-			part(parent, name .. "B", Vector3.new(t, h, seg), CFrame.new(x, y, cz + d / 2 - seg / 2), color)
+			part(
+				parent,
+				name .. "A",
+				Vector3.new(t, h, seg),
+				CFrame.new(x, y, cz - d / 2 + seg / 2),
+				color
+			)
+			part(
+				parent,
+				name .. "B",
+				Vector3.new(t, h, seg),
+				CFrame.new(x, y, cz + d / 2 - seg / 2),
+				color
+			)
 			part(
 				parent,
 				name .. "Top",
@@ -213,8 +240,20 @@ local function shell(
 	local function sideZ(name: string, z: number, hasDoor: boolean)
 		if hasDoor then
 			local seg = (w - dw) / 2
-			part(parent, name .. "A", Vector3.new(seg, h, t), CFrame.new(cx - w / 2 + seg / 2, y, z), color)
-			part(parent, name .. "B", Vector3.new(seg, h, t), CFrame.new(cx + w / 2 - seg / 2, y, z), color)
+			part(
+				parent,
+				name .. "A",
+				Vector3.new(seg, h, t),
+				CFrame.new(cx - w / 2 + seg / 2, y, z),
+				color
+			)
+			part(
+				parent,
+				name .. "B",
+				Vector3.new(seg, h, t),
+				CFrame.new(cx + w / 2 - seg / 2, y, z),
+				color
+			)
 			part(
 				parent,
 				name .. "Top",
@@ -231,10 +270,26 @@ local function shell(
 	sideZ("WallN", cz - d / 2 + t / 2, door == "N")
 	sideZ("WallS", cz + d / 2 - t / 2, door == "S")
 	-- Floor sits a little above the yard so the two never flicker (QA B4).
-	part(parent, "Floor", Vector3.new(w - 0.2, 0.3, d - 0.2), CFrame.new(cx, TOP + 0.25, cz), Color3.fromRGB(150, 120, 90), Enum.Material.WoodPlanks)
-	local inside = part(parent, "Ceiling", Vector3.new(w, 1, d), CFrame.new(cx, TOP + h + 0.5, cz), color)
+	part(
+		parent,
+		"Floor",
+		Vector3.new(w - 0.2, 0.3, d - 0.2),
+		CFrame.new(cx, TOP + 0.25, cz),
+		Color3.fromRGB(150, 120, 90),
+		Enum.Material.WoodPlanks
+	)
+	local inside =
+		part(parent, "Ceiling", Vector3.new(w, 1, d), CFrame.new(cx, TOP + h + 0.5, cz), color)
 	-- Warm interior light.
-	local bulb = part(parent, "Bulb", Vector3.new(0.5, 0.5, 0.5), CFrame.new(cx, TOP + h - 1, cz), C.Lamp, Enum.Material.Neon, false)
+	local bulb = part(
+		parent,
+		"Bulb",
+		Vector3.new(0.5, 0.5, 0.5),
+		CFrame.new(cx, TOP + h - 1, cz),
+		C.Lamp,
+		Enum.Material.Neon,
+		false
+	)
 	light(bulb, C.Lamp, math.min(28, math.max(w, d)), 0.6)
 	-- Window strips on the outside.
 	local lit = if rng:NextNumber() < 0.65 then C.Window else C.WindowDark
@@ -255,11 +310,25 @@ local function shell(
 	return inside
 end
 
-local function gable(parent: Instance, cx: number, cz: number, w: number, d: number, baseY: number, color: Color3, alongX: boolean)
+local function gable(
+	parent: Instance,
+	cx: number,
+	cz: number,
+	w: number,
+	d: number,
+	baseY: number,
+	color: Color3,
+	alongX: boolean
+)
 	local rh = math.min(w, d) * 0.35
 	if alongX then
 		-- Ridge runs along X; slopes face north and south.
-		wedge(parent, Vector3.new(w + 2, rh, d / 2 + 1), CFrame.new(cx, baseY + rh / 2, cz - d / 4 - 0.5), color)
+		wedge(
+			parent,
+			Vector3.new(w + 2, rh, d / 2 + 1),
+			CFrame.new(cx, baseY + rh / 2, cz - d / 4 - 0.5),
+			color
+		)
 		wedge(
 			parent,
 			Vector3.new(w + 2, rh, d / 2 + 1),
@@ -282,9 +351,29 @@ local function gable(parent: Instance, cx: number, cz: number, w: number, d: num
 	end
 end
 
-local function slab(parent: Instance, bx: number, bz: number, color: Color3, material: Enum.Material)
-	part(parent, "Lot", Vector3.new(BLOCK, 1, BLOCK), CFrame.new(bx, TOP - 0.5, bz), Color3.fromRGB(120, 122, 128), Enum.Material.Concrete)
-	part(parent, "Yard", Vector3.new(BLOCK - 12, 0.2, BLOCK - 12), CFrame.new(bx, TOP + 0.1, bz), color, material)
+local function slab(
+	parent: Instance,
+	bx: number,
+	bz: number,
+	color: Color3,
+	material: Enum.Material
+)
+	part(
+		parent,
+		"Lot",
+		Vector3.new(BLOCK, 1, BLOCK),
+		CFrame.new(bx, TOP - 0.5, bz),
+		Color3.fromRGB(120, 122, 128),
+		Enum.Material.Concrete
+	)
+	part(
+		parent,
+		"Yard",
+		Vector3.new(BLOCK - 12, 0.2, BLOCK - 12),
+		CFrame.new(bx, TOP + 0.1, bz),
+		color,
+		material
+	)
 end
 
 -- Door faces the nearest street edge of the block.
@@ -295,7 +384,14 @@ local function doorToward(dx: number, dz: number): string
 	return if dz > 0 then "S" else "N"
 end
 
-local function house(parent: Instance, bx: number, bz: number, ox: number, oz: number, index: number)
+local function house(
+	parent: Instance,
+	bx: number,
+	bz: number,
+	ox: number,
+	oz: number,
+	index: number
+)
 	local model = Instance.new("Model")
 	model.Name = "House" .. index
 	local w = rng:NextInteger(20, 28)
@@ -306,7 +402,16 @@ local function house(parent: Instance, bx: number, bz: number, ox: number, oz: n
 	local color = HOUSE_COLORS[rng:NextInteger(1, #HOUSE_COLORS)]
 	shell(model, cx, cz, w, d, h, door, color)
 	chest(model, cx, cz)
-	gable(model, cx, cz, w, d, TOP + h + 1, if rng:NextNumber() < 0.5 then C.Roof else C.RoofDark, door == "N" or door == "S")
+	gable(
+		model,
+		cx,
+		cz,
+		w,
+		d,
+		TOP + h + 1,
+		if rng:NextNumber() < 0.5 then C.Roof else C.RoofDark,
+		door == "N" or door == "S"
+	)
 	-- Little fence-free front yard tree.
 	tree(model, cx + (if ox > 0 then -w / 2 - 6 else w / 2 + 6), cz)
 	model.Parent = parent
@@ -347,37 +452,103 @@ local function mansion(parent: Instance, bx: number, bz: number, index: number)
 	gable(model, bx, bz, 54, 36, TOP + 15 + 12 + 1, C.RoofDark, true)
 	-- Columns at the entrance.
 	for _, x in { -8, 8 } do
-		local col = part(model, "Column", Vector3.new(16, 2, 2), CFrame.new(bx + x, TOP + 8, bz + front * 26) * CFrame.Angles(0, 0, math.rad(90)), C.White, Enum.Material.Marble)
+		local col = part(
+			model,
+			"Column",
+			Vector3.new(16, 2, 2),
+			CFrame.new(bx + x, TOP + 8, bz + front * 26) * CFrame.Angles(0, 0, math.rad(90)),
+			C.White,
+			Enum.Material.Marble
+		)
 		col.Shape = Enum.PartType.Cylinder
 	end
-	part(model, "Porch", Vector3.new(24, 1, 8), CFrame.new(bx, TOP + 15.5, bz + front * 26), C.White, Enum.Material.Marble)
+	part(
+		model,
+		"Porch",
+		Vector3.new(24, 1, 8),
+		CFrame.new(bx, TOP + 15.5, bz + front * 26),
+		C.White,
+		Enum.Material.Marble
+	)
 	-- Pool and garden wall.
-	part(model, "PoolEdge", Vector3.new(34, 1, 18), CFrame.new(bx, TOP + 0.5, bz - front * 48), C.White, Enum.Material.Marble)
-	part(model, "Pool", Vector3.new(30, 0.4, 14), CFrame.new(bx, TOP + 1.1, bz - front * 48), C.Water, Enum.Material.Glass, false).Transparency = 0.2
-	for _, info in {
-		{ Vector3.new(BLOCK - 20, 4, 1), CFrame.new(bx, TOP + 2, bz - front * (BLOCK / 2 - 10)) },
-		{ Vector3.new(1, 4, BLOCK - 20), CFrame.new(bx - (BLOCK / 2 - 10), TOP + 2, bz) },
-		{ Vector3.new(1, 4, BLOCK - 20), CFrame.new(bx + (BLOCK / 2 - 10), TOP + 2, bz) },
-	} do
+	part(
+		model,
+		"PoolEdge",
+		Vector3.new(34, 1, 18),
+		CFrame.new(bx, TOP + 0.5, bz - front * 48),
+		C.White,
+		Enum.Material.Marble
+	)
+	part(
+		model,
+		"Pool",
+		Vector3.new(30, 0.4, 14),
+		CFrame.new(bx, TOP + 1.1, bz - front * 48),
+		C.Water,
+		Enum.Material.Glass,
+		false
+	).Transparency =
+		0.2
+	for _, info in
+		{
+			{
+				Vector3.new(BLOCK - 20, 4, 1),
+				CFrame.new(bx, TOP + 2, bz - front * (BLOCK / 2 - 10)),
+			},
+			{ Vector3.new(1, 4, BLOCK - 20), CFrame.new(bx - (BLOCK / 2 - 10), TOP + 2, bz) },
+			{ Vector3.new(1, 4, BLOCK - 20), CFrame.new(bx + (BLOCK / 2 - 10), TOP + 2, bz) },
+		}
+	do
 		part(model, "GardenWall", info[1], info[2], C.White, Enum.Material.Brick)
 	end
 	for i = 1, 6 do
 		tree(model, bx + rng:NextInteger(-64, 64), bz - front * rng:NextInteger(30, 66))
 	end
-	local plate = part(model, "SignHost", Vector3.new(1, 1, 1), CFrame.new(bx, TOP + 32, bz), C.White, nil, false)
+	local plate = part(
+		model,
+		"SignHost",
+		Vector3.new(1, 1, 1),
+		CFrame.new(bx, TOP + 32, bz),
+		C.White,
+		nil,
+		false
+	)
 	plate.Transparency = 1
 	sign(plate, "Mansão / Mansion", 260)
 	model.Parent = parent
 end
 
-local function tower(parent: Instance, cx: number, cz: number, w: number, d: number, floors: number, index: number)
+local function tower(
+	parent: Instance,
+	cx: number,
+	cz: number,
+	w: number,
+	d: number,
+	floors: number,
+	index: number
+)
 	local model = Instance.new("Model")
 	model.Name = "Tower" .. index
 	local h = floors * 10
 	local color = TOWER_COLORS[rng:NextInteger(1, #TOWER_COLORS)]
-	part(model, "Body", Vector3.new(w, h, d), CFrame.new(cx, TOP + h / 2, cz), color, Enum.Material.Concrete)
+	part(
+		model,
+		"Body",
+		Vector3.new(w, h, d),
+		CFrame.new(cx, TOP + h / 2, cz),
+		color,
+		Enum.Material.Concrete
+	)
 	-- Lobby box at street level so the base reads as a door.
-	part(model, "Lobby", Vector3.new(w * 0.4, 8, 0.4), CFrame.new(cx, TOP + 4, cz + d / 2 + 0.2), C.Window, Enum.Material.Neon, false)
+	part(
+		model,
+		"Lobby",
+		Vector3.new(w * 0.4, 8, 0.4),
+		CFrame.new(cx, TOP + 4, cz + d / 2 + 0.2),
+		C.Window,
+		Enum.Material.Neon,
+		false
+	)
 	for f = 1, floors - 1 do
 		local y = TOP + f * 10 + 4
 		for _, face in { 1, 2, 3, 4 } do
@@ -385,17 +556,57 @@ local function tower(parent: Instance, cx: number, cz: number, w: number, d: num
 			local col = if lit then C.Window else C.WindowDark
 			local mat = if lit then Enum.Material.Neon else Enum.Material.Glass
 			if face == 1 then
-				part(model, "Win", Vector3.new(w - 4, 3.5, 0.3), CFrame.new(cx, y, cz + d / 2 + 0.15), col, mat, false)
+				part(
+					model,
+					"Win",
+					Vector3.new(w - 4, 3.5, 0.3),
+					CFrame.new(cx, y, cz + d / 2 + 0.15),
+					col,
+					mat,
+					false
+				)
 			elseif face == 2 then
-				part(model, "Win", Vector3.new(w - 4, 3.5, 0.3), CFrame.new(cx, y, cz - d / 2 - 0.15), col, mat, false)
+				part(
+					model,
+					"Win",
+					Vector3.new(w - 4, 3.5, 0.3),
+					CFrame.new(cx, y, cz - d / 2 - 0.15),
+					col,
+					mat,
+					false
+				)
 			elseif face == 3 then
-				part(model, "Win", Vector3.new(0.3, 3.5, d - 4), CFrame.new(cx + w / 2 + 0.15, y, cz), col, mat, false)
+				part(
+					model,
+					"Win",
+					Vector3.new(0.3, 3.5, d - 4),
+					CFrame.new(cx + w / 2 + 0.15, y, cz),
+					col,
+					mat,
+					false
+				)
 			else
-				part(model, "Win", Vector3.new(0.3, 3.5, d - 4), CFrame.new(cx - w / 2 - 0.15, y, cz), col, mat, false)
+				part(
+					model,
+					"Win",
+					Vector3.new(0.3, 3.5, d - 4),
+					CFrame.new(cx - w / 2 - 0.15, y, cz),
+					col,
+					mat,
+					false
+				)
 			end
 		end
 	end
-	local beacon = part(model, "Beacon", Vector3.new(1.5, 1.5, 1.5), CFrame.new(cx, TOP + h + 1, cz), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, false)
+	local beacon = part(
+		model,
+		"Beacon",
+		Vector3.new(1.5, 1.5, 1.5),
+		CFrame.new(cx, TOP + h + 1, cz),
+		Color3.fromRGB(255, 60, 60),
+		Enum.Material.Neon,
+		false
+	)
 	beacon.Shape = Enum.PartType.Ball
 	model.Parent = parent
 end
@@ -408,7 +619,15 @@ local function downtown(parent: Instance, bx: number, bz: number, startIndex: nu
 			n += 1
 			if rng:NextNumber() < 0.85 then
 				local floors = if tall then rng:NextInteger(8, 16) else rng:NextInteger(4, 8)
-				tower(parent, bx + ox, bz + oz, rng:NextInteger(36, 52), rng:NextInteger(36, 52), floors, n)
+				tower(
+					parent,
+					bx + ox,
+					bz + oz,
+					rng:NextInteger(36, 52),
+					rng:NextInteger(36, 52),
+					floors,
+					n
+				)
 			else
 				tree(parent, bx + ox, bz + oz, 1.5)
 			end
@@ -417,7 +636,17 @@ local function downtown(parent: Instance, bx: number, bz: number, startIndex: nu
 end
 
 -- Landmarks: walkable big shells with a sign. Names are generic and original.
-local function landmark(parent: Instance, bx: number, bz: number, label: string, color: Color3, roof: Color3, w: number, d: number, h: number)
+local function landmark(
+	parent: Instance,
+	bx: number,
+	bz: number,
+	label: string,
+	color: Color3,
+	roof: Color3,
+	w: number,
+	d: number,
+	h: number
+)
 	slab(parent, bx, bz, C.Grass, Enum.Material.Grass)
 	local model = Instance.new("Model")
 	model.Name = (label:match("^[^/]+") or "Landmark"):gsub("%s", "")
@@ -425,12 +654,32 @@ local function landmark(parent: Instance, bx: number, bz: number, label: string,
 	shell(model, bx, bz, w, d, h, door, color, 12)
 	chest(model, bx - w / 4, bz)
 	chest(model, bx + w / 4, bz)
-	part(model, "Band", Vector3.new(w + 0.6, 2, d + 0.6), CFrame.new(bx, TOP + h - 2, bz), roof, nil, false)
-	local host = part(model, "SignHost", Vector3.new(1, 1, 1), CFrame.new(bx, TOP + h + 4, bz), color, nil, false)
+	part(
+		model,
+		"Band",
+		Vector3.new(w + 0.6, 2, d + 0.6),
+		CFrame.new(bx, TOP + h - 2, bz),
+		roof,
+		nil,
+		false
+	)
+	local host = part(
+		model,
+		"SignHost",
+		Vector3.new(1, 1, 1),
+		CFrame.new(bx, TOP + h + 4, bz),
+		color,
+		nil,
+		false
+	)
 	host.Transparency = 1
 	sign(host, label, 320)
 	for i = 1, 5 do
-		tree(model, bx + rng:NextInteger(-68, 68), bz + (if door == "S" then -1 else 1) * rng:NextInteger(50, 68))
+		tree(
+			model,
+			bx + rng:NextInteger(-68, 68),
+			bz + (if door == "S" then -1 else 1) * rng:NextInteger(50, 68)
+		)
 	end
 	model.Parent = parent
 	return model
@@ -443,7 +692,9 @@ local function gunShop(parent: Instance, bx: number, bz: number)
 	local props = ServerStorage:FindFirstChild("PropTemplates")
 	local template = props and props:FindFirstChild("GunShop")
 	if not template or not template:IsA("Model") then
-		warn("[CityBuilder] PropTemplates.GunShop is missing: run tools/inject_props.py after rojo build")
+		warn(
+			"[CityBuilder] PropTemplates.GunShop is missing: run tools/inject_props.py after rojo build"
+		)
 		return
 	end
 	local model = template:Clone()
@@ -475,7 +726,15 @@ local function gunShop(parent: Instance, bx: number, bz: number)
 		CollectionService:AddTag(counter, Names.Tags.Shop)
 	end
 	-- Big name over the roof, the same sign the police station has.
-	local host = part(model, "SignHost", Vector3.new(1, 1, 1), CFrame.new(center.X, TOP + size.Y + 4, bz), C.White, nil, false)
+	local host = part(
+		model,
+		"SignHost",
+		Vector3.new(1, 1, 1),
+		CFrame.new(center.X, TOP + size.Y + 4, bz),
+		C.White,
+		nil,
+		false
+	)
 	host.Transparency = 1
 	sign(host, "Loja de Armas / Gun Shop", 320)
 	model.Parent = parent
@@ -490,23 +749,80 @@ local function school(parent: Instance, bx: number, bz: number, label: string, c
 	local model = landmark(parent, bx, bz, label, color, Color3.fromRGB(30, 30, 30), 100, 50, 16)
 	-- Sports court in front.
 	local front = if bz > 0 then -1 else 1
-	part(model, "Court", Vector3.new(60, 0.3, 34), CFrame.new(bx, TOP + 0.25, bz + front * 50), Color3.fromRGB(60, 110, 160), Enum.Material.SmoothPlastic)
+	part(
+		model,
+		"Court",
+		Vector3.new(60, 0.3, 34),
+		CFrame.new(bx, TOP + 0.25, bz + front * 50),
+		Color3.fromRGB(60, 110, 160),
+		Enum.Material.SmoothPlastic
+	)
 	for _, x in { -28, 28 } do
-		part(model, "Hoop", Vector3.new(0.6, 10, 0.6), CFrame.new(bx + x, TOP + 5, bz + front * 50), C.White)
+		part(
+			model,
+			"Hoop",
+			Vector3.new(0.6, 10, 0.6),
+			CFrame.new(bx + x, TOP + 5, bz + front * 50),
+			C.White
+		)
 	end
-	local pole = part(model, "FlagPole", Vector3.new(0.5, 24, 0.5), CFrame.new(bx + 44, TOP + 12, bz + front * 30), C.White, Enum.Material.Metal)
-	part(model, "Flag", Vector3.new(6, 4, 0.2), pole.CFrame * CFrame.new(3, 9, 0), color, nil, false)
+	local pole = part(
+		model,
+		"FlagPole",
+		Vector3.new(0.5, 24, 0.5),
+		CFrame.new(bx + 44, TOP + 12, bz + front * 30),
+		C.White,
+		Enum.Material.Metal
+	)
+	part(
+		model,
+		"Flag",
+		Vector3.new(6, 4, 0.2),
+		pole.CFrame * CFrame.new(3, 9, 0),
+		color,
+		nil,
+		false
+	)
 end
 
 local function park(parent: Instance, bx: number, bz: number, label: string?)
 	slab(parent, bx, bz, C.Grass, Enum.Material.Grass)
 	local model = Instance.new("Model")
 	model.Name = "Park"
-	part(model, "PathA", Vector3.new(BLOCK - 12, 0.3, 8), CFrame.new(bx, TOP + 0.25, bz), Color3.fromRGB(180, 160, 120), Enum.Material.Sand)
-	part(model, "PathB", Vector3.new(8, 0.3, BLOCK - 12), CFrame.new(bx, TOP + 0.25, bz), Color3.fromRGB(180, 160, 120), Enum.Material.Sand)
-	local basin = part(model, "Fountain", Vector3.new(3, 18, 18), CFrame.new(bx, TOP + 1.5, bz) * CFrame.Angles(0, 0, math.rad(90)), C.White, Enum.Material.Marble)
+	part(
+		model,
+		"PathA",
+		Vector3.new(BLOCK - 12, 0.3, 8),
+		CFrame.new(bx, TOP + 0.25, bz),
+		Color3.fromRGB(180, 160, 120),
+		Enum.Material.Sand
+	)
+	part(
+		model,
+		"PathB",
+		Vector3.new(8, 0.3, BLOCK - 12),
+		CFrame.new(bx, TOP + 0.25, bz),
+		Color3.fromRGB(180, 160, 120),
+		Enum.Material.Sand
+	)
+	local basin = part(
+		model,
+		"Fountain",
+		Vector3.new(3, 18, 18),
+		CFrame.new(bx, TOP + 1.5, bz) * CFrame.Angles(0, 0, math.rad(90)),
+		C.White,
+		Enum.Material.Marble
+	)
 	basin.Shape = Enum.PartType.Cylinder
-	local water = part(model, "Water", Vector3.new(0.4, 15, 15), CFrame.new(bx, TOP + 3.1, bz) * CFrame.Angles(0, 0, math.rad(90)), C.Water, Enum.Material.Neon, false)
+	local water = part(
+		model,
+		"Water",
+		Vector3.new(0.4, 15, 15),
+		CFrame.new(bx, TOP + 3.1, bz) * CFrame.Angles(0, 0, math.rad(90)),
+		C.Water,
+		Enum.Material.Neon,
+		false
+	)
 	water.Shape = Enum.PartType.Cylinder
 	light(water, C.Water, 20, 0.6)
 	for i = 1, 14 do
@@ -516,13 +832,35 @@ local function park(parent: Instance, bx: number, bz: number, label: string?)
 			tree(model, bx + x, bz + z)
 		end
 	end
-	for _, o in { Vector3.new(20, 0, 8), Vector3.new(-20, 0, -8), Vector3.new(8, 0, -24), Vector3.new(-8, 0, 24) } do
-		part(model, "Bench", Vector3.new(6, 1, 2), CFrame.new(bx + o.X, TOP + 1.5, bz + o.Z), Color3.fromRGB(120, 80, 50), Enum.Material.Wood)
+	for _, o in
+		{
+			Vector3.new(20, 0, 8),
+			Vector3.new(-20, 0, -8),
+			Vector3.new(8, 0, -24),
+			Vector3.new(-8, 0, 24),
+		}
+	do
+		part(
+			model,
+			"Bench",
+			Vector3.new(6, 1, 2),
+			CFrame.new(bx + o.X, TOP + 1.5, bz + o.Z),
+			Color3.fromRGB(120, 80, 50),
+			Enum.Material.Wood
+		)
 	end
 	chest(model, bx + 20, bz + 20)
 	chest(model, bx - 20, bz - 20)
 	if label then
-		local host = part(model, "SignHost", Vector3.new(1, 1, 1), CFrame.new(bx, TOP + 10, bz), C.White, nil, false)
+		local host = part(
+			model,
+			"SignHost",
+			Vector3.new(1, 1, 1),
+			CFrame.new(bx, TOP + 10, bz),
+			C.White,
+			nil,
+			false
+		)
 		host.Transparency = 1
 		sign(host, label, 260)
 	end
@@ -543,7 +881,12 @@ local shopIndex = 0
 
 local function shops(parent: Instance, bx: number, bz: number)
 	slab(parent, bx, bz, Color3.fromRGB(100, 102, 108), Enum.Material.Concrete)
-	local colors = { Color3.fromRGB(220, 90, 70), Color3.fromRGB(70, 150, 200), Color3.fromRGB(240, 190, 60), Color3.fromRGB(110, 190, 110) }
+	local colors = {
+		Color3.fromRGB(220, 90, 70),
+		Color3.fromRGB(70, 150, 200),
+		Color3.fromRGB(240, 190, 60),
+		Color3.fromRGB(110, 190, 110),
+	}
 	for i, ox in { -48, 0, 48 } do
 		for _, oz in { -46, 46 } do
 			shopIndex += 1
@@ -555,8 +898,24 @@ local function shops(parent: Instance, bx: number, bz: number)
 			chest(model, bx + ox, bz + oz)
 			local awn = colors[(shopIndex % #colors) + 1]
 			local dir = if door == "S" then 1 else -1
-			part(model, "Awning", Vector3.new(30, 0.6, 5), CFrame.new(bx + ox, TOP + 10, bz + oz + dir * 16.5), awn, nil, false)
-			local host = part(model, "SignHost", Vector3.new(1, 1, 1), CFrame.new(bx + ox, TOP + 15, bz + oz + dir * 14), awn, nil, false)
+			part(
+				model,
+				"Awning",
+				Vector3.new(30, 0.6, 5),
+				CFrame.new(bx + ox, TOP + 10, bz + oz + dir * 16.5),
+				awn,
+				nil,
+				false
+			)
+			local host = part(
+				model,
+				"SignHost",
+				Vector3.new(1, 1, 1),
+				CFrame.new(bx + ox, TOP + 15, bz + oz + dir * 14),
+				awn,
+				nil,
+				false
+			)
 			host.Transparency = 1
 			sign(host, SHOPS[(shopIndex - 1) % #SHOPS + 1], 120)
 			model.Parent = parent
@@ -570,16 +929,47 @@ local function roads(parent: Instance)
 	for k = -HALF_GRID - 1, HALF_GRID do
 		local c = (k + 0.5) * PITCH
 		-- Center lines along each road. The asphalt is the baseplate.
-		part(parent, "LineZ", Vector3.new(0.6, 0.1, length), CFrame.new(c, 0.06, 0), C.Line, Enum.Material.Neon, false)
-		part(parent, "LineX", Vector3.new(length, 0.1, 0.6), CFrame.new(0, 0.06, c), C.Line, Enum.Material.Neon, false)
+		part(
+			parent,
+			"LineZ",
+			Vector3.new(0.6, 0.1, length),
+			CFrame.new(c, 0.06, 0),
+			C.Line,
+			Enum.Material.Neon,
+			false
+		)
+		part(
+			parent,
+			"LineX",
+			Vector3.new(length, 0.1, 0.6),
+			CFrame.new(0, 0.06, c),
+			C.Line,
+			Enum.Material.Neon,
+			false
+		)
 	end
 	-- Lamp at every intersection, on a corner so cars and zombies pass.
 	for i = -HALF_GRID - 1, HALF_GRID do
 		for j = -HALF_GRID - 1, HALF_GRID do
 			local x = (i + 0.5) * PITCH + ROAD / 2 + 2
 			local z = (j + 0.5) * PITCH + ROAD / 2 + 2
-			part(parent, "LampPole", Vector3.new(0.6, 14, 0.6), CFrame.new(x, TOP + 7, z), Color3.fromRGB(30, 30, 34), Enum.Material.Metal)
-			local bulb = part(parent, "LampBulb", Vector3.new(2, 1, 2), CFrame.new(x, TOP + 14.5, z), C.Lamp, Enum.Material.Neon, false)
+			part(
+				parent,
+				"LampPole",
+				Vector3.new(0.6, 14, 0.6),
+				CFrame.new(x, TOP + 7, z),
+				Color3.fromRGB(30, 30, 34),
+				Enum.Material.Metal
+			)
+			local bulb = part(
+				parent,
+				"LampBulb",
+				Vector3.new(2, 1, 2),
+				CFrame.new(x, TOP + 14.5, z),
+				C.Lamp,
+				Enum.Material.Neon,
+				false
+			)
 			light(bulb, C.Lamp, 50, 1.2)
 		end
 	end
@@ -597,11 +987,27 @@ local function zombieSpawns(parent: Instance)
 	for _, item in Balance.EdgeSpawns do
 		local id = item.id
 		local pos = Vector3.new(item.x, 3, item.z)
-		local marker = part(parent, id .. "Spawn", Vector3.new(1, 1, 1), CFrame.new(pos), Color3.fromRGB(120, 20, 30), nil, false)
+		local marker = part(
+			parent,
+			id .. "Spawn",
+			Vector3.new(1, 1, 1),
+			CFrame.new(pos),
+			Color3.fromRGB(120, 20, 30),
+			nil,
+			false
+		)
 		marker.Transparency = 1
 		marker:SetAttribute("EntranceId", id)
 		CollectionService:AddTag(marker, Names.Tags.Entrance)
-		local glow = part(parent, id .. "Glow", Vector3.new(10, 0.2, 10), CFrame.new(item.x, 0.15, item.z), Color3.fromRGB(40, 80, 50), Enum.Material.SmoothPlastic, false)
+		local glow = part(
+			parent,
+			id .. "Glow",
+			Vector3.new(10, 0.2, 10),
+			CFrame.new(item.x, 0.15, item.z),
+			Color3.fromRGB(40, 80, 50),
+			Enum.Material.SmoothPlastic,
+			false
+		)
 		glow.Transparency = 1
 	end
 end
@@ -683,7 +1089,11 @@ local built = false
 
 local function refillChests(root: Instance)
 	for _, inst in CollectionService:GetTagged(Names.Tags.Crate) do
-		if inst:IsA("BasePart") and inst:GetAttribute("CityChest") == true and inst:IsDescendantOf(root) then
+		if
+			inst:IsA("BasePart")
+			and inst:GetAttribute("CityChest") == true
+			and inst:IsDescendantOf(root)
+		then
 			inst:SetAttribute("Opened", false)
 			inst.Color = Color3.fromRGB(120, 76, 40)
 			local prompt = inst:FindFirstChild("CratePrompt")
@@ -745,17 +1155,53 @@ function CityBuilder.ensure()
 			elseif plan == "Shops" or plan == "Mall" then
 				shops(block, bx, bz)
 			elseif plan == "Hospital" then
-				landmark(block, bx, bz, "Hospital", C.White, Color3.fromRGB(200, 40, 40), 110, 70, 24)
+				landmark(
+					block,
+					bx,
+					bz,
+					"Hospital",
+					C.White,
+					Color3.fromRGB(200, 40, 40),
+					110,
+					70,
+					24
+				)
 			elseif plan == "GunShop" then
 				gunShop(block, bx, bz)
 			elseif plan == "Police" then
-				landmark(block, bx, bz, "Polícia / Police", Color3.fromRGB(200, 210, 230), Color3.fromRGB(30, 60, 160), 80, 50, 16)
+				landmark(
+					block,
+					bx,
+					bz,
+					"Polícia / Police",
+					Color3.fromRGB(200, 210, 230),
+					Color3.fromRGB(30, 60, 160),
+					80,
+					50,
+					16
+				)
 			elseif plan == "Fire" then
-				landmark(block, bx, bz, "Bombeiros / Fire station", Color3.fromRGB(230, 220, 210), Color3.fromRGB(200, 40, 30), 80, 50, 18)
+				landmark(
+					block,
+					bx,
+					bz,
+					"Bombeiros / Fire station",
+					Color3.fromRGB(230, 220, 210),
+					Color3.fromRGB(200, 40, 30),
+					80,
+					50,
+					18
+				)
 			elseif plan == "SchoolA" then
 				school(block, bx, bz, "Escola do Lago / Lake School", Color3.fromRGB(60, 120, 200))
 			elseif plan == "SchoolB" then
-				school(block, bx, bz, "Escola das Flores / Flower School", Color3.fromRGB(230, 150, 40))
+				school(
+					block,
+					bx,
+					bz,
+					"Escola das Flores / Flower School",
+					Color3.fromRGB(230, 150, 40)
+				)
 			elseif plan == "SchoolC" then
 				school(block, bx, bz, "Escola da Colina / Hill School", Color3.fromRGB(70, 160, 90))
 			end
