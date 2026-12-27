@@ -38,6 +38,7 @@ local DNames = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 local i18n = require(Shared:WaitForChild("i18n"))
 
 local Defense = script.Parent.Parent.Defense
+local PauseService = require(Defense:WaitForChild("PauseService"))
 local CombatService = require(Defense.CombatService)
 local PlayerState = require(Defense.PlayerState)
 local ShopService = require(Defense.ShopService)
@@ -1393,7 +1394,9 @@ local function waitPrep(gen: number, seconds: number): boolean
 		end
 		publish()
 		task.wait(0.25)
-		clockLeft -= 0.25
+		if not PauseService.frozen() then
+			clockLeft -= 0.25
+		end
 	end
 	clockLeft = 0
 	skipNow = false
@@ -1438,6 +1441,11 @@ startClimax = function()
 		local nextHorde = 0
 		local northSouth = pointsOf(2, "onda")
 		while gen == generation and progress < 1 do
+			if PauseService.frozen() then
+				publish()
+				task.wait(0.25)
+				continue
+			end
 			if skipNow then
 				climaxElapsed = ChapterRule.Config.ClimaxBar
 			end
@@ -1568,6 +1576,11 @@ startFinale = function()
 			Playtest.pass(string.format("finale_wave%d_started", index))
 			print(string.format("[Bears Bootcamp] campanha: onda %d cota %d", index, wave.quota))
 			while gen == generation do
+				if PauseService.frozen() then
+					publish()
+					task.wait(0.2)
+					continue
+				end
 				if skipNow then
 					released = wave.quota
 					YardBreakers.fix()

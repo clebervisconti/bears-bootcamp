@@ -15,6 +15,7 @@ local ToastGate = require(
 
 local BuildService = require(script.Parent.BuildService)
 local CombatService = require(script.Parent.CombatService)
+local PauseService = require(script.Parent.PauseService)
 local PlayerState = require(script.Parent.PlayerState)
 local ShopService = require(script.Parent.ShopService)
 local Toast = require(script.Parent.Toast)
@@ -40,6 +41,7 @@ local lastAt: { [string]: number } = {}
 local refusedAt: { [string]: number } = {}
 local MIN = {
 	ready = 0.2,
+	pause = 0.1,
 	buy = 0.25,
 	equip = 0.15,
 	swing = 0.05,
@@ -156,6 +158,10 @@ function RemoteActions.handle(
 		end
 	end
 	if action == "restartAct" then
+		return nil
+	end
+	if action == "pause" then
+		PauseService.set(player, a == true)
 		return nil
 	end
 	if action == "ready" then

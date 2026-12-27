@@ -11,7 +11,9 @@
 local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HudOwnership = require(Shared:WaitForChild("Defense"):WaitForChild("HudOwnership"))
@@ -55,6 +57,11 @@ function MatchChrome.togglePause()
 	if paused then
 		BuildClient.close()
 		ShopClient.close()
+	end
+	local folder = ReplicatedStorage:FindFirstChild(Remotes.Folder)
+	local remote = folder and folder:FindFirstChild(Remotes.DefenseAction)
+	if remote and remote:IsA("RemoteEvent") then
+		remote:FireServer("pause", paused)
 	end
 	paint()
 end
@@ -149,9 +156,27 @@ function MatchChrome.mount(gui: ScreenGui)
 	edge.BorderSizePixel = 0
 	edge.Active = true
 	edge.ClipsDescendants = true
-	edge.ZIndex = 8
+	edge.ZIndex = 14
 	edge.Parent = gui
 	HudHelpers.corner(edge, 10)
+
+	local crateOdds = Instance.new("TextLabel")
+	crateOdds.Name = "CrateOdds"
+	crateOdds.Visible = false
+	crateOdds.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+	crateOdds.BackgroundTransparency = 0.2
+	crateOdds.BorderSizePixel = 0
+	crateOdds.Font = HudTheme.FontTitle
+	crateOdds.TextSize = 14
+	crateOdds.TextWrapped = true
+	crateOdds.TextColor3 = Color3.fromRGB(255, 255, 255)
+	crateOdds.TextXAlignment = Enum.TextXAlignment.Left
+	crateOdds.TextYAlignment = Enum.TextYAlignment.Top
+	crateOdds.AutoLocalize = false
+	crateOdds.ZIndex = 13
+	crateOdds.Parent = gui
+	HudHelpers.corner(crateOdds, 8)
+	pad(crateOdds, 8)
 
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
@@ -714,7 +739,7 @@ function MatchChrome.mount(gui: ScreenGui)
 	if shopPanel and shopPanel:IsA("GuiObject") then
 		shopPanel.Name = "ShopDrawer"
 		shopPanel.Parent = gui
-		shopPanel.ZIndex = 8
+		shopPanel.ZIndex = 14
 	end
 
 	local retry = gui:FindFirstChild("Retry", true)
@@ -1185,6 +1210,41 @@ function MatchChrome.mount(gui: ScreenGui)
 			retry.Position = UDim2.new(0.5, 0, 0.42, cardH / 2 + 12)
 		end
 		gui:SetAttribute("CardBottom", cardH / 2 + 12)
+		do
+			local odds = gui:FindFirstChild("CrateOdds")
+			if odds and odds:IsA("TextLabel") then
+				local crate = Workspace:FindFirstChild("MysteryCrateSchool", true)
+				local box = crate and crate:FindFirstChild("Crate")
+				local board = box and box:FindFirstChild("Odds")
+				local read = board and board:FindFirstChild("Read")
+				local root = player.Character
+					and player.Character:FindFirstChild("HumanoidRootPart")
+				local near = false
+				if
+					box
+					and box:IsA("BasePart")
+					and root
+					and root:IsA("BasePart")
+					and (root.Position - box.Position).Magnitude <= 28
+				then
+					near = true
+				end
+				local short = gui.AbsoluteSize.Y < 430
+				local show = near and short and not campaignNow() and openName == nil and not paused
+				odds.Visible = show
+				if board and board:IsA("BillboardGui") then
+					board.Enabled = not (short and near)
+				end
+				if show and read and read:IsA("TextLabel") then
+					odds.Text = read.Text
+					local left = drawer.x
+					local top = drawer.y
+					local width = math.min(220, math.max(140, drawer.w))
+					odds.Position = UDim2.fromOffset(left, top)
+					odds.Size = UDim2.fromOffset(width, 108)
+				end
+			end
+		end
 		do
 			-- Atirar (and Girar while building) sit beside Roblox's live JumpButton,
 			-- never on it: TouchFit keeps >= 12 px from Pular and clear of the rail.
@@ -1672,7 +1732,7 @@ function MatchChrome.mount(gui: ScreenGui)
 				and gui.AbsoluteSize.Y < 430
 				and chipNow:GetAttribute("Want") == true
 				and chipNow:GetAttribute("PromptDoor") == true
-			hold.Visible = playing and interval and not doorChip
+			hold.Visible = playing and interval and not doorChip and openName == nil
 		end
 		local ready = gui:FindFirstChild("Ready")
 		if ready and ready:IsA("GuiObject") then
@@ -1816,6 +1876,7 @@ function MatchChrome.mount(gui: ScreenGui)
 	player.CharacterAdded:Connect(function(character)
 		character.ChildAdded:Connect(paint)
 		character.ChildRemoved:Connect(paint)
+		task.defer(paint)
 	end)
 	if player.Character then
 		player.Character.ChildAdded:Connect(paint)
@@ -1832,6 +1893,16 @@ function MatchChrome.mount(gui: ScreenGui)
 		end
 		paint()
 	end)
+	do
+		local oddsAcc = 0
+		game:GetService("RunService").Heartbeat:Connect(function(dt)
+			oddsAcc += dt
+			if oddsAcc >= 0.25 then
+				oddsAcc = 0
+				place()
+			end
+		end)
+	end
 	task.defer(paint)
 end
 

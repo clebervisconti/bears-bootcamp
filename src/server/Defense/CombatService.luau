@@ -309,7 +309,8 @@ local function closeZombie(player: Player, origin: Vector3, direction: Vector3):
 		if model and root then
 			local offset = root.Position - origin
 			local dist = offset.Magnitude
-			if dist > 0.05 and dist < bestDist and offset.Unit:Dot(direction) > 0.5 then
+			local facing = if dist < 4 then -1 else 0.5
+			if dist > 0.05 and dist < bestDist and offset.Unit:Dot(direction) > facing then
 				local block = RaycastParams.new()
 				block.FilterType = Enum.RaycastFilterType.Exclude
 				local list = excludePlayers(player.Character)
@@ -417,10 +418,11 @@ local function melee(player: Player, dir: Vector3, id: string): string?
 			if zroot then
 				local offset = zroot.Position - origin
 				local dist = offset.Magnitude
+				local facing = if dist <= 3.5 then -1 else 0.2
 				if
 					dist <= spec.reach
 					and dist > 0.05
-					and offset.Unit:Dot(dir) > 0.2
+					and offset.Unit:Dot(dir) > facing
 					and dist < bestDist
 				then
 					local params = RaycastParams.new()

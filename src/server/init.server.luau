@@ -133,6 +133,7 @@ Players.PlayerRemoving:Connect(function(player)
 	admitted[player] = nil
 	seats = math.max(0, seats - 1)
 	RemoteActions.forget(player)
+	require(script.Defense.PauseService).forget(player)
 	if CampaignService then
 		CampaignService.leave(player)
 		PlayerState.onLeave(player)
