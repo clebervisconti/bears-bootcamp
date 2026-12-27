@@ -43,6 +43,7 @@ HudOwnership.OwnVisibility = {
 	Ready = true, -- MatchChrome, after the loop
 	ItemBar = true, -- ItemClient (campaign only; hidden in defense there)
 	PromptChip = true, -- MatchChrome.place (campaign short screens, PromptChip)
+	CrateOdds = true, -- MatchChrome.place (short-screen mystery odds)
 }
 
 -- True when paint() should force this direct child hidden.

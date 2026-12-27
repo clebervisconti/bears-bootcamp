@@ -303,7 +303,10 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3, tur
 		post.Color = spec.color
 		post.Material = Enum.Material.Wood
 		post.Anchored = true
-		post.CanCollide = false
+		post.CanCollide = true
+		post:SetAttribute("CoverHealth", spec.health)
+		post:SetAttribute("MaxCoverHealth", spec.health)
+		post:SetAttribute("PlayerBuilt", true)
 		post.TopSurface = Enum.SurfaceType.Smooth
 		post.BottomSurface = Enum.SurfaceType.Smooth
 		local band = Instance.new("Part")
@@ -331,6 +334,7 @@ function BuildService.place(player: Player, pieceId: string, where: Vector3, tur
 		post:SetAttribute("Owner", player.UserId)
 		post.Parent = coverFolder()
 		CollectionService:AddTag(post, Names.Tags.BearTower)
+		CollectionService:AddTag(post, Names.Tags.Cover)
 		player:SetAttribute("BuiltOnce", true)
 		placePuff(cf.Position)
 		return nil

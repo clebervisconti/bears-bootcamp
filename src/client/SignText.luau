@@ -47,10 +47,11 @@ local function paintLabel(label: TextLabel, locale: string)
 	label.Text = text
 	label.AutoLocalize = false
 	label.TextScaled = false
-	label.TextWrapped = false
-	label.TextSize = if #text > 22 then 16 else 20
+	local multiline = string.find(text, "\n", 1, true) ~= nil
+	label.TextWrapped = multiline
+	label.TextSize = if multiline then 14 elseif #text > 22 then 16 else 20
 	local gui = label.Parent
-	if gui and gui:IsA("BillboardGui") and not string.find(text, "\n", 1, true) then
+	if gui and gui:IsA("BillboardGui") and not multiline then
 		gui.Size = UDim2.fromOffset(math.clamp(#text * 12 + 36, 140, 340), 48)
 	end
 	if not label:FindFirstChildOfClass("UIPadding") then

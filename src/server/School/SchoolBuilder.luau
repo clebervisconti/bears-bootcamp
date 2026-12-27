@@ -161,7 +161,7 @@ end
 local CLASSES = {
 	{
 		name = "NW",
-		subject = "Matemática / Math",
+		subject = "Matemática",
 		teacher = "TeacherA",
 		side = -1,
 		z = -28,
@@ -170,7 +170,7 @@ local CLASSES = {
 	},
 	{
 		name = "NE",
-		subject = "Português / Portuguese",
+		subject = "Português",
 		teacher = "TeacherB",
 		side = 1,
 		z = -28,
@@ -179,7 +179,7 @@ local CLASSES = {
 	},
 	{
 		name = "SW",
-		subject = "Ciências / Science",
+		subject = "Ciências",
 		teacher = "TeacherB",
 		side = -1,
 		z = 27,
@@ -188,7 +188,7 @@ local CLASSES = {
 	},
 	{
 		name = "SE",
-		subject = "História / History",
+		subject = "História",
 		teacher = "TeacherA",
 		side = 1,
 		z = 27,
@@ -300,7 +300,7 @@ local function buildDummy(parent: Instance)
 	model.Parent = parent
 	local head = model:FindFirstChild("Head")
 	if head and head:IsA("BasePart") then
-		billboard(head, "5 studs")
+		billboard(head, "5 de altura")
 	end
 end
 
@@ -357,6 +357,33 @@ function SchoolBuilder.build()
 				d.Anchored = true
 			end
 		end
+		for _, d in building:GetDescendants() do
+			if d:IsA("BasePart") then
+				local size = d.Size
+				-- Only the exterior roof slab. Upper walls, trim and the
+				-- Y 11.6 ceiling decks stay collidable.
+				if d.Position.Y > 20 and size.Y <= 1.2 and size.X >= 40 and size.Z >= 40 then
+					d.CanCollide = false
+				end
+			elseif d:IsA("TextLabel") or d:IsA("TextButton") then
+				local text = d.Text
+				if text == "School" then
+					d.Text = "Escola"
+				elseif text == "Science" then
+					d.Text = "Ciências"
+				elseif text == "English" then
+					d.Text = "Inglês"
+				elseif text == "Music" then
+					d.Text = "Música"
+				elseif text == "Art" then
+					d.Text = "Artes"
+				elseif text == "Math" then
+					d.Text = "Matemática"
+				elseif text == "History" then
+					d.Text = "História"
+				end
+			end
+		end
 		building.Parent = root
 	else
 		warn(
@@ -395,7 +422,7 @@ function SchoolBuilder.build()
 	deskTop.CanCollide = false
 	local shopPrompt = Instance.new("ProximityPrompt")
 	shopPrompt.Name = "ShopPrompt"
-	shopPrompt.ActionText = "Shop"
+	shopPrompt.ActionText = "Loja"
 	shopPrompt.ObjectText = "R$"
 	shopPrompt.HoldDuration = 0
 	shopPrompt.MaxActivationDistance = 10
@@ -431,8 +458,8 @@ function SchoolBuilder.build()
 		box:SetAttribute("LabelEn", "Wood")
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "CratePrompt"
-		prompt.ActionText = "Abrir baú / Open chest"
-		prompt.ObjectText = "Madeira / Wood"
+		prompt.ActionText = "Abrir baú"
+		prompt.ObjectText = "Madeira"
 		prompt.HoldDuration = 0.2
 		prompt.MaxActivationDistance = 10
 		prompt.RequiresLineOfSight = false
@@ -529,14 +556,9 @@ function SchoolBuilder.build()
 	roomLight(root, "LightSW", Vector3.new(-17, FLOOR + 9, 27))
 	roomLight(root, "LightSE", Vector3.new(17, FLOOR + 9, 27))
 
-	marker(root, "SignEntrance", "Entrada / Entrance", Vector3.new(-40, FLOOR + 4, 0))
-	marker(root, "SignShop", "Secretaria / Shop", Vector3.new(-20, FLOOR + 5, -8.2))
-	marker(
-		root,
-		"SignDefend",
-		"Defenda a escola! / Defend the school!",
-		Vector3.new(0, FLOOR + 28, 0)
-	)
+	marker(root, "SignEntrance", "Entrada", Vector3.new(-40, FLOOR + 4, 0))
+	marker(root, "SignShop", "Secretaria", Vector3.new(-20, FLOOR + 5, -8.2))
+	marker(root, "SignDefend", "Defenda a escola!", Vector3.new(0, FLOOR + 28, 0))
 
 	buildDummy(root)
 	buildClasses(root, props)

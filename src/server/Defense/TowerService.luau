@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
+local PauseService = require(script.Parent.PauseService)
 local PlayerState = require(script.Parent.PlayerState)
 local ZombieService = require(script.Parent.ZombieService)
 
@@ -116,9 +117,16 @@ function TowerService.start()
 	task.spawn(function()
 		while true do
 			task.wait(0.2)
+			if PauseService.frozen() then
+				continue
+			end
 			local now = os.clock()
 			for _, inst in CollectionService:GetTagged(Names.Tags.BearTower) do
 				if inst:IsA("BasePart") and inst.Parent then
+					local health = inst:GetAttribute("CoverHealth")
+					if typeof(health) == "number" and health <= 0 then
+						continue
+					end
 					local spec = Balance.TowerTiers[tierOf(inst)]
 					local nextFire = inst:GetAttribute("NextFire")
 					if typeof(nextFire) ~= "number" or now >= nextFire then

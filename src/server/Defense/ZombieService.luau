@@ -22,6 +22,7 @@ local SpawnSlots = require(Shared:WaitForChild("Defense"):WaitForChild("SpawnSlo
 
 local BuildService = require(script.Parent.BuildService)
 local CollisionGroups = require(script.Parent.CollisionGroups)
+local PauseService = require(script.Parent.PauseService)
 local PlayerState = require(script.Parent.PlayerState)
 
 type ZombieType = "Zombie" | "Lava" | "King" | "Yard"
@@ -285,6 +286,29 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = a
 end
 
+local function attachWeapon(model: Model, root: BasePart, typeName: ZombieType)
+	if model:FindFirstChild("Weapon") then
+		return
+	end
+	local spec = Balance.Zombies[typeName]
+	local scale = spec.scale
+	local weapon = Instance.new("Part")
+	weapon.Name = "Weapon"
+	weapon.CanCollide = false
+	weapon.CanQuery = false
+	weapon.Massless = true
+	weapon.Color = Config.Colors.SchoolBlack
+	if spec.weapon == "Bat" then
+		weapon.Size = Vector3.new(0.35, 2.6 * scale, 0.35)
+		weapon.CFrame = root.CFrame * CFrame.new(1.1 * scale, 0.2, -0.4)
+	else
+		weapon.Size = Vector3.new(0.2, 1.1, 0.45)
+		weapon.CFrame = root.CFrame * CFrame.new(1 * scale, 0, -0.6)
+	end
+	weapon.Parent = model
+	weld(root, weapon)
+end
+
 -- Cleber's three models (ServerStorage.ZombieTemplates) are the zombies' looks.
 -- Their own scripts were stripped; this service moves them. The model is welded,
 -- massless and non-colliding, on top of the invisible root that walks.
@@ -341,6 +365,7 @@ local function attachSkin(model: Model, root: BasePart, typeName: ZombieType): b
 		end
 	end
 	skin.Parent = model
+	attachWeapon(model, root, typeName)
 	return true
 end
 
@@ -464,6 +489,7 @@ local function makeRig(typeName: ZombieType): Model
 		end
 		weapon.Parent = model
 		weld(root, weapon)
+		attachWeapon(model, root, typeName)
 	end
 	local hum = Instance.new("Humanoid")
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -950,7 +976,10 @@ local function coverBlocking(
 	if
 		inst:IsA("BasePart")
 		and inst.CanCollide
-		and CollectionService:HasTag(inst, Names.Tags.Cover)
+		and (
+			CollectionService:HasTag(inst, Names.Tags.Cover)
+			or CollectionService:HasTag(inst, Names.Tags.BearTower)
+		)
 	then
 		return inst, hit.Distance
 	end
@@ -1065,6 +1094,11 @@ local function stepAgent(agent: Agent)
 	end
 	if now >= agent.nextRepath then
 		repath(agent, target)
+	end
+	-- Defense bodies are not "placed". If the path is missing, keep walking
+	-- toward the goal so the last zombie does not stand still forever.
+	if #agent.waypoints == 0 then
+		agent.humanoid:MoveTo(target)
 	end
 	local goal: Vector3? = nil
 	local wp = agent.waypoints[agent.wpIndex]
@@ -1417,6 +1451,9 @@ function ZombieService.init()
 	end
 	started = true
 	RunService.Heartbeat:Connect(function()
+		if PauseService.frozen() then
+			return
+		end
 		pop()
 		local now = os.clock()
 		local near = false

@@ -181,10 +181,11 @@ local function chest(parent: Instance, x: number, z: number)
 	box:SetAttribute("Pieces", Balance.ChestAmount)
 	box:SetAttribute("Opened", false)
 	box:SetAttribute("CityChest", true)
+	box:SetAttribute("LabelPt", "Baú")
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CratePrompt"
-	prompt.ActionText = "Abrir baú / Open chest"
-	prompt.ObjectText = "?"
+	prompt.ActionText = "Abrir baú"
+	prompt.ObjectText = "Baú"
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
@@ -715,7 +716,7 @@ local function gunShop(parent: Instance, bx: number, bz: number)
 	if counter and counter:IsA("BasePart") then
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "ShopPrompt"
-		prompt.ActionText = "Loja de armas / Gun shop"
+		prompt.ActionText = "Loja de armas"
 		prompt.ObjectText = "R$"
 		prompt.HoldDuration = 0
 		prompt.MaxActivationDistance = 10

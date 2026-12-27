@@ -14,6 +14,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local i18n = require(Shared:WaitForChild("i18n"))
 local DefenseHud = require(script.Parent.DefenseHud)
 local MaterialIcons = require(script.Parent.MaterialIcons)
+local BuildClient = require(script.Parent.BuildClient)
 local MenuGate = require(script.Parent.MenuGate)
 local CampaignText = require(Shared:WaitForChild("Campaign"):WaitForChild("CampaignText"))
 
@@ -73,6 +74,9 @@ local function gated(): boolean
 	if UserInputService:GetFocusedTextBox() ~= nil then
 		return true
 	end
+	if BuildClient.isBuilding() then
+		return true
+	end
 	return false
 end
 
@@ -107,6 +111,9 @@ local function autoAim(): Vector3?
 end
 
 local function swing(override: Vector3?, fromButton: boolean?)
+	if BuildClient.isBuilding() then
+		return
+	end
 	if fromButton then
 		if MenuGate.isOpen() or GuiService.MenuIsOpen then
 			return

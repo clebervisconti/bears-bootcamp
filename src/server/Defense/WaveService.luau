@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared:WaitForChild("Defense"):WaitForChild("Balance"))
 local Names = require(Shared:WaitForChild("Defense"):WaitForChild("Names"))
 
+local PauseService = require(script.Parent.PauseService)
 local PlayerState = require(script.Parent.PlayerState)
 local SchoolBuilder = require(script.Parent.Parent.School.SchoolBuilder)
 local ChurchBuilder = require(script.Parent.Parent.Church.ChurchBuilder)
@@ -129,8 +130,8 @@ function WaveService.starterJoin(): boolean
 end
 
 local function waitClock(gen: number, seconds: number, banner: string): boolean
-	local t0 = os.clock()
-	while os.clock() - t0 < seconds do
+	local left = seconds
+	while left > 0 do
 		if gen ~= generation or failed then
 			return false
 		end
@@ -141,8 +142,11 @@ local function waitClock(gen: number, seconds: number, banner: string): boolean
 		if skipNeed > 0 and skipGot >= skipNeed then
 			return true
 		end
-		publish(seconds - (os.clock() - t0), false, banner)
+		publish(left, false, banner)
 		task.wait(0.25)
+		if not PauseService.frozen() then
+			left -= 0.25
+		end
 	end
 	return gen == generation and not failed
 end
@@ -172,7 +176,7 @@ local function runWave(gen: number, index: number)
 	local released = 0
 	releasedCount = 0
 	local nextAt = os.clock()
-	local deadline = os.clock() + clockSeconds
+	local left = clockSeconds
 	-- Wave 1 on the school: one zombie first, and it cannot hurt during the lesson.
 	local lesson = index == 1 and extra == nil
 	local lessonEnd = if lesson
@@ -194,7 +198,13 @@ local function runWave(gen: number, index: number)
 			sound:Destroy()
 		end)
 	end)
-	while gen == generation and not failed and released < quota and os.clock() < deadline do
+	while gen == generation and not failed and released < quota and left > 0 do
+		if PauseService.frozen() then
+			publish(left, true, "Arriving")
+			task.wait(0.2)
+			nextAt += 0.2
+			continue
+		end
 		local nowServer = game:GetService("Workspace"):GetServerTimeNow()
 		if lesson and nowServer >= lessonEnd then
 			folder():SetAttribute("LessonUntil", 0)
@@ -231,8 +241,11 @@ local function runWave(gen: number, index: number)
 		if released == quota and ZombieService.remaining() == 0 then
 			break
 		end
-		publish(deadline - os.clock(), true, "Arriving")
+		publish(left, true, "Arriving")
 		task.wait(0.2)
+		if not PauseService.frozen() then
+			left -= 0.2
+		end
 	end
 	while gen == generation and not failed and ZombieService.remaining() > 0 do
 		publish(0, false, "Finish")
